@@ -25,7 +25,7 @@
 			"dependsOn": ["happy-dom#compile"]
 		},
 		"happy-dom#test": {
-			"inputs": ["src/**", "test/**", "vitest.config.ts", "package.json"],
+			"inputs": ["src/**", "test/**", "__mocks__/**", "vitest.config.ts", "package.json"],
 			"outputs": ["node_modules/vitest/**"]
 		},
 		"global-registrator#test": {

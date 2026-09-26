@@ -1,6 +1,7 @@
 node_modules
 tmp
 test
+__mocks__
 bin
 .turbo
 npm-shrinkwrap.json
