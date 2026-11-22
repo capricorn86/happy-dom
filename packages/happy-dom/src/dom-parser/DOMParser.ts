@@ -39,7 +39,9 @@ export default class DOMParser {
 			case 'text/xml':
 			case 'application/xml':
 			case 'application/xhtml+xml':
-				return <Document>new XMLParser(this[PropertySymbol.window]).parse(string);
+				const xmlDocument = <Document>new XMLParser(this[PropertySymbol.window]).parse(string);
+				xmlDocument[PropertySymbol.contentType] = mimeType;
+				return xmlDocument;
 			default:
 				throw new window.DOMException(`Unknown mime type "${mimeType}".`);
 		}
