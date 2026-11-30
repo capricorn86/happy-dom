@@ -2,6 +2,7 @@ import CrossOriginBrowserWindow from '../../window/CrossOriginBrowserWindow.js';
 import type IBrowserFrame from '../types/IBrowserFrame.js';
 import BrowserFrameURL from './BrowserFrameURL.js';
 import type BrowserWindow from '../../window/BrowserWindow.js';
+import * as PropertySymbol from '../../PropertySymbol.js';
 
 /**
  * Browser frame window access between frames cross origin or same origin.
@@ -42,8 +43,19 @@ export default class BrowserFrameWindowAccess {
 
 	/**
 	 * Clears all cached window objects.
+	 * @param sourceFrame
 	 */
-	public clear(): void {
-		this.windows = new WeakMap();
+	public clear(sourceFrame?: IBrowserFrame): void {
+		if (sourceFrame) {
+			this.windows.delete(sourceFrame);
+		} else {
+			this.windows = new WeakMap();
+		}
+		for (const child of this.frame.childFrames) {
+			child[PropertySymbol.windowAccess].clear(sourceFrame);
+		}
+		for (const page of this.frame[PropertySymbol.openedPages]) {
+			page.mainFrame[PropertySymbol.windowAccess].clear(sourceFrame);
+		}
 	}
 }
