@@ -95,7 +95,7 @@ export default class BrowserFrameURL {
 	 * @returns Origin, or null if there is no opener or parent frame.
 	 */
 	public static getInheritableOrigin(frame: IBrowserFrame): string | null {
-		const sourceFrame = frame[PropertySymbol.access].opener?.frame ?? frame.parentFrame;
+		const sourceFrame = frame[PropertySymbol.opener] ?? frame.parentFrame;
 		return sourceFrame ? this.getOrigin(sourceFrame) : null;
 	}
 }

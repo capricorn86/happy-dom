@@ -23,20 +23,17 @@ export default class BrowserPageFactory {
 		const page = new (<new (context: IBrowserContext) => IBrowserPage>openerFrame.page.constructor)(
 			openerFrame.page.context
 		);
+
 		const frame = page.mainFrame;
-		frame[PropertySymbol.access].opener = {
-			frame: openerFrame,
-			window: null,
-			noreferrer: options?.noreferrer ?? false
-		};
-		frame.page[PropertySymbol.popup] = options?.popup ?? false;
-		openerFrame[PropertySymbol.access].pages.push({
-			frame: frame,
-			window: null,
-			noreferrer: options?.noreferrer ?? false
-		});
+
+		if (!options?.noreferrer) {
+			frame[PropertySymbol.opener] = openerFrame;
+			frame.page[PropertySymbol.popup] = options?.popup ?? false;
+			openerFrame[PropertySymbol.openedPages].push(page);
+		}
+
 		openerFrame.page.context.pages.push(page);
-		openerFrame[PropertySymbol.access].update();
+
 		return page;
 	}
 }

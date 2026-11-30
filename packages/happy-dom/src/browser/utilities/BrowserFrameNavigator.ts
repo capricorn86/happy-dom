@@ -144,7 +144,7 @@ export default class BrowserFrameNavigator {
 					url: targetURL.href,
 					inheritedOrigin: historyItem ? historyItem.documentState.inheritedOrigin : inheritedOrigin
 				};
-				frame[PropertySymbol.access].update();
+				frame[PropertySymbol.windowAccess].clear();
 			}
 
 			return null;
@@ -185,7 +185,7 @@ export default class BrowserFrameNavigator {
 		(<BrowserWindow>frame.window) = new windowClass(frame, { url: targetURL.href, width, height });
 		(<number>frame.window.devicePixelRatio) = devicePixelRatio;
 
-		frame[PropertySymbol.access].update();
+		frame[PropertySymbol.windowAccess].clear();
 
 		if (exceptionObserver) {
 			exceptionObserver.observe(frame.window);
@@ -217,10 +217,10 @@ export default class BrowserFrameNavigator {
 		}
 
 		// Popups should loose their opener references
-		for (const access of frame[PropertySymbol.access].pages) {
-			access.frame[PropertySymbol.access].opener = null;
+		for (const page of frame[PropertySymbol.openedPages]) {
+			page.mainFrame[PropertySymbol.opener] = null;
 		}
-		frame[PropertySymbol.access].pages = [];
+		frame[PropertySymbol.openedPages] = [];
 
 		// Handle "about" protocol URL
 		if (targetURL.protocol === 'about:') {
@@ -319,7 +319,7 @@ export default class BrowserFrameNavigator {
 				url: response.url
 			};
 			history.currentItem.state = null;
-			frame[PropertySymbol.access].update();
+			frame[PropertySymbol.windowAccess].clear();
 		}
 
 		if (!response.ok) {

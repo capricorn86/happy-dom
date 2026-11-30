@@ -13,7 +13,7 @@ import type IReloadOptions from '../types/IReloadOptions.js';
 import type Document from '../../nodes/document/Document.js';
 import type CrossOriginBrowserWindow from '../../window/CrossOriginBrowserWindow.js';
 import HistoryItemList from '../../history/HistoryItemList.js';
-import BrowserFrameAccess from '../utilities/BrowserFrameAccess.js';
+import BrowserFrameWindowAccess from '../utilities/BrowserFrameWindowAccess.js';
 
 /**
  * Browser frame used when constructing a Window instance without a browser.
@@ -30,7 +30,11 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 	public [PropertySymbol.listeners]: { navigation: Array<() => void> } = { navigation: [] };
 	public [PropertySymbol.contentWindow]: BrowserWindow | CrossOriginBrowserWindow | null = null;
 	public [PropertySymbol.history] = new HistoryItemList();
-	public [PropertySymbol.access]: BrowserFrameAccess = new BrowserFrameAccess(this);
+	public [PropertySymbol.windowAccess]: BrowserFrameWindowAccess = new BrowserFrameWindowAccess(
+		this
+	);
+	public [PropertySymbol.opener]: DetachedBrowserFrame | null = null;
+	public [PropertySymbol.openedPages]: DetachedBrowserPage[] = [];
 
 	/**
 	 * Constructor.
@@ -111,7 +115,7 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 			url: relativeURLHref
 		};
 
-		this[PropertySymbol.access].update();
+		this[PropertySymbol.windowAccess].clear();
 	}
 
 	/**

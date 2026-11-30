@@ -19,21 +19,8 @@ export default class BrowserFrameFactory {
 		);
 		(<IBrowserFrame>frame.parentFrame) = parentFrame;
 		parentFrame.childFrames.push(frame);
-		frame[PropertySymbol.access].parent = {
-			frame: parentFrame,
-			window: null
-		};
-		frame[PropertySymbol.access].top = {
-			frame: parentFrame.page.mainFrame,
-			window: null
-		};
-		parentFrame[PropertySymbol.access].children.push({
-			frame,
-			window: null
-		});
 		frame[PropertySymbol.history].currentItem.documentState.inheritedOrigin =
 			BrowserFrameURL.getOrigin(parentFrame);
-		parentFrame[PropertySymbol.access].update();
 		return frame;
 	}
 
@@ -110,14 +97,14 @@ export default class BrowserFrameFactory {
 	 * @param frame
 	 */
 	private static removeFromOpener(frame: IBrowserFrame): void {
-		if (frame[PropertySymbol.access].opener) {
-			const opener = frame[PropertySymbol.access].opener;
-			if (opener?.frame) {
-				const index = opener.frame[PropertySymbol.access].pages.findIndex(
-					(page) => page.frame === frame
+		if (frame[PropertySymbol.opener]) {
+			const opener = frame[PropertySymbol.opener];
+			if (opener) {
+				const index = opener[PropertySymbol.openedPages].findIndex(
+					(page) => page.mainFrame === frame
 				);
 				if (index !== -1) {
-					opener.frame[PropertySymbol.access].pages.splice(index, 1);
+					opener[PropertySymbol.openedPages].splice(index, 1);
 				}
 			}
 		}
@@ -142,11 +129,11 @@ export default class BrowserFrameFactory {
 			frame[PropertySymbol.listeners].navigation = [];
 		}
 
-		for (const page of frame[PropertySymbol.access].pages) {
-			page.frame[PropertySymbol.access].opener = null;
+		for (const page of frame[PropertySymbol.openedPages]) {
+			page.mainFrame[PropertySymbol.opener] = null;
 		}
 
 		frame.childFrames.length = 0;
-		frame[PropertySymbol.access].pages.length = 0;
+		frame[PropertySymbol.openedPages].length = 0;
 	}
 }

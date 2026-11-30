@@ -13,7 +13,7 @@ import BrowserFrameNavigator from './utilities/BrowserFrameNavigator.js';
 import type IReloadOptions from './types/IReloadOptions.js';
 import type Document from '../nodes/document/Document.js';
 import HistoryItemList from '../history/HistoryItemList.js';
-import BrowserFrameAccess from './utilities/BrowserFrameAccess.js';
+import BrowserFrameWindowAccess from './utilities/BrowserFrameWindowAccess.js';
 
 /**
  * Browser frame.
@@ -28,7 +28,11 @@ export default class BrowserFrame implements IBrowserFrame {
 	public [PropertySymbol.listeners]: { navigation: Array<() => void> } = { navigation: [] };
 	public [PropertySymbol.contentWindow]: BrowserWindow | CrossOriginBrowserWindow | null = null;
 	public [PropertySymbol.history] = new HistoryItemList();
-	public [PropertySymbol.access]: BrowserFrameAccess = new BrowserFrameAccess(this);
+	public [PropertySymbol.windowAccess]: BrowserFrameWindowAccess = new BrowserFrameWindowAccess(
+		this
+	);
+	public [PropertySymbol.opener]: BrowserFrame | null = null;
+	public [PropertySymbol.openedPages]: BrowserPage[] = [];
 
 	/**
 	 * Constructor.
@@ -96,7 +100,7 @@ export default class BrowserFrame implements IBrowserFrame {
 			url: relativeURLHref
 		};
 
-		this[PropertySymbol.access].update();
+		this[PropertySymbol.windowAccess].clear();
 	}
 
 	/**

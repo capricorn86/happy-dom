@@ -4,7 +4,6 @@ import DOMExceptionNameEnum from '../exception/DOMExceptionNameEnum.js';
 import type DOMException from '../exception/DOMException.js';
 import type Location from '../location/Location.js';
 import * as PropertySymbol from '../PropertySymbol.js';
-import type IBrowserFrameWindowAccess from '../browser/types/IBrowserFrameWindowAccess.js';
 import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
 
 /**
@@ -19,44 +18,25 @@ export default class CrossOriginBrowserWindow
 
 	// Internal properties
 	public [PropertySymbol.self]: CrossOriginBrowserWindow | null = this;
-	public [PropertySymbol.parent]: BrowserWindow | CrossOriginBrowserWindow | null;
-	public [PropertySymbol.top]: BrowserWindow | CrossOriginBrowserWindow | null;
-	public [PropertySymbol.opener]: BrowserWindow | CrossOriginBrowserWindow | null;
+	public [PropertySymbol.parent]: BrowserWindow | CrossOriginBrowserWindow | null = null;
 
 	// Private properties
+	#sourceFrame: IBrowserFrame;
 	#targetFrame: IBrowserFrame;
-	#sourceAccess: IBrowserFrameWindowAccess | null;
 
 	/**
 	 * Constructor.
 	 *
 	 * The window references in the options should be restricted based on the origin of the window that is given access to the target window, and not the origin of the target window.
 	 *
+	 * @param sourceFrame Source frame.
 	 * @param targetFrame Target frame.
-	 * @param [options]
-	 * @param options.sourceAccess
-	 * @param options.parent
-	 * @param options.top
-	 * @param options.opener
-	 * @param options.source
 	 */
-	constructor(
-		targetFrame: IBrowserFrame,
-		options?: {
-			parent?: BrowserWindow | CrossOriginBrowserWindow;
-			top?: BrowserWindow | CrossOriginBrowserWindow;
-			opener?: BrowserWindow | CrossOriginBrowserWindow;
-			sourceAccess?: IBrowserFrameWindowAccess;
-		}
-	) {
+	constructor(sourceFrame: IBrowserFrame, targetFrame: IBrowserFrame) {
 		super();
 
+		this.#sourceFrame = sourceFrame;
 		this.#targetFrame = targetFrame;
-		this.#sourceAccess = options?.sourceAccess || null;
-
-		this[PropertySymbol.parent] = options?.parent || this;
-		this[PropertySymbol.top] = options?.top || this;
-		this[PropertySymbol.opener] = options?.opener || null;
 
 		this.location = <Location>new Proxy(
 			{},
@@ -95,7 +75,9 @@ export default class CrossOriginBrowserWindow
 	 * @returns Top.
 	 */
 	public get top(): BrowserWindow | CrossOriginBrowserWindow {
-		return <BrowserWindow>this[PropertySymbol.top];
+		return this.#targetFrame.page.mainFrame[PropertySymbol.windowAccess].getWindow(
+			this.#sourceFrame
+		);
 	}
 
 	/**
@@ -104,7 +86,11 @@ export default class CrossOriginBrowserWindow
 	 * @returns Parent.
 	 */
 	public get parent(): BrowserWindow | CrossOriginBrowserWindow {
-		return <BrowserWindow>this[PropertySymbol.parent];
+		return (
+			<BrowserWindow>this[PropertySymbol.parent] ||
+			this.#targetFrame.parentFrame?.[PropertySymbol.windowAccess].getWindow(this.#sourceFrame) ||
+			null
+		);
 	}
 
 	/**
@@ -122,7 +108,11 @@ export default class CrossOriginBrowserWindow
 	 * @returns Opener.
 	 */
 	public get opener(): BrowserWindow | CrossOriginBrowserWindow | null {
-		return this[PropertySymbol.opener];
+		return (
+			this.#targetFrame[PropertySymbol.opener]?.[PropertySymbol.windowAccess].getWindow(
+				this.#sourceFrame
+			) || null
+		);
 	}
 
 	/**
@@ -163,10 +153,7 @@ export default class CrossOriginBrowserWindow
 	 * @param [_transfer] Transfer. Not implemented.
 	 */
 	public postMessage(message: unknown, targetOrigin = '*', _transfer?: unknown[]): void {
-		if (!this.#sourceAccess) {
-			throw this.#createBlockedOriginException();
-		}
-		this.#targetFrame.window[PropertySymbol.postMessage](message, targetOrigin, this.#sourceAccess);
+		this.#targetFrame.window[PropertySymbol.postMessage](message, targetOrigin, this.#sourceFrame);
 	}
 
 	/**
@@ -175,16 +162,8 @@ export default class CrossOriginBrowserWindow
 	 * @returns DOMException.
 	 */
 	#createBlockedOriginException(): DOMException {
-		const frame = this.#targetFrame;
-		const sourceFrame = frame.parentFrame || frame[PropertySymbol.access].opener?.frame;
-		if (!sourceFrame) {
-			return new this.#targetFrame.window.DOMException(
-				`Blocked a frame from accessing a cross-origin frame.`,
-				DOMExceptionNameEnum.securityError
-			);
-		}
 		return new this.#targetFrame.window.DOMException(
-			`Blocked a frame with origin "${sourceFrame.url}" from accessing a cross-origin frame.`,
+			`Blocked a frame with origin "${this.#sourceFrame.url}" from accessing a cross-origin frame.`,
 			DOMExceptionNameEnum.securityError
 		);
 	}

@@ -60,7 +60,7 @@ export default class WindowPageOpenUtility {
 			.goto(targetURL.href, {
 				referrer: features.noreferrer ? undefined : browserFrame.window.location.origin,
 				referrerPolicy: features.noreferrer ? 'no-referrer' : undefined,
-				inheritOrigin: !!targetFrame[PropertySymbol.access].opener
+				inheritOrigin: !!targetFrame[PropertySymbol.opener]
 			})
 			.catch((error) => {
 				targetFrame.page.console.error(error);
@@ -71,7 +71,7 @@ export default class WindowPageOpenUtility {
 			return null;
 		}
 
-		if (features.popup && !!targetFrame[PropertySymbol.access].opener) {
+		if (features.popup && !!targetFrame[PropertySymbol.opener]) {
 			if (features?.width || features?.height) {
 				targetFrame.page.setViewport({
 					width: features?.width,
@@ -100,10 +100,9 @@ export default class WindowPageOpenUtility {
 			(<string>targetFrame.window.name) = target;
 		}
 
-		return (
-			browserFrame[PropertySymbol.access].pages.find((page) => page.frame === targetFrame)
-				?.window ?? null
-		);
+		return targetFrame[PropertySymbol.opener]
+			? targetFrame[PropertySymbol.windowAccess].getWindow(browserFrame)
+			: null;
 	}
 
 	/**

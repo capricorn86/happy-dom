@@ -8,7 +8,7 @@ import type IGoToOptions from './IGoToOptions.js';
 import type { Script } from 'vm';
 import type IReloadOptions from './IReloadOptions.js';
 import type HistoryItemList from '../../history/HistoryItemList.js';
-import type BrowserFrameAccess from '../utilities/BrowserFrameAccess.js';
+import type BrowserFrameWindowAccess from '../utilities/BrowserFrameWindowAccess.js';
 
 /**
  * Browser frame.
@@ -25,7 +25,10 @@ export default interface IBrowserFrame {
 	[PropertySymbol.history]: HistoryItemList;
 	[PropertySymbol.asyncTaskManager]: AsyncTaskManager;
 	[PropertySymbol.listeners]: { navigation: Array<() => void> };
-	[PropertySymbol.access]: BrowserFrameAccess;
+	[PropertySymbol.listeners]: { navigation: Array<() => void> };
+	[PropertySymbol.windowAccess]: BrowserFrameWindowAccess;
+	[PropertySymbol.opener]: IBrowserFrame | null;
+	[PropertySymbol.openedPages]: IBrowserPage[];
 
 	/**
 	 * Returns a promise that is resolved when all resources has been loaded, fetch has completed, and all async tasks such as timers are complete.
