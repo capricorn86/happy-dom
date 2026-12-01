@@ -2418,7 +2418,10 @@ describe('BrowserWindow', () => {
 			let triggeredEvent: MessageEvent | null = null;
 			frame.window.addEventListener('message', (event) => (triggeredEvent = <MessageEvent>event));
 
-			(<CrossOriginBrowserWindow>frame[PropertySymbol.contentWindow]).postMessage('test');
+			expect(frame[PropertySymbol.windowAccess].getWindow(browserFrame)).toBeInstanceOf(
+				CrossOriginBrowserWindow
+			);
+			frame[PropertySymbol.windowAccess].getWindow(browserFrame).postMessage('test');
 			await new Promise((resolve) => setTimeout(resolve, 20));
 
 			expect(triggeredEvent!.data).toBe('test');

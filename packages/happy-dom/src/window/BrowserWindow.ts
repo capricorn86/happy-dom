@@ -2883,7 +2883,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 		}
 
 		// We can only resize the window if it is a popup.
-		if (this.#browserFrame[PropertySymbol.opener]?.page[PropertySymbol.popup]) {
+		if (this.#browserFrame.page[PropertySymbol.popup]) {
 			this.#browserFrame.page.setViewport({ width, height });
 		}
 	}
@@ -2906,7 +2906,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 		}
 
 		// We can only resize the window if it is a popup.
-		if (this.#browserFrame[PropertySymbol.opener]?.page[PropertySymbol.popup]) {
+		if (this.#browserFrame.page[PropertySymbol.popup]) {
 			const viewport = this.#browserFrame.page.viewport;
 			this.#browserFrame.page.setViewport({
 				width: viewport.width + width,

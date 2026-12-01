@@ -9,7 +9,10 @@ import * as PropertySymbol from '../../PropertySymbol.js';
  */
 export default class BrowserFrameWindowAccess {
 	private frame: IBrowserFrame;
+	// Windows of this frame cached per source frame accessing it.
 	private windows = new Map<IBrowserFrame, BrowserWindow | CrossOriginBrowserWindow>();
+	// Target frames that have cached a window for this frame as source frame.
+	private accessedFrames = new Set<IBrowserFrame>();
 
 	/**
 	 * Constructor.
@@ -35,26 +38,29 @@ export default class BrowserFrameWindowAccess {
 		if (window) {
 			return window;
 		}
-		if (sourceFrame === this.frame || BrowserFrameURL.isSameOrigin(sourceFrame, this.frame)) {
-			this.windows.set(sourceFrame, this.frame.window);
-			return this.frame.window;
-		}
-		window = new CrossOriginBrowserWindow(sourceFrame, this.frame);
+		window =
+			sourceFrame === this.frame || BrowserFrameURL.isSameOrigin(sourceFrame, this.frame)
+				? this.frame.window
+				: new CrossOriginBrowserWindow(sourceFrame, this.frame);
 		this.windows.set(sourceFrame, window);
+		sourceFrame[PropertySymbol.windowAccess].accessedFrames.add(this.frame);
 		return window;
 	}
 
 	/**
-	 * Clears cached window objects.
+	 * Clears cached window objects where this frame is either the source or the target.
 	 *
-	 * @param [sourceFrame] Source frame.
+	 * Should be called when the window or origin of the frame changes.
 	 */
-	public clear(sourceFrame?: IBrowserFrame): void {
-		for (const frame of this.windows.keys()) {
-			if (!sourceFrame || frame === sourceFrame) {
-				this.windows.delete(frame);
-				frame[PropertySymbol.windowAccess].clear(this.frame);
-			}
+	public clear(): void {
+		for (const sourceFrame of this.windows.keys()) {
+			sourceFrame[PropertySymbol.windowAccess].accessedFrames.delete(this.frame);
 		}
+		this.windows.clear();
+
+		for (const targetFrame of this.accessedFrames) {
+			targetFrame[PropertySymbol.windowAccess].windows.delete(this.frame);
+		}
+		this.accessedFrames.clear();
 	}
 }

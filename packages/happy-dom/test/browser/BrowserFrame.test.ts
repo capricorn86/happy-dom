@@ -165,6 +165,26 @@ describe('BrowserFrame', () => {
 					CrossOriginBrowserWindow
 			).toBe(true);
 		});
+
+		it('Restricts the access to the ancestors of a child frame when the origin of the child frame changes after it has accessed them.', () => {
+			const browser = new Browser();
+			const page = browser.defaultContext.newPage();
+			page.mainFrame.url = 'https://top.example/';
+			const childFrame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+
+			expect(childFrame.window.parent === page.mainFrame.window).toBe(true);
+			expect(childFrame.window.top === page.mainFrame.window).toBe(true);
+
+			childFrame.url = 'https://other.example/';
+
+			expect(childFrame.window.parent instanceof CrossOriginBrowserWindow).toBe(true);
+			expect(childFrame.window.top instanceof CrossOriginBrowserWindow).toBe(true);
+
+			childFrame.url = 'https://top.example/child';
+
+			expect(childFrame.window.parent === page.mainFrame.window).toBe(true);
+			expect(childFrame.window.top === page.mainFrame.window).toBe(true);
+		});
 	});
 
 	describe('waitUntilComplete()', () => {
@@ -503,7 +523,7 @@ Task #1
 				for (const ancestor of [frame.window.parent, frame.window.top]) {
 					expect(() => ancestor.location.href).toThrow(
 						new DOMException(
-							'Blocked a frame from accessing a cross-origin frame.',
+							'Blocked a frame with origin "https://child.example/" from accessing a cross-origin frame.',
 							DOMExceptionNameEnum.securityError
 						)
 					);

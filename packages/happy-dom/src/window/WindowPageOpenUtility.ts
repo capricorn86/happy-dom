@@ -71,7 +71,7 @@ export default class WindowPageOpenUtility {
 			return null;
 		}
 
-		if (features.popup && !!targetFrame[PropertySymbol.opener]) {
+		if (targetFrame.page[PropertySymbol.popup]) {
 			if (features?.width || features?.height) {
 				targetFrame.page.setViewport({
 					width: features?.width,
