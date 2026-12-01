@@ -15,11 +15,11 @@ export default class DOMParser {
 	protected declare [PropertySymbol.window]: BrowserWindow;
 
 	/**
-	 * Parses HTML and returns a root element.
+	 * Parses HTML or XML into a document without a browsing context.
 	 *
-	 * @param string HTML data.
+	 * @param string HTML or XML data.
 	 * @param mimeType Mime type.
-	 * @returns Root element.
+	 * @returns Parsed document.
 	 */
 	public parseFromString(string: string, mimeType: string): Document {
 		if (!mimeType) {
@@ -33,7 +33,6 @@ export default class DOMParser {
 		switch (mimeType) {
 			case 'text/html':
 				const newDocument = new window.HTMLDocument();
-				newDocument[PropertySymbol.defaultView] = window;
 				return <Document>new HTMLParser(this[PropertySymbol.window]).parse(string, newDocument);
 			case 'image/svg+xml':
 			case 'text/xml':

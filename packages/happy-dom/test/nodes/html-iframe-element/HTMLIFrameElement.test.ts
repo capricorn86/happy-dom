@@ -273,6 +273,40 @@ describe('HTMLIFrameElement', () => {
 	});
 
 	describe('get contentWindow()', () => {
+		describe('in a parsed document', () => {
+			beforeEach(() => {
+				const parsedDocument = new window.DOMParser().parseFromString(
+					'<iframe></iframe>',
+					'text/html'
+				);
+				element = <HTMLIFrameElement>parsedDocument.querySelector('iframe');
+			});
+
+			it('Returns null for a connected iframe.', () => {
+				expect(element.isConnected).toBe(true);
+				expect(element.contentWindow).toBeNull();
+			});
+
+			it('Returns null after changing the iframe src.', () => {
+				element.src = 'about:blank';
+				expect(element.contentWindow).toBeNull();
+			});
+
+			it('Updates the content window when the iframe moves between documents.', () => {
+				element.src = 'about:blank';
+				document.body.appendChild(element);
+				expect(element.contentWindow?.parent).toBe(window);
+
+				element.remove();
+				expect(element.contentWindow).toBeNull();
+
+				const detachedDocument = document.implementation.createHTMLDocument();
+				detachedDocument.body.appendChild(element);
+				expect(element.isConnected).toBe(true);
+				expect(element.contentWindow).toBeNull();
+			});
+		});
+
 		it('Returns content window for "about:blank".', () => {
 			element.src = 'about:blank';
 			expect(element.contentWindow).toBe(null);
