@@ -1988,9 +1988,9 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 *
 	 * @returns Top.
 	 */
-	public get top(): BrowserWindow | CrossOriginBrowserWindow {
-		return this.#browserFrame.page.mainFrame[PropertySymbol.windowAccess].getWindow(
-			this.#browserFrame
+	public get top(): BrowserWindow {
+		return <BrowserWindow>(
+			this.#browserFrame.page.mainFrame[PropertySymbol.windowAccess].getWindow(this.#browserFrame)
 		);
 	}
 

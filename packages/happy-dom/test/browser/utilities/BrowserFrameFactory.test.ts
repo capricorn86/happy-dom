@@ -15,7 +15,9 @@ describe('BrowserFrameFactory', () => {
 			expect(page.mainFrame.childFrames).toEqual([childFrame]);
 			expect(childFrame.window.parent).toBe(page.mainFrame.window);
 			expect(childFrame.window.top).toBe(page.mainFrame.window);
-			expect(childFrame[PropertySymbol.contentWindow]).toBe(childFrame.window);
+			expect(childFrame[PropertySymbol.windowAccess].getWindow(page.mainFrame)).toBe(
+				childFrame.window
+			);
 
 			await browser.close();
 		});
@@ -36,7 +38,9 @@ describe('BrowserFrameFactory', () => {
 			expect(childFrame.window).toEqual({ closed: true });
 			expect(childFrame.window).not.toBe(childWindow);
 			expect(childFrame.childFrames).toEqual([]);
-			expect(childFrame[PropertySymbol.contentWindow]).toBe(null);
+			expect(childFrame[PropertySymbol.windowAccess].getWindow(page.mainFrame)).toEqual({
+				closed: true
+			});
 			expect(childFrame[PropertySymbol.opener]).toBe(null);
 
 			expect(grandChildFrame.closed).toBe(true);
@@ -169,10 +173,7 @@ describe('BrowserFrameFactory', () => {
 			const popupPage2 = browser.newPage();
 
 			for (const popupPage of [popupPage1, popupPage2]) {
-				popupPage.mainFrame[PropertySymbol.opener] = {
-					frame: openerPage.mainFrame,
-					window: openerPage.mainFrame.window
-				};
+				popupPage.mainFrame[PropertySymbol.opener] = openerPage.mainFrame;
 				openerPage.mainFrame[PropertySymbol.openedPages].push(popupPage);
 			}
 
@@ -190,10 +191,7 @@ describe('BrowserFrameFactory', () => {
 			const popupPage = browser.newPage();
 			const popupWindow = popupPage.mainFrame.window;
 
-			popupPage.mainFrame[PropertySymbol.opener] = {
-				frame: openerPage.mainFrame,
-				window: openerPage.mainFrame.window
-			};
+			popupPage.mainFrame[PropertySymbol.opener] = openerPage.mainFrame;
 			openerPage.mainFrame[PropertySymbol.openedPages].push(popupPage);
 
 			await BrowserFrameFactory.destroyFrame(openerPage.mainFrame);

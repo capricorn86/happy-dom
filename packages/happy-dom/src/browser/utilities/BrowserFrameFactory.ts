@@ -134,6 +134,8 @@ export default class BrowserFrameFactory {
 		}
 
 		frame.childFrames.length = 0;
+		frame[PropertySymbol.opener] = null;
 		frame[PropertySymbol.openedPages].length = 0;
+		frame[PropertySymbol.windowAccess].clear();
 	}
 }

@@ -9,7 +9,7 @@ import * as PropertySymbol from '../../PropertySymbol.js';
  */
 export default class BrowserFrameWindowAccess {
 	private frame: IBrowserFrame;
-	private windows = new WeakMap<IBrowserFrame, BrowserWindow | CrossOriginBrowserWindow>();
+	private windows = new Map<IBrowserFrame, BrowserWindow | CrossOriginBrowserWindow>();
 
 	/**
 	 * Constructor.
@@ -28,6 +28,9 @@ export default class BrowserFrameWindowAccess {
 	 * @returns Window object, either same-origin or cross-origin.
 	 */
 	public getWindow(sourceFrame: IBrowserFrame): BrowserWindow | CrossOriginBrowserWindow {
+		if (this.frame.closed) {
+			return <CrossOriginBrowserWindow>{ closed: true };
+		}
 		let window = this.windows.get(sourceFrame);
 		if (window) {
 			return window;
@@ -42,20 +45,16 @@ export default class BrowserFrameWindowAccess {
 	}
 
 	/**
-	 * Clears all cached window objects.
-	 * @param sourceFrame
+	 * Clears cached window objects.
+	 *
+	 * @param [sourceFrame] Source frame.
 	 */
 	public clear(sourceFrame?: IBrowserFrame): void {
-		if (sourceFrame) {
-			this.windows.delete(sourceFrame);
-		} else {
-			this.windows = new WeakMap();
-		}
-		for (const child of this.frame.childFrames) {
-			child[PropertySymbol.windowAccess].clear(sourceFrame);
-		}
-		for (const page of this.frame[PropertySymbol.openedPages]) {
-			page.mainFrame[PropertySymbol.windowAccess].clear(sourceFrame);
+		for (const frame of this.windows.keys()) {
+			if (!sourceFrame || frame === sourceFrame) {
+				this.windows.delete(frame);
+				frame[PropertySymbol.windowAccess].clear(this.frame);
+			}
 		}
 	}
 }

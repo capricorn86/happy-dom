@@ -2,6 +2,7 @@ import type IBrowserFrame from '../types/IBrowserFrame.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
 import type IBrowserPage from '../types/IBrowserPage.js';
 import type IBrowserContext from '../types/IBrowserContext.js';
+import BrowserFrameURL from './BrowserFrameURL.js';
 
 /**
  * Browser page factory.
@@ -28,6 +29,8 @@ export default class BrowserPageFactory {
 
 		if (!options?.noreferrer) {
 			frame[PropertySymbol.opener] = openerFrame;
+			frame[PropertySymbol.history].currentItem.documentState.inheritedOrigin =
+				BrowserFrameURL.getOrigin(openerFrame);
 			frame.page[PropertySymbol.popup] = options?.popup ?? false;
 			openerFrame[PropertySymbol.openedPages].push(page);
 		}
