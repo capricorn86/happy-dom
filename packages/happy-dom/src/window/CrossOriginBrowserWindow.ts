@@ -89,7 +89,7 @@ export default class CrossOriginBrowserWindow
 		return (
 			<BrowserWindow>this[PropertySymbol.parent] ||
 			this.#targetFrame.parentFrame?.[PropertySymbol.windowAccess].getWindow(this.#sourceFrame) ||
-			null
+			this
 		);
 	}
 

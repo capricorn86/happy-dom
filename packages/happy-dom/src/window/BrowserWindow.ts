@@ -856,7 +856,6 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	public [PropertySymbol.localStorage]: Storage;
 	public [PropertySymbol.cookieStore]: CookieStore;
 	public [PropertySymbol.self]: BrowserWindow | null = this;
-	public [PropertySymbol.top]: BrowserWindow | null = null;
 	public [PropertySymbol.parent]: BrowserWindow | null = null;
 	public [PropertySymbol.window]: BrowserWindow = this;
 	public [PropertySymbol.frames]: BrowserWindow = this;
@@ -2003,7 +2002,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 		return (
 			<BrowserWindow>this[PropertySymbol.parent] ||
 			this.#browserFrame.parentFrame?.[PropertySymbol.windowAccess].getWindow(this.#browserFrame) ||
-			null
+			this
 		);
 	}
 
@@ -3070,7 +3069,6 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 
 		// Clear parent/top references to break circular references
 		this[PropertySymbol.parent] = null;
-		this[PropertySymbol.top] = null;
 
 		WindowBrowserContext.removeWindowBrowserFrameRelation(this);
 	}
