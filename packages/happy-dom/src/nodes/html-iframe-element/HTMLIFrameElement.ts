@@ -358,10 +358,13 @@ export default class HTMLIFrameElement extends HTMLElement {
 	}
 
 	/**
-	 * Loads an iframe page.
+	 * Loads a page when the iframe is connected to a document with a browsing context.
 	 */
 	#loadPage(): void {
-		if (!this[PropertySymbol.isConnected]) {
+		if (
+			!this[PropertySymbol.isConnected] ||
+			this[PropertySymbol.ownerDocument][PropertySymbol.defaultView] === null
+		) {
 			this.#unloadPage();
 			return;
 		}
