@@ -1,4 +1,5 @@
 import * as PropertySymbol from '../PropertySymbol.js';
+import NamespaceURI from '../config/NamespaceURI.js';
 import type Element from '../nodes/element/Element.js';
 import type HTMLInputElement from '../nodes/html-input-element/HTMLInputElement.js';
 import SelectorCombinatorEnum from './SelectorCombinatorEnum.js';
@@ -6,9 +7,26 @@ import type ISelectorAttribute from './ISelectorAttribute.js';
 import type ISelectorMatch from './ISelectorMatch.js';
 import type ISelectorPseudo from './ISelectorPseudo.js';
 import type DocumentFragment from '../nodes/document-fragment/DocumentFragment.js';
+import type Node from '../nodes/node/Node.js';
 import NodeTypeEnum from '../nodes/node/NodeTypeEnum.js';
 import type ShadowRoot from '../nodes/shadow-root/ShadowRoot.js';
 import type { TGlobalMatchFunction } from './TGlobalMatchFunction.js';
+
+const DISABLED_ELEMENT_TAG_NAMES = new Set([
+	'BUTTON',
+	'INPUT',
+	'SELECT',
+	'TEXTAREA',
+	'OPTGROUP',
+	'OPTION',
+	'FIELDSET'
+]);
+
+const FIELDSET_INHERITING_TAG_NAMES = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA']);
+
+const CSS_UNESCAPE_REGEXP = /\\([0-9a-fA-F]{1,6})\s?|\\(.)/g;
+
+const LANG_RANGE_REGEXP = /^(?:\*|[a-zA-Z0-9]+)(?:-(?:\*|[a-zA-Z0-9]+))*$/;
 
 /**
  * Selector item.
@@ -178,6 +196,18 @@ export default class SelectorItem {
 						);
 					}
 					break;
+				case 'lang':
+					if (!pseudo.arguments || !this.parseLangRanges(pseudo.arguments)) {
+						if (ignoreErrors) {
+							return null;
+						}
+						throw new element[PropertySymbol.window].DOMException(
+							`Failed to execute 'matches' on '${
+								element.constructor.name
+							}': '${this.getSelectorString()}' is not a valid selector.`
+						);
+					}
+					break;
 			}
 
 			// Check if parent exists
@@ -274,9 +304,26 @@ export default class SelectorItem {
 					? { priorityWeight: 10 }
 					: null;
 			case 'disabled':
-				return 'disabled' in element && element.hasAttribute('disabled')
+				return this.isDisabledElement(element) ? { priorityWeight: 10 } : null;
+			case 'enabled':
+				return this.isCanBeDisabled(element) && !this.isDisabledElement(element)
 					? { priorityWeight: 10 }
 					: null;
+			case 'lang':
+				const langRanges = pseudo.arguments ? this.parseLangRanges(pseudo.arguments) : null;
+				if (!langRanges) {
+					return null;
+				}
+				const elementLang = this.getElementLanguage(element);
+				if (!elementLang) {
+					return null;
+				}
+				for (const range of langRanges) {
+					if (this.matchesLanguageRange(elementLang, range)) {
+						return { priorityWeight: 10 };
+					}
+				}
+				return null;
 			case 'empty':
 				return !(<Element>element)[PropertySymbol.elementArray].length
 					? { priorityWeight: 10 }
@@ -571,5 +618,264 @@ export default class SelectorItem {
 			scope?.[PropertySymbol.window].document?.documentElement ||
 			null
 		);
+	}
+
+	/**
+	 * Returns true if the element supports the disabled state per WHATWG HTML.
+	 *
+	 * @param element Element.
+	 * @returns True if the element can be disabled.
+	 */
+	private isCanBeDisabled(element: Element): boolean {
+		return (
+			element[PropertySymbol.namespaceURI] === NamespaceURI.html &&
+			!!element[PropertySymbol.tagName] &&
+			DISABLED_ELEMENT_TAG_NAMES.has(element[PropertySymbol.tagName])
+		);
+	}
+
+	/**
+	 * Returns true if the element is actually disabled per WHATWG HTML.
+	 *
+	 * @param element Element.
+	 * @returns True if the element is disabled.
+	 */
+	private isDisabledElement(element: Element): boolean {
+		if (!this.isCanBeDisabled(element)) {
+			return false;
+		}
+		if (element.hasAttribute('disabled')) {
+			return true;
+		}
+
+		const tagName = element[PropertySymbol.tagName]!;
+
+		if (tagName === 'OPTION') {
+			const parent = <Element | null>element[PropertySymbol.parentNode];
+			return !!(
+				parent &&
+				parent[PropertySymbol.nodeType] === NodeTypeEnum.elementNode &&
+				parent[PropertySymbol.namespaceURI] === NamespaceURI.html &&
+				parent[PropertySymbol.tagName] === 'OPTGROUP' &&
+				parent.hasAttribute('disabled')
+			);
+		}
+
+		if (!FIELDSET_INHERITING_TAG_NAMES.has(tagName)) {
+			return false;
+		}
+
+		let child: Node = element;
+		let ancestor: Node | null = element[PropertySymbol.parentNode];
+		while (ancestor && ancestor[PropertySymbol.nodeType] === NodeTypeEnum.elementNode) {
+			const ancestorElement = <Element>ancestor;
+			if (
+				ancestorElement[PropertySymbol.namespaceURI] === NamespaceURI.html &&
+				ancestorElement[PropertySymbol.tagName] === 'FIELDSET' &&
+				ancestorElement.hasAttribute('disabled')
+			) {
+				let firstLegend: Element | null = null;
+				for (const fsChild of ancestorElement[PropertySymbol.elementArray]) {
+					if (
+						fsChild[PropertySymbol.namespaceURI] === NamespaceURI.html &&
+						fsChild[PropertySymbol.tagName] === 'LEGEND'
+					) {
+						firstLegend = fsChild;
+						break;
+					}
+				}
+				if (!firstLegend || child !== firstLegend) {
+					return true;
+				}
+			}
+			child = ancestor;
+			ancestor = ancestor[PropertySymbol.parentNode];
+		}
+
+		return false;
+	}
+
+	/**
+	 * Returns the inherited BCP 47 language tag for an element per WHATWG HTML.
+	 *
+	 * @param element Element.
+	 * @returns Language tag or empty string if unknown.
+	 */
+	private getElementLanguage(element: Element): string {
+		let current: Node | null = element;
+		while (current && current[PropertySymbol.nodeType] === NodeTypeEnum.elementNode) {
+			const currentElement = <Element>current;
+			const xmlLang = currentElement.getAttributeNS(NamespaceURI.xml, 'lang');
+			if (xmlLang !== null) {
+				return xmlLang;
+			}
+			if (currentElement[PropertySymbol.namespaceURI] === NamespaceURI.html) {
+				const htmlLang = currentElement.getAttribute('lang');
+				if (htmlLang !== null) {
+					return htmlLang;
+				}
+			}
+			current = current[PropertySymbol.parentNode];
+		}
+
+		const doc = element[PropertySymbol.ownerDocument];
+		const metaParents = doc?.head
+			? doc.head[PropertySymbol.elementArray]
+			: doc?.documentElement?.[PropertySymbol.elementArray];
+		if (metaParents) {
+			let pragmaLang = '';
+			for (const child of metaParents) {
+				if (
+					child[PropertySymbol.tagName] === 'META' &&
+					child.getAttribute('http-equiv')?.toLowerCase() === 'content-language'
+				) {
+					const content = child.getAttribute('content');
+					if (content !== null) {
+						const candidate = content.split(',', 1)[0].trim();
+						if (candidate && !/\s/.test(candidate)) {
+							pragmaLang = candidate;
+						}
+					}
+				}
+			}
+			if (pragmaLang) {
+				return pragmaLang;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Parses a comma-separated `:lang(...)` argument list into extended language ranges.
+	 *
+	 * @param rawArgs Raw argument string inside `:lang(...)`.
+	 * @returns Parsed ranges or null if syntactically invalid.
+	 */
+	private parseLangRanges(rawArgs: string): string[] | null {
+		const segments: string[] = [];
+		let current = '';
+		let inSingle = false;
+		let inDouble = false;
+		let escaped = false;
+
+		for (let i = 0; i < rawArgs.length; i++) {
+			const ch = rawArgs[i];
+			if (escaped) {
+				current += ch;
+				escaped = false;
+				continue;
+			}
+			if (ch === '\\') {
+				current += ch;
+				escaped = true;
+				continue;
+			}
+			if (ch === "'" && !inDouble) {
+				inSingle = !inSingle;
+				current += ch;
+				continue;
+			}
+			if (ch === '"' && !inSingle) {
+				inDouble = !inDouble;
+				current += ch;
+				continue;
+			}
+			if (ch === ',' && !inSingle && !inDouble) {
+				segments.push(current);
+				current = '';
+				continue;
+			}
+			current += ch;
+		}
+		if (escaped || inSingle || inDouble) {
+			return null;
+		}
+		segments.push(current);
+
+		const ranges: string[] = [];
+		for (const rawSegment of segments) {
+			const trimmed = rawSegment.trim();
+			if (!trimmed) {
+				return null;
+			}
+			const first = trimmed[0];
+			const last = trimmed[trimmed.length - 1];
+			if ((first === '"' || first === "'") && last === first && trimmed.length >= 2) {
+				ranges.push(this.unescapeCssValue(trimmed.slice(1, -1)));
+				continue;
+			}
+			if (/[\s"'();]/.test(trimmed) || /^\d/.test(trimmed)) {
+				return null;
+			}
+			const unescaped = this.unescapeCssValue(trimmed);
+			if (!LANG_RANGE_REGEXP.test(unescaped)) {
+				return null;
+			}
+			ranges.push(unescaped);
+		}
+
+		return ranges;
+	}
+
+	/**
+	 * Unescapes CSS escape sequences in a selector range token or string.
+	 *
+	 * @param value Raw token value.
+	 * @returns Unescaped value.
+	 */
+	private unescapeCssValue(value: string): string {
+		return value.replace(CSS_UNESCAPE_REGEXP, (_match, hex: string | undefined, char: string) => {
+			if (hex) {
+				return String.fromCodePoint(parseInt(hex, 16));
+			}
+			return char;
+		});
+	}
+
+	/**
+	 * Matches an element language tag against an extended language range (RFC 4647 §3.3.2).
+	 *
+	 * @param elementLang Element language tag.
+	 * @param range Extended language range.
+	 * @returns True if matched.
+	 */
+	private matchesLanguageRange(elementLang: string, range: string): boolean {
+		if (!elementLang || !range) {
+			return false;
+		}
+		const rangeSubtags = range.toLowerCase().split('-');
+		const langSubtags = elementLang.toLowerCase().split('-');
+		if (rangeSubtags.some((subtag) => !subtag) || langSubtags.some((subtag) => !subtag)) {
+			return false;
+		}
+
+		if (rangeSubtags[0] !== '*' && rangeSubtags[0] !== langSubtags[0]) {
+			return false;
+		}
+
+		let rangeIndex = 1;
+		let langIndex = 1;
+		while (rangeIndex < rangeSubtags.length) {
+			const subtag = rangeSubtags[rangeIndex];
+			if (subtag === '*') {
+				rangeIndex++;
+				continue;
+			}
+			if (langIndex >= langSubtags.length) {
+				return false;
+			}
+			if (langSubtags[langIndex] === subtag) {
+				rangeIndex++;
+				langIndex++;
+				continue;
+			}
+			if (langSubtags[langIndex].length === 1) {
+				return false;
+			}
+			langIndex++;
+		}
+
+		return true;
 	}
 }
