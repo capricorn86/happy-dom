@@ -37,6 +37,10 @@ export default class Event {
 	public [PropertySymbol.currentTarget]: EventTarget | null = null;
 	public [PropertySymbol.isInPassiveEventListener] = false;
 
+	// The composed path is a snapshot of the path, stored by EventTarget when the dispatch begins.
+	// The path must not change during the dispatch, even if a listener removes nodes from the DOM.
+	public [PropertySymbol.composedPath]: EventTarget[] | null = null;
+
 	/**
 	 * Constructor.
 	 *
@@ -143,9 +147,17 @@ export default class Event {
 	/**
 	 * Returns composed path.
 	 *
+	 * The path is stored when the dispatch begins, as the DOM may change during the dispatch (e.g. if a listener removes the event target from the document).
+	 *
+	 * @see https://dom.spec.whatwg.org/#dom-event-composedpath
+	 * @see https://github.com/capricorn86/happy-dom/issues/2645
 	 * @returns Composed path.
 	 */
 	public composedPath(): EventTarget[] {
+		if (this[PropertySymbol.dispatching] && this[PropertySymbol.composedPath]) {
+			return this[PropertySymbol.composedPath];
+		}
+
 		if (!this[PropertySymbol.target]) {
 			return [];
 		}
