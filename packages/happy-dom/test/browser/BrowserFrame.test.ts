@@ -1104,6 +1104,103 @@ Task #1
 			expect(page.mainFrame.window === oldWindow).toBe(true);
 		});
 
+		it(`Doesn't navigate a child frame with a different origin from the inherited origin of its "about:blank" parent if the setting "navigation.crossOriginPolicy" is set to "${BrowserNavigationCrossOriginPolicyEnum.sameOrigin}".`, async () => {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+				return Promise.reject(new Error('Should not be called.'));
+			});
+
+			const browser = new Browser({
+				settings: {
+					navigation: {
+						crossOriginPolicy: BrowserNavigationCrossOriginPolicyEnum.sameOrigin
+					}
+				}
+			});
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://github.com';
+			const parentFrame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			const childFrame = BrowserFrameFactory.createChildFrame(parentFrame);
+			const oldWindow = childFrame.window;
+
+			const response = await childFrame.goto('http://localhost:9999');
+
+			expect(response).toBeNull();
+			expect(childFrame.url).toBe('about:blank');
+			expect(childFrame.window === oldWindow).toBe(true);
+		});
+
+		it(`Navigates a child frame with the same origin as the inherited origin of its "about:blank" parent if the setting "navigation.crossOriginPolicy" is set to "${BrowserNavigationCrossOriginPolicyEnum.sameOrigin}".`, async () => {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+				return Promise.resolve(<Response>(<unknown>{
+					text: () => Promise.resolve('Test'),
+					headers: new Headers()
+				}));
+			});
+
+			const browser = new Browser({
+				settings: {
+					navigation: {
+						crossOriginPolicy: BrowserNavigationCrossOriginPolicyEnum.sameOrigin
+					}
+				}
+			});
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://github.com';
+			const parentFrame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			const childFrame = BrowserFrameFactory.createChildFrame(parentFrame);
+
+			await childFrame.goto('https://github.com/capricorn86/happy-dom');
+
+			expect(childFrame.url).toBe('https://github.com/capricorn86/happy-dom');
+		});
+
+		it(`Doesn't navigate a child frame of a "data:" parent if the setting "navigation.crossOriginPolicy" is set to "${BrowserNavigationCrossOriginPolicyEnum.sameOrigin}".`, async () => {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+				return Promise.reject(new Error('Should not be called.'));
+			});
+
+			const browser = new Browser({
+				settings: {
+					navigation: {
+						crossOriginPolicy: BrowserNavigationCrossOriginPolicyEnum.sameOrigin
+					}
+				}
+			});
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://github.com';
+			const parentFrame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			parentFrame.url = 'data:text/html,test';
+			const childFrame = BrowserFrameFactory.createChildFrame(parentFrame);
+
+			const response = await childFrame.goto('https://github.com/capricorn86/happy-dom');
+
+			expect(response).toBeNull();
+			expect(childFrame.url).toBe('about:blank');
+		});
+
+		it(`Doesn't navigate a child frame to "http" when its "about:blank" parent has inherited an "https" origin and the setting "navigation.crossOriginPolicy" is set to "${BrowserNavigationCrossOriginPolicyEnum.strictOrigin}".`, async () => {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+				return Promise.reject(new Error('Should not be called.'));
+			});
+
+			const browser = new Browser({
+				settings: {
+					navigation: {
+						crossOriginPolicy: BrowserNavigationCrossOriginPolicyEnum.strictOrigin
+					}
+				}
+			});
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://github.com';
+			const parentFrame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			const childFrame = BrowserFrameFactory.createChildFrame(parentFrame);
+
+			const response = await childFrame.goto('http://github.com/capricorn86/happy-dom');
+
+			expect(response).toBeNull();
+			expect(childFrame.url).toBe('about:blank');
+		});
+
 		it(`Navigates from "http" to "https" if the setting "navigation.crossOriginPolicy" is set to "${BrowserNavigationCrossOriginPolicyEnum.strictOrigin}".`, async () => {
 			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
 				return Promise.resolve(<Response>(<unknown>{

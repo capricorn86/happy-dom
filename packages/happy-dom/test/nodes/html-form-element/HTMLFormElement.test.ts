@@ -17,10 +17,10 @@ import type HTMLElement from '../../../src/nodes/html-element/HTMLElement.js';
 import type HTMLIFrameElement from '../../../src/nodes/html-iframe-element/HTMLIFrameElement.js';
 import type BrowserWindow from '../../../src/window/BrowserWindow.js';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import type THTMLFormControlElement from '../../../src/nodes/html-form-element/THTMLFormControlElement.js';
 import type HTMLOutputElement from '../../../src/nodes/html-output-element/HTMLOutputElement.js';
-import * as PropertySymbol from '../../../src/PropertySymbol.js';
+import BrowserFrameFactory from '../../../src/browser/utilities/BrowserFrameFactory.js';
 import type EventTarget from '../../../src/event/EventTarget.js';
+import type { THTMLFormControlElement } from '../../../src/nodes/html-form-element/THTMLFormControlElement.js';
 
 describe('HTMLFormElement', () => {
 	let window: Window;
@@ -888,6 +888,37 @@ describe('HTMLFormElement', () => {
 			expect(page.mainFrame.url).toBe(
 				'http://example.com/?text1=value1&text2=value2&checkbox1=value1&radio1=value2'
 			);
+		});
+
+		it(`Doesn't evaluate a "javascript:" action in a cross-origin parent when target is "_parent".`, async () => {
+			const browser = new Browser({
+				settings: {
+					enableJavaScriptEvaluation: true,
+					suppressInsecureJavaScriptEnvironmentWarning: true
+				}
+			});
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://parent.example/';
+			const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(
+					new page.mainFrame.window.Response(
+						'<form action="javascript:document.body.textContent = \'Hijacked\'" target="_parent"></form>'
+					)
+				)
+			);
+			await frame.goto('https://child.example/');
+			const errorSpy = vi.spyOn(page.console, 'error').mockImplementation(() => {});
+
+			(<HTMLFormElement>frame.document.querySelector('form')).submit();
+			await browser.waitUntilComplete();
+
+			expect(page.mainFrame.document.body.textContent).toBe('');
+			expect(String(errorSpy.mock.calls[0][0])).toContain(
+				'The frame attempting navigation must be same-origin with the target if navigating to a javascript: url'
+			);
+
+			await browser.close();
 		});
 
 		it(`Supports "_blank" as target.`, async () => {

@@ -40,6 +40,20 @@ export default class BrowserFrameURL {
 	}
 
 	/**
+	 * Checks if the document in a frame is same-origin with a URL.
+	 *
+	 * Opaque origins are never same-origin with a URL, as the document of the URL will get a unique origin of its own.
+	 *
+	 * @param frame Frame.
+	 * @param url URL.
+	 * @returns True if same-origin.
+	 */
+	public static isSameOriginURL(frame: IBrowserFrame, url: URL): boolean {
+		const origin = this.getSerializedOrigin(frame);
+		return origin !== 'null' && origin === url.origin;
+	}
+
+	/**
 	 * Returns the origin of the document in a frame.
 	 *
 	 * "about:blank", "about:srcdoc" and "javascript:" documents use the origin that was inherited from the parent or opener frame when the navigation started.

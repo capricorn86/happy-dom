@@ -295,7 +295,7 @@ export default class BrowserFrameNavigator {
 			// Handles the "X-Frame-Options" header for child frames.
 			if (frame.parentFrame) {
 				const xFrameOptions = response.headers?.get('X-Frame-Options')?.toLowerCase();
-				const isSameOrigin = responseURL.origin === BrowserFrameURL.getOrigin(frame.parentFrame);
+				const isSameOrigin = BrowserFrameURL.isSameOriginURL(frame.parentFrame, responseURL);
 
 				if (xFrameOptions === 'deny' || (xFrameOptions === 'sameorigin' && !isSameOrigin)) {
 					throw new Error(

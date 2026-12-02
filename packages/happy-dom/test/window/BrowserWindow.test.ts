@@ -2525,6 +2525,58 @@ describe('BrowserWindow', () => {
 			);
 		});
 
+		for (const target of ['_parent', '_top']) {
+			it(`Doesn't evaluate a "javascript:" URL in a cross-origin window when target is "${target}".`, async () => {
+				const browser = new Browser({
+					settings: {
+						enableJavaScriptEvaluation: true,
+						suppressInsecureJavaScriptEnvironmentWarning: true
+					}
+				});
+				const page = browser.newPage();
+				page.mainFrame.url = 'https://parent.example/';
+				const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+				vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+					Promise.resolve(new page.mainFrame.window.Response('<body>Child</body>'))
+				);
+				await frame.goto('https://child.example/');
+				const errorSpy = vi.spyOn(page.console, 'error').mockImplementation(() => {});
+
+				frame.window.open('javascript:document.body.textContent = "Hijacked"', target);
+				await browser.waitUntilComplete();
+
+				expect(page.mainFrame.document.body.textContent).toBe('');
+				expect(String(errorSpy.mock.calls[0][0])).toContain(
+					'The frame attempting navigation must be same-origin with the target if navigating to a javascript: url'
+				);
+
+				await browser.close();
+			});
+		}
+
+		it('Evaluates a "javascript:" URL in a same-origin parent window when target is "_parent".', async () => {
+			const browser = new Browser({
+				settings: {
+					enableJavaScriptEvaluation: true,
+					suppressInsecureJavaScriptEnvironmentWarning: true
+				}
+			});
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://parent.example/';
+			const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Child</body>'))
+			);
+			await frame.goto('https://parent.example/child');
+
+			frame.window.open('javascript:document.body.textContent = "Navigated"', '_parent');
+			await browser.waitUntilComplete();
+
+			expect(page.mainFrame.document.body.textContent).toBe('Navigated');
+
+			await browser.close();
+		});
+
 		it('Opens a new window with URL.', async () => {
 			const html = '<html><body>Test</body></html>';
 			let request: Request | null = null;

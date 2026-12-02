@@ -113,6 +113,55 @@ describe('BrowserFrameURL', () => {
 		});
 	});
 
+	describe('isSameOriginURL()', () => {
+		it('Returns true for a URL with the same origin as the frame.', () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://example.com/a';
+
+			expect(
+				BrowserFrameURL.isSameOriginURL(page.mainFrame, new URL('https://example.com/b'))
+			).toBe(true);
+
+			browser.close();
+		});
+
+		it('Returns false for a URL with a different origin than the frame.', () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://example.com/';
+
+			expect(
+				BrowserFrameURL.isSameOriginURL(page.mainFrame, new URL('https://other.example/'))
+			).toBe(false);
+
+			browser.close();
+		});
+
+		it("Returns true for a URL with the same origin as the inherited origin of an 'about:blank' frame.", () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://example.com/';
+			const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+
+			expect(BrowserFrameURL.isSameOriginURL(frame, new URL('https://example.com/b'))).toBe(true);
+
+			browser.close();
+		});
+
+		it('Returns false for a frame with an opaque origin, even if the URL also has an opaque origin.', () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'data:text/html,a';
+
+			expect(BrowserFrameURL.isSameOriginURL(page.mainFrame, new URL('data:text/html,a'))).toBe(
+				false
+			);
+
+			browser.close();
+		});
+	});
+
 	describe('getRelativeURL()', () => {
 		it('Returns URL resolved against frame location.', () => {
 			const browser = new Browser();
