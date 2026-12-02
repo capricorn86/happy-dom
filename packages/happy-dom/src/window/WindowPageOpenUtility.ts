@@ -1,9 +1,10 @@
-import type BrowserWindow from './BrowserWindow.js';
+import BrowserWindow from './BrowserWindow.js';
 import type CrossOriginBrowserWindow from './CrossOriginBrowserWindow.js';
 import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import * as PropertySymbol from '../PropertySymbol.js';
 import BrowserPageFactory from '../browser/utilities/BrowserPageFactory.js';
+import BrowserFrameNavigator from '../browser/utilities/BrowserFrameNavigator.js';
 
 /**
  * Window page open handler.
@@ -56,15 +57,18 @@ export default class WindowPageOpenUtility {
 				break;
 		}
 
-		targetFrame
-			.goto(targetURL.href, {
+		BrowserFrameNavigator.navigate({
+			windowClass: BrowserWindow,
+			frame: targetFrame,
+			sourceFrame: browserFrame,
+			url: targetURL.href,
+			goToOptions: {
 				referrer: features.noreferrer ? undefined : browserFrame.window.location.origin,
-				referrerPolicy: features.noreferrer ? 'no-referrer' : undefined,
-				inheritOrigin: !!targetFrame[PropertySymbol.opener]
-			})
-			.catch((error) => {
-				targetFrame.page.console.error(error);
-			});
+				referrerPolicy: features.noreferrer ? 'no-referrer' : undefined
+			}
+		}).catch((error) => {
+			browserFrame.page.console.error(error);
+		});
 
 		// When using a detached Window instance directly and not via the Browser API we will not navigate and the window for the frame will not have changed.
 		if (targetFrame === browserFrame && browserFrame.window === oldWindow) {

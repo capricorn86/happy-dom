@@ -3,7 +3,9 @@ import Browser from '../../../src/browser/Browser';
 import BrowserFrameFactory from '../../../src/browser/utilities/BrowserFrameFactory';
 import Fetch from '../../../src/fetch/Fetch';
 import BrowserFrameURL from '../../../src/browser/utilities/BrowserFrameURL';
+import BrowserFrameNavigator from '../../../src/browser/utilities/BrowserFrameNavigator';
 import * as PropertySymbol from '../../../src/PropertySymbol';
+import BrowserWindow from '../../../src/window/BrowserWindow';
 
 describe('BrowserFrameURL', () => {
 	afterEach(() => {
@@ -72,7 +74,12 @@ describe('BrowserFrameURL', () => {
 
 			page.mainFrame[PropertySymbol.openedPages].push(popupPage);
 
-			await popupFrame.goto('about:blank', { inheritOrigin: true });
+			await BrowserFrameNavigator.navigate({
+				windowClass: BrowserWindow,
+				frame: popupFrame,
+				sourceFrame: page.mainFrame,
+				url: 'about:blank'
+			});
 
 			// Inherits origin from opener frame
 			expect(BrowserFrameURL.isSameOrigin(popupFrame, page.mainFrame)).toBe(true);

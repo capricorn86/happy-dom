@@ -25,6 +25,7 @@ export default class BrowserFrameNavigator {
 	 * @param options.windowClass Window class.
 	 * @param options.frame Frame.
 	 * @param options.url URL.
+	 * @param [options.sourceFrame] Source frame.
 	 * @param [options.goToOptions] Go to options.
 	 * @param [options.method] Method.
 	 * @param [options.formData] Form data.
@@ -37,6 +38,7 @@ export default class BrowserFrameNavigator {
 			options?: { url?: string; width?: number; height?: number }
 		) => BrowserWindow;
 		frame: IBrowserFrame;
+		sourceFrame?: IBrowserFrame;
 		url: string;
 		goToOptions?: IGoToOptions;
 		method?: string;
@@ -49,8 +51,8 @@ export default class BrowserFrameNavigator {
 		const targetURL = BrowserFrameURL.getRelativeURL(frame, url);
 		const targetURLWithoutHash = new URL(targetURL.href.split('#')[0]);
 		const currentURLWithoutHash = new URL(frame.url.split('#')[0]);
-		const inheritedOrigin = goToOptions?.inheritOrigin
-			? BrowserFrameURL.getInheritableOrigin(frame)
+		const inheritedOrigin = options.sourceFrame
+			? BrowserFrameURL.getOrigin(options.sourceFrame)
 			: null;
 		const resolveNavigationListeners = (): void => {
 			const listeners = frame[PropertySymbol.listeners].navigation;
@@ -89,6 +91,12 @@ export default class BrowserFrameNavigator {
 		// Handle "javascript" protocol
 		if (targetURL.protocol === 'javascript:') {
 			if (frame && frame.page.context.browser.settings.enableJavaScriptEvaluation) {
+				if (options.sourceFrame && !BrowserFrameURL.isSameOrigin(frame, options.sourceFrame)) {
+					throw new Error(
+						`Unsafe attempt to initiate navigation for frame with origin '${BrowserFrameURL.getOrigin(frame)}' from frame with URL '${options.sourceFrame.url}'. The frame attempting navigation must be same-origin with the target if navigating to a javascript: url`
+					);
+				}
+
 				const readyStateManager = frame.window[PropertySymbol.readyStateManager];
 				const asyncTaskManager = frame[PropertySymbol.asyncTaskManager];
 
@@ -287,8 +295,7 @@ export default class BrowserFrameNavigator {
 			// Handles the "X-Frame-Options" header for child frames.
 			if (frame.parentFrame) {
 				const xFrameOptions = response.headers?.get('X-Frame-Options')?.toLowerCase();
-				const isSameOrigin =
-					responseURL.origin === frame.parentFrame.window[PropertySymbol.location].origin;
+				const isSameOrigin = responseURL.origin === BrowserFrameURL.getOrigin(frame.parentFrame);
 
 				if (xFrameOptions === 'deny' || (xFrameOptions === 'sameorigin' && !isSameOrigin)) {
 					throw new Error(

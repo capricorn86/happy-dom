@@ -8,7 +8,7 @@ import type HTMLSelectElement from '../html-select-element/HTMLSelectElement.js'
 import type HTMLButtonElement from '../html-button-element/HTMLButtonElement.js';
 import type IBrowserFrame from '../../browser/types/IBrowserFrame.js';
 import BrowserFrameNavigator from '../../browser/utilities/BrowserFrameNavigator.js';
-import type BrowserWindow from '../../window/BrowserWindow.js';
+import BrowserWindow from '../../window/BrowserWindow.js';
 import type { THTMLFormControlElement } from './THTMLFormControlElement.js';
 import QuerySelector from '../../query-selector/QuerySelector.js';
 import RadioNodeList from './RadioNodeList.js';
@@ -701,23 +701,20 @@ export default class HTMLFormElement extends HTMLElement {
 			}
 
 			BrowserFrameNavigator.navigate({
-				windowClass: <typeof BrowserWindow>(
-					this[PropertySymbol.ownerDocument][PropertySymbol.defaultView]?.constructor
-				),
+				windowClass: BrowserWindow,
 				frame: targetFrame,
+				sourceFrame: browserFrame,
 				url: url.href,
 				goToOptions: {
 					referrer: browserFrame.page.mainFrame.window.location.origin
 				}
-			});
+			}).catch((error) => browserFrame.page.console.error(error));
 
 			return;
 		}
 
 		BrowserFrameNavigator.navigate({
-			windowClass: <typeof BrowserWindow>(
-				this[PropertySymbol.ownerDocument][PropertySymbol.defaultView]?.constructor
-			),
+			windowClass: BrowserWindow,
 			frame: targetFrame,
 			method: method,
 			url: action,
@@ -725,6 +722,6 @@ export default class HTMLFormElement extends HTMLElement {
 			goToOptions: {
 				referrer: browserFrame.page.mainFrame.window.location.origin
 			}
-		});
+		}).catch((error) => browserFrame.page.console.error(error));
 	}
 }

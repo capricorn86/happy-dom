@@ -1,6 +1,6 @@
 import Event from '../../event/Event.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
-import type BrowserWindow from '../../window/BrowserWindow.js';
+import BrowserWindow from '../../window/BrowserWindow.js';
 import type Document from '../document/Document.js';
 import HTMLElement from '../html-element/HTMLElement.js';
 import type CrossOriginBrowserWindow from '../../window/CrossOriginBrowserWindow.js';
@@ -13,6 +13,7 @@ import DOMExceptionNameEnum from '../../exception/DOMExceptionNameEnum.js';
 import type { TRequestReferrerPolicy } from '../../fetch/types/TRequestReferrerPolicy.js';
 import WindowBrowserContext from '../../window/WindowBrowserContext.js';
 import ElementEventAttributeUtility from '../element/ElementEventAttributeUtility.js';
+import BrowserFrameNavigator from '../../browser/utilities/BrowserFrameNavigator.js';
 
 const SANDBOX_FLAGS = [
 	'allow-downloads',
@@ -419,12 +420,16 @@ export default class HTMLIFrameElement extends HTMLElement {
 
 		this.#iframe = this.#iframe ?? BrowserFrameFactory.createChildFrame(browserFrame);
 
-		this.#iframe
-			.goto(targetURL.href, {
+		BrowserFrameNavigator.navigate({
+			windowClass: BrowserWindow,
+			frame: this.#iframe,
+			sourceFrame: browserFrame,
+			url: targetURL.href,
+			goToOptions: {
 				referrer: originURL.origin,
-				referrerPolicy: <TRequestReferrerPolicy>this.referrerPolicy,
-				inheritOrigin: true
-			})
+				referrerPolicy: <TRequestReferrerPolicy>this.referrerPolicy
+			}
+		})
 			.then(() => this.dispatchEvent(new Event('load')))
 			.catch((error) => {
 				browserFrame.page.console.error(error);

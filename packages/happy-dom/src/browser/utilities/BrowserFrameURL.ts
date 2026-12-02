@@ -87,15 +87,4 @@ export default class BrowserFrameURL {
 
 		return 'null';
 	}
-
-	/**
-	 * Returns the origin that a document navigated in the frame can inherit from its opener or parent frame.
-	 *
-	 * @param frame Frame.
-	 * @returns Origin, or null if there is no opener or parent frame.
-	 */
-	public static getInheritableOrigin(frame: IBrowserFrame): string | null {
-		const sourceFrame = frame[PropertySymbol.opener] ?? frame.parentFrame;
-		return sourceFrame ? this.getOrigin(sourceFrame) : null;
-	}
 }

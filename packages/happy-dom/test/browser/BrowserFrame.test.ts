@@ -17,6 +17,7 @@ import type HashChangeEvent from '../../src/event/events/HashChangeEvent';
 import CrossOriginBrowserWindow from '../../src/window/CrossOriginBrowserWindow';
 import type BrowserPage from '../../src/browser/BrowserPage';
 import type IBrowserFrame from '../../src/browser/types/IBrowserFrame';
+import BrowserFrameNavigator from '../../src/browser/utilities/BrowserFrameNavigator';
 
 const STACK_TRACE_REGEXP = />.+$\s*/gm;
 
@@ -368,7 +369,12 @@ Task #1
 				const frame = BrowserFrameFactory.createChildFrame(parentFrame);
 				mockFetch(page.mainFrame.window);
 
-				await frame.goto(childURL, { inheritOrigin: true });
+				await BrowserFrameNavigator.navigate({
+					windowClass: BrowserWindow,
+					frame: frame,
+					sourceFrame: frame.parentFrame!,
+					url: childURL
+				});
 
 				return { browser, page, parentFrame, frame };
 			};
@@ -559,7 +565,12 @@ Task #1
 
 				await frame.goto('https://child.example/');
 
-				await frame.goto('about:blank', { inheritOrigin: true });
+				await BrowserFrameNavigator.navigate({
+					windowClass: BrowserWindow,
+					frame: frame,
+					sourceFrame: frame.parentFrame!,
+					url: 'about:blank'
+				});
 				expect(frame.window.parent).toBe(page.mainFrame.window);
 				expect(frame.window.top).toBe(page.mainFrame.window);
 
@@ -577,7 +588,12 @@ Task #1
 				const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
 				mockFetch(page.mainFrame.window);
 
-				await frame.goto('about:blank', { inheritOrigin: true });
+				await BrowserFrameNavigator.navigate({
+					windowClass: BrowserWindow,
+					frame: frame,
+					sourceFrame: frame.parentFrame!,
+					url: 'about:blank'
+				});
 				await frame.goto('https://child.example/');
 				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
 

@@ -701,7 +701,7 @@ describe('HTMLIFrameElement', () => {
 			await page.waitUntilComplete();
 
 			expect(page.mainFrame.childFrames[0].window).toBe(childWindow);
-			expect(childWindow.document.body.textContent).toBe(',');
+			expect(childWindow.document.body.textContent).toBe('Child');
 			expect(iframe.contentWindow).toBe(contentWindow);
 			expect(iframe.contentDocument).toBe(null);
 

@@ -2671,7 +2671,7 @@ describe('BrowserWindow', () => {
 			await new Promise((resolve) => setTimeout(resolve, 1));
 
 			expect(
-				browser.defaultContext.pages[1].virtualConsolePrinter
+				browser.defaultContext.pages[0].virtualConsolePrinter
 					.readAsString()
 					.startsWith('Error: Test error\n')
 			).toBe(true);
