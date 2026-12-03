@@ -2,6 +2,32 @@ import type Element from '../nodes/element/Element.js';
 import * as PropertySymbol from '../PropertySymbol.js';
 import DOMStringMapUtility from './DOMStringMapUtility.js';
 
+const ATTRIBUTE_NAME_CACHE_MAX_SIZE = 1000;
+const attributeNames = new Map<string, string>();
+
+/**
+ * Returns the attribute name for a dataset property, caching the conversion
+ * so that repeated reads of the same key do not run the camelCase to kebab
+ * case conversion and string concatenation on every access.
+ *
+ * The cache is cleared once it grows past a thousand entries, so that
+ * code using generated keys cannot grow it without limit.
+ *
+ * @param property Dataset property name.
+ * @returns Attribute name.
+ */
+function getAttributeName(property: string): string {
+	let name = attributeNames.get(property);
+	if (name === undefined) {
+		name = 'data-' + DOMStringMapUtility.camelCaseToKebab(property);
+		if (attributeNames.size >= ATTRIBUTE_NAME_CACHE_MAX_SIZE) {
+			attributeNames.clear();
+		}
+		attributeNames.set(property, name);
+	}
+	return name;
+}
+
 /**
  * Dataset factory.
  *
@@ -26,19 +52,17 @@ export default class DOMStringMap {
 		// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Proxy
 		return new Proxy(this, {
 			get(_target, property: string): string | void {
-				const attribute = element.getAttribute(
-					'data-' + DOMStringMapUtility.camelCaseToKebab(property)
-				);
+				const attribute = element.getAttribute(getAttributeName(property));
 				if (attribute !== null) {
 					return attribute;
 				}
 			},
 			set(_target, property: string, value: string): boolean {
-				element.setAttribute('data-' + DOMStringMapUtility.camelCaseToKebab(property), value);
+				element.setAttribute(getAttributeName(property), value);
 				return true;
 			},
 			deleteProperty(_target, property: string): boolean {
-				element.removeAttribute('data-' + DOMStringMapUtility.camelCaseToKebab(property));
+				element.removeAttribute(getAttributeName(property));
 				return true;
 			},
 			ownKeys(_target): string[] {
@@ -60,24 +84,19 @@ export default class DOMStringMap {
 				return keys;
 			},
 			has(_target, property: string): boolean {
-				return element.hasAttribute('data-' + DOMStringMapUtility.camelCaseToKebab(property));
+				return element.hasAttribute(getAttributeName(property));
 			},
 			defineProperty(_target, property: string, descriptor): boolean {
 				if (descriptor.value === undefined) {
 					return false;
 				}
 
-				element.setAttribute(
-					'data-' + DOMStringMapUtility.camelCaseToKebab(property),
-					descriptor.value
-				);
+				element.setAttribute(getAttributeName(property), descriptor.value);
 
 				return true;
 			},
 			getOwnPropertyDescriptor(_target, property: string): PropertyDescriptor | undefined {
-				const attribute = element.getAttribute(
-					'data-' + DOMStringMapUtility.camelCaseToKebab(property)
-				);
+				const attribute = element.getAttribute(getAttributeName(property));
 				if (!attribute) {
 					return;
 				}

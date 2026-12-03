@@ -4,6 +4,7 @@ import HTMLElement from '../../../src/nodes/html-element/HTMLElement.js';
 import HTMLElementUtility from '../../../src/nodes/html-element/HTMLElementUtility.js';
 import type SVGElement from '../../../src/nodes/svg-element/SVGElement.js';
 import Window from '../../../src/window/Window.js';
+import DOMStringMapUtility from '../../../src/dom/DOMStringMapUtility.js';
 import CustomElement from '../../CustomElement.js';
 import * as PropertySymbol from '../../../src/PropertySymbol.js';
 import type CustomElementRegistry from '../../../src/custom-element/CustomElementRegistry.js';
@@ -509,6 +510,66 @@ describe('HTMLElement', () => {
 			expect(dataset.nonExistentKey).toBeUndefined();
 			dataset.testEmptyAlso = '';
 			expect(dataset.testEmptyAlso).toBe('');
+		});
+
+		// https://github.com/capricorn86/happy-dom/issues/2649
+		it('Returns correct values when the same dataset keys are accessed repeatedly.', () => {
+			const dataset = element.dataset;
+
+			for (let i = 0; i < 100; i++) {
+				dataset.testAlpha = 'value' + i;
+				expect(dataset.testAlpha).toBe('value' + i);
+				expect('testAlpha' in dataset).toBe(true);
+				expect(Object.getOwnPropertyDescriptor(dataset, 'testAlpha')?.value).toBe('value' + i);
+			}
+
+			expect(element.getAttribute('data-test-alpha')).toBe('value99');
+
+			delete dataset.testAlpha;
+
+			expect(dataset.testAlpha).toBeUndefined();
+			expect('testAlpha' in dataset).toBe(false);
+			expect(Object.getOwnPropertyDescriptor(dataset, 'testAlpha')).toBeUndefined();
+			expect(element.getAttribute('data-test-alpha')).toBe(null);
+
+			dataset.testAlpha = 'valueAgain';
+
+			expect(dataset.testAlpha).toBe('valueAgain');
+			expect(element.getAttribute('data-test-alpha')).toBe('valueAgain');
+		});
+
+		// https://github.com/capricorn86/happy-dom/issues/2649
+		it('Converts a dataset key to an attribute name only once when it is read repeatedly.', () => {
+			const camelCaseToKebabSpy = vi.spyOn(DOMStringMapUtility, 'camelCaseToKebab');
+			const dataset = element.dataset;
+
+			for (let i = 0; i < 10; i++) {
+				expect(dataset.cacheSpyKey).toBeUndefined();
+			}
+
+			expect(camelCaseToKebabSpy).toHaveBeenCalledTimes(1);
+
+			camelCaseToKebabSpy.mockRestore();
+		});
+
+		// https://github.com/capricorn86/happy-dom/issues/2649
+		it('Returns correct values when more dataset keys are used than the attribute name cache holds.', () => {
+			const dataset = element.dataset;
+
+			dataset.testAlpha = 'value1';
+
+			let lastValue;
+			for (let i = 0; i < 1100; i++) {
+				lastValue = dataset['generatedKey' + i];
+			}
+			expect(lastValue).toBeUndefined();
+
+			dataset.generatedKey1099 = 'generatedValue1099';
+
+			expect(dataset.testAlpha).toBe('value1');
+			expect(dataset.generatedKey0).toBeUndefined();
+			expect(dataset.generatedKey1099).toBe('generatedValue1099');
+			expect(element.getAttribute('data-test-alpha')).toBe('value1');
 		});
 	});
 
