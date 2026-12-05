@@ -418,6 +418,10 @@ export default <
 		className: 'HTMLElement',
 		contentModel: HTMLElementConfigContentModelEnum.anyDescendants
 	},
+	search: {
+		className: 'HTMLElement',
+		contentModel: HTMLElementConfigContentModelEnum.anyDescendants
+	},
 	section: {
 		className: 'HTMLElement',
 		contentModel: HTMLElementConfigContentModelEnum.anyDescendants
