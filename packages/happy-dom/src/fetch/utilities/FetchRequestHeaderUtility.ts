@@ -68,6 +68,7 @@ export default class FetchRequestHeaderUtility {
 	 * @param options Options.
 	 * @param options.browserFrame Browser frame.
 	 * @param options.window Window.
+	 * @param options.origin Serialized origin of the window.
 	 * @param options.request Request.
 	 * @param [options.baseHeaders] Any base headers (may be overwritten by browser/window headers).
 	 * @returns Headers.
@@ -75,6 +76,7 @@ export default class FetchRequestHeaderUtility {
 	public static getRequestHeaders(options: {
 		browserFrame: IBrowserFrame;
 		window: BrowserWindow;
+		origin: string;
 		request: Request;
 		baseHeaders?: Headers | null;
 	}): { [key: string]: string } {
@@ -83,8 +85,7 @@ export default class FetchRequestHeaderUtility {
 			headers.set(key, value);
 		});
 
-		const originURL = new URL(options.window[PropertySymbol.location].href);
-		const isCORS = FetchCORSUtility.isCORS(originURL, options.request[PropertySymbol.url]);
+		const isCORS = FetchCORSUtility.isCORS(options.origin, options.request[PropertySymbol.url]);
 
 		headers.set('Accept-Encoding', 'gzip, deflate, br');
 		headers.set('Connection', 'close');
@@ -126,7 +127,7 @@ export default class FetchRequestHeaderUtility {
 		}
 
 		if (isCORS) {
-			headers.set('Origin', originURL.origin);
+			headers.set('Origin', options.origin);
 		}
 
 		// We need to convert the headers to Node request headers.

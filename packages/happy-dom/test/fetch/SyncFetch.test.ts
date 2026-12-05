@@ -950,6 +950,85 @@ describe('SyncFetch', () => {
 			);
 		});
 
+		it('Uses the origin of the document and not the location of the window for cross-origin requests.', async () => {
+			const originURL = 'http://localhost:8080';
+			browserFrame.url = originURL;
+			const url = 'http://other.origin.com/some/path';
+
+			browserFrame.page.context.cookieContainer.addCookies([
+				{
+					key: 'key1',
+					originURL: new URL(url),
+					value: 'value1',
+					domain: 'other.origin.com',
+					path: '/'
+				}
+			]);
+
+			const requestArgs: string[] = [];
+
+			mockModule('child_process', {
+				execFileSync: (_command: string, args: string[]) => {
+					requestArgs.push(args[1]);
+					return JSON.stringify({
+						error: null,
+						incomingMessage: {
+							statusCode: 200,
+							statusMessage: 'OK',
+							rawHeaders: [],
+							data: ''
+						}
+					});
+				}
+			});
+
+			// Scripts can access and overwrite the internal location of the window.
+			(<{ href: string }>window[PropertySymbol.location]) = { href: url };
+
+			let error: Error | null = null;
+
+			try {
+				new SyncFetch({ browserFrame, window, url }).send();
+			} catch (e) {
+				error = <Error>e;
+			}
+
+			expect(error?.message).toContain('Cross-Origin Request Blocked');
+			expect(requestArgs.length).toBe(1);
+			expect(requestArgs[0]).toContain(`"Origin": "${originURL}"`);
+			expect(requestArgs[0]).not.toContain('Cookie');
+		});
+
+		it("Doesn't send requests from a window that is not the current window of the frame.", async () => {
+			browserFrame.url = 'http://localhost:8080';
+			const otherWindow = (await browserFrame.page.context.newPage()).mainFrame.window;
+			const url = 'http://localhost:8080/some/path';
+			let requestCount = 0;
+
+			mockModule('child_process', {
+				execFileSync: () => {
+					requestCount++;
+					return '';
+				}
+			});
+
+			let error: Error | null = null;
+
+			try {
+				new SyncFetch({ browserFrame, window: otherWindow, url }).send();
+			} catch (e) {
+				error = <Error>e;
+			}
+
+			expect(error).toEqual(
+				new DOMException(
+					`Failed to perform request to "${url}": The window is no longer active.`,
+					DOMExceptionNameEnum.invalidStateError
+				)
+			);
+			expect(requestCount).toBe(0);
+		});
+
 		it('Allows cross-origin request if "Browser.settings.fetch.disableSameOriginPolicy" is set to "true".', async () => {
 			const originURL = 'http://localhost:8080';
 

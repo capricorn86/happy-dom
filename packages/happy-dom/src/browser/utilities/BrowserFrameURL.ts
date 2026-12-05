@@ -1,4 +1,5 @@
 import type IBrowserFrame from '../types/IBrowserFrame.js';
+import type BrowserWindow from '../../window/BrowserWindow.js';
 import { URL } from 'url';
 import * as PropertySymbol from '../../PropertySymbol.js';
 
@@ -100,5 +101,39 @@ export default class BrowserFrameURL {
 		}
 
 		return 'null';
+	}
+
+	/**
+	 * Returns the URL of the document in a window.
+	 *
+	 * The URL is read from the history of the frame instead of from the window, as properties of the window can be modified by scripts.
+	 *
+	 * @param frame Frame.
+	 * @param window Window.
+	 * @returns URL, or null if the window has been closed or replaced by a navigation.
+	 */
+	public static getWindowURL(frame: IBrowserFrame, window: BrowserWindow): URL | null {
+		if (window.closed || frame.window !== window) {
+			return null;
+		}
+		return new URL(frame[PropertySymbol.history].currentItem.url);
+	}
+
+	/**
+	 * Returns the serialized origin of the document in a window.
+	 *
+	 * The origin is read from the history of the frame instead of from the window, as properties of the window can be modified by scripts.
+	 *
+	 * Null is returned instead of an opaque origin ("null") for an inactive window, as it should not be able to make requests at all.
+	 *
+	 * @param frame Frame.
+	 * @param window Window.
+	 * @returns Serialized origin, or null if the window has been closed or replaced by a navigation.
+	 */
+	public static getWindowOrigin(frame: IBrowserFrame, window: BrowserWindow): string | null {
+		if (window.closed || frame.window !== window) {
+			return null;
+		}
+		return this.getSerializedOrigin(frame);
 	}
 }

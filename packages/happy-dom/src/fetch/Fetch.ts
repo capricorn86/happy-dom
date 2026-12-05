@@ -15,6 +15,7 @@ import type { Socket } from 'net';
 import Stream from 'stream';
 import DataURIParser from './data-uri/DataURIParser.js';
 import FetchCORSUtility from './utilities/FetchCORSUtility.js';
+import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import Request from './Request.js';
 import Response from './Response.js';
 import type Event from '../event/Event.js';
@@ -66,6 +67,7 @@ export default class Fetch {
 	private disablePreload: boolean;
 	#browserFrame: IBrowserFrame;
 	#window: BrowserWindow;
+	#origin: string | null = null;
 	#unfilteredHeaders: Headers | null = null;
 
 	/**
@@ -129,7 +131,17 @@ export default class Fetch {
 			);
 		}
 
-		const originURL = new URL(this.#window[PropertySymbol.location].href);
+		const originURL = BrowserFrameURL.getWindowURL(this.#browserFrame, this.#window);
+		const origin = BrowserFrameURL.getWindowOrigin(this.#browserFrame, this.#window);
+
+		if (!originURL || !origin) {
+			throw new this.#window.DOMException(
+				`Failed to perform request to "${this.request.url}": The window is no longer active.`,
+				DOMExceptionNameEnum.invalidStateError
+			);
+		}
+
+		this.#origin = origin;
 
 		FetchRequestReferrerUtility.prepareRequest(originURL, this.request);
 
@@ -440,11 +452,11 @@ export default class Fetch {
 	 * @returns True if it complies with the policy.
 	 */
 	private async compliesWithCrossOriginPolicy(): Promise<boolean> {
-		const originURL = new URL(this.#window[PropertySymbol.location].href);
+		const origin = this.#origin!;
 
 		if (
 			this.disableSameOriginPolicy ||
-			!FetchCORSUtility.isCORS(originURL, this.request[PropertySymbol.url])
+			!FetchCORSUtility.isCORS(origin, this.request[PropertySymbol.url])
 		) {
 			return true;
 		}
@@ -456,7 +468,7 @@ export default class Fetch {
 		if (cachedPreflightResponse) {
 			if (
 				cachedPreflightResponse.allowOrigin !== '*' &&
-				cachedPreflightResponse.allowOrigin !== originURL.origin
+				cachedPreflightResponse.allowOrigin !== origin
 			) {
 				return false;
 			}
@@ -479,7 +491,7 @@ export default class Fetch {
 
 		const corsHeaders = new this.#window.Headers({
 			'Access-Control-Request-Method': this.request.method,
-			Origin: originURL.origin
+			Origin: origin
 		});
 
 		if (requestHeaders.length > 0) {
@@ -511,7 +523,7 @@ export default class Fetch {
 			return false;
 		}
 
-		if (allowOrigin !== '*' && allowOrigin !== originURL.origin) {
+		if (allowOrigin !== '*' && allowOrigin !== origin) {
 			return false;
 		}
 
@@ -601,6 +613,7 @@ export default class Fetch {
 				headers: FetchRequestHeaderUtility.getRequestHeaders({
 					browserFrame: this.#browserFrame,
 					window: this.#window,
+					origin: this.#origin!,
 					request: this.request,
 					baseHeaders: this.#unfilteredHeaders
 				}),
@@ -978,7 +991,7 @@ export default class Fetch {
 				if (
 					this.request.credentials === 'omit' ||
 					(this.request.credentials === 'same-origin' &&
-						FetchCORSUtility.isCORS(this.#window[PropertySymbol.location].href, locationURL))
+						FetchCORSUtility.isCORS(this.#origin!, locationURL))
 				) {
 					headers.delete('cookie');
 					headers.delete('cookie2');

@@ -618,6 +618,52 @@ describe('Fetch', () => {
 			]);
 		});
 
+		it('Uses the origin of the document and not the location of the window for cross-origin requests.', async () => {
+			const browser = new Browser();
+			const page = await browser.newPage();
+			const browserFrame = page.mainFrame;
+			const window = browserFrame.window;
+			const originURL = 'https://localhost:8080';
+			const targetURL = 'https://other.origin.com/some/path';
+
+			browserFrame.url = originURL;
+
+			browserFrame.page.context.cookieContainer.addCookies([
+				{
+					key: 'key1',
+					originURL: new URL(targetURL),
+					value: 'value1',
+					domain: 'other.origin.com',
+					path: '/',
+					secure: true
+				}
+			]);
+
+			const network = mockNetwork('https');
+
+			// Scripts can access and overwrite the internal location of the window.
+			(<{ href: string }>window[PropertySymbol.location]) = { href: targetURL };
+
+			let error: Error | null = null;
+
+			try {
+				await window.fetch(targetURL);
+			} catch (e) {
+				error = <Error>e;
+			}
+
+			expect(error).toEqual(
+				new DOMException(
+					`Cross-Origin Request Blocked: The Same Origin Policy disallows reading the remote resource at "${targetURL}".`,
+					DOMExceptionNameEnum.networkError
+				)
+			);
+			expect(network.requestHistory.length).toBe(1);
+			expect((<any>network.requestHistory[0].options.headers)['Origin']).toBe(originURL);
+			expect((<any>network.requestHistory[0].options.headers)['Referer']).toBe(originURL + '/');
+			expect((<any>network.requestHistory[0].options.headers)['Cookie']).toBeUndefined();
+		});
+
 		it('Allows cross-origin request if "Browser.settings.fetch.disableSameOriginPolicy" is set to "true".', async () => {
 			const originURL = 'http://localhost:8080';
 			const window = new Window({ url: originURL });
@@ -1268,6 +1314,29 @@ describe('Fetch', () => {
 			const window = new Window({ url: originURL });
 			const url = 'http://localhost:8080/some/path';
 			let error: Error | null = null;
+
+			try {
+				await window.fetch(url);
+			} catch (e) {
+				error = <Error>e;
+			}
+
+			expect(error).toEqual(
+				new window.DOMException(
+					`Mixed Content: The page at '${originURL}' was loaded over HTTPS, but requested an insecure XMLHttpRequest endpoint '${url}'. This request has been blocked; the content must be served over HTTPS.`,
+					DOMExceptionNameEnum.securityError
+				)
+			);
+		});
+
+		it("Doesn't allow requests to HTTP from HTTPS (mixed content) when the location of the window has been overwritten.", async () => {
+			const originURL = 'https://localhost:8080/';
+			const window = new Window({ url: originURL });
+			const url = 'http://localhost:8080/some/path';
+			let error: Error | null = null;
+
+			// Scripts can access and overwrite the internal location of the window.
+			(<{ href: string }>window[PropertySymbol.location]) = { href: url };
 
 			try {
 				await window.fetch(url);
