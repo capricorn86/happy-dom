@@ -3,7 +3,6 @@ import * as PropertySymbol from '../PropertySymbol.js';
 import AsyncTaskManager from '../async-task-manager/AsyncTaskManager.js';
 import type IBrowserFrame from './types/IBrowserFrame.js';
 import BrowserWindow from '../window/BrowserWindow.js';
-import type CrossOriginBrowserWindow from '../window/CrossOriginBrowserWindow.js';
 import type Response from '../fetch/Response.js';
 import type IGoToOptions from './types/IGoToOptions.js';
 import type { Script } from 'vm';
@@ -26,7 +25,7 @@ export default class BrowserFrame implements IBrowserFrame {
 	public readonly closed: boolean = false;
 	public [PropertySymbol.asyncTaskManager]: AsyncTaskManager = new AsyncTaskManager(this);
 	public [PropertySymbol.listeners]: { navigation: Array<() => void> } = { navigation: [] };
-	public [PropertySymbol.contentWindow]: BrowserWindow | CrossOriginBrowserWindow | null = null;
+	public [PropertySymbol.contentWindow]: BrowserWindow | null = null;
 	public [PropertySymbol.history] = new HistoryItemList();
 	public [PropertySymbol.windowAccess]: BrowserFrameWindowAccess = new BrowserFrameWindowAccess(
 		this
@@ -99,8 +98,6 @@ export default class BrowserFrame implements IBrowserFrame {
 			...this[PropertySymbol.history].currentItem.documentState,
 			url: relativeURLHref
 		};
-
-		this[PropertySymbol.windowAccess].clear();
 	}
 
 	/**

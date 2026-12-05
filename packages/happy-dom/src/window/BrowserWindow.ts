@@ -203,7 +203,6 @@ import type XMLHttpRequest from '../xml-http-request/XMLHttpRequest.js';
 import type XMLHttpRequestEventTarget from '../xml-http-request/XMLHttpRequestEventTarget.js';
 import type XMLHttpRequestUpload from '../xml-http-request/XMLHttpRequestUpload.js';
 import XMLSerializer from '../xml-serializer/XMLSerializer.js';
-import type CrossOriginBrowserWindow from './CrossOriginBrowserWindow.js';
 import type INodeJSGlobal from './INodeJSGlobal.js';
 import VMGlobalPropertyScript from './VMGlobalPropertyScript.js';
 import WindowPageOpenUtility from './WindowPageOpenUtility.js';
@@ -776,7 +775,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	public readonly crypto: typeof webcrypto = webcrypto;
 	public readonly TextEncoder: typeof TextEncoder = TextEncoder;
 	public readonly TextDecoder: typeof TextDecoder = TextDecoder;
-	public readonly closed = false;
+	public readonly closed: boolean = false;
 	public console: IConsole;
 	public name = '';
 
@@ -1988,9 +1987,10 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Top.
 	 */
 	public get top(): BrowserWindow {
-		return <BrowserWindow>(
-			this.#browserFrame.page.mainFrame[PropertySymbol.windowAccess].getWindow(this.#browserFrame)
-		);
+		if (this.closed) {
+			return this;
+		}
+		return this.#browserFrame.page.mainFrame[PropertySymbol.windowAccess].getWindow(this);
 	}
 
 	/**
@@ -1999,11 +1999,13 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Parent.
 	 */
 	public get parent(): BrowserWindow {
-		return (
-			<BrowserWindow>this[PropertySymbol.parent] ||
-			this.#browserFrame.parentFrame?.[PropertySymbol.windowAccess].getWindow(this.#browserFrame) ||
-			this
-		);
+		if (this[PropertySymbol.parent]) {
+			return this[PropertySymbol.parent];
+		}
+		if (this.closed) {
+			return this;
+		}
+		return this.#browserFrame.parentFrame?.[PropertySymbol.windowAccess].getWindow(this) || this;
 	}
 
 	/**
@@ -2098,11 +2100,13 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 *
 	 * @returns Opener.
 	 */
-	public get opener(): BrowserWindow | CrossOriginBrowserWindow | null {
+	public get opener(): BrowserWindow | null {
+		if (this.closed) {
+			return null;
+		}
 		return (
-			this.#browserFrame[PropertySymbol.opener]?.[PropertySymbol.windowAccess].getWindow(
-				this.#browserFrame
-			) || null
+			this.#browserFrame[PropertySymbol.opener]?.[PropertySymbol.windowAccess].getWindow(this) ||
+			null
 		);
 	}
 
@@ -2381,11 +2385,10 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param [features] Window features.
 	 * @returns Window.
 	 */
-	public open(
-		url?: string,
-		target?: string,
-		features?: string
-	): BrowserWindow | CrossOriginBrowserWindow | null {
+	public open(url?: string, target?: string, features?: string): BrowserWindow | null {
+		if (this.closed) {
+			return null;
+		}
 		return WindowPageOpenUtility.openPage(this.#browserFrame, {
 			url,
 			target,
@@ -2399,6 +2402,9 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @see https://developer.mozilla.org/en-US/docs/Web/API/Window/close
 	 */
 	public close(): void {
+		if (this.closed) {
+			return;
+		}
 		// Users can only close the main frame of a page (not child frames such as iframes).
 		// Windows are script-closable if they were created by web content. This generally includes:
 		// - Windows opened using Window.open()
@@ -2858,7 +2864,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 				new MessageEvent('message', {
 					data: message,
 					origin: BrowserFrameURL.getSerializedOrigin(sourceFrame),
-					source: sourceFrame[PropertySymbol.windowAccess].getWindow(this.#browserFrame),
+					source: sourceFrame[PropertySymbol.windowAccess].getWindow(this),
 					lastEventId: ''
 				})
 			);

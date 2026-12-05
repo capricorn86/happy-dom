@@ -14,7 +14,7 @@ import BrowserErrorCaptureEnum from '../../src/browser/enums/BrowserErrorCapture
 import Headers from '../../src/fetch/Headers';
 import * as PropertySymbol from '../../src/PropertySymbol';
 import type HashChangeEvent from '../../src/event/events/HashChangeEvent';
-import CrossOriginBrowserWindow from '../../src/window/CrossOriginBrowserWindow';
+import BrowserWindowProxy from '../../src/window/BrowserWindowProxy';
 import type BrowserPage from '../../src/browser/BrowserPage';
 import type IBrowserFrame from '../../src/browser/types/IBrowserFrame';
 import BrowserFrameNavigator from '../../src/browser/utilities/BrowserFrameNavigator';
@@ -152,18 +152,19 @@ describe('BrowserFrame', () => {
 			page.mainFrame.url = 'https://top.example/';
 			const childFrame = BrowserFrameFactory.createChildFrame(page.mainFrame);
 
-			expect(childFrame.window.parent === page.mainFrame.window).toBe(true);
+			expect(childFrame.window.parent.document).toBe(page.mainFrame.document);
 			expect(
-				childFrame[PropertySymbol.windowAccess].getWindow(page.mainFrame) === childFrame.window
-			).toBe(true);
+				(<BrowserWindow>childFrame[PropertySymbol.windowAccess].getWindow(page.mainFrame.window))
+					.document
+			).toBe(childFrame.document);
 
 			childFrame.url = 'https://other.example/';
 
-			expect(childFrame.window.parent instanceof CrossOriginBrowserWindow).toBe(true);
-			expect(childFrame.window.top instanceof CrossOriginBrowserWindow).toBe(true);
+			expect(childFrame.window.parent instanceof BrowserWindowProxy).toBe(true);
+			expect(childFrame.window.top instanceof BrowserWindowProxy).toBe(true);
 			expect(
-				childFrame[PropertySymbol.windowAccess].getWindow(page.mainFrame) instanceof
-					CrossOriginBrowserWindow
+				childFrame[PropertySymbol.windowAccess].getWindow(page.mainFrame.window) instanceof
+					BrowserWindowProxy
 			).toBe(true);
 		});
 
@@ -173,18 +174,18 @@ describe('BrowserFrame', () => {
 			page.mainFrame.url = 'https://top.example/';
 			const childFrame = BrowserFrameFactory.createChildFrame(page.mainFrame);
 
-			expect(childFrame.window.parent === page.mainFrame.window).toBe(true);
-			expect(childFrame.window.top === page.mainFrame.window).toBe(true);
+			expect(childFrame.window.parent.document).toBe(page.mainFrame.document);
+			expect(childFrame.window.top.document).toBe(page.mainFrame.document);
 
 			childFrame.url = 'https://other.example/';
 
-			expect(childFrame.window.parent instanceof CrossOriginBrowserWindow).toBe(true);
-			expect(childFrame.window.top instanceof CrossOriginBrowserWindow).toBe(true);
+			expect(childFrame.window.parent instanceof BrowserWindowProxy).toBe(true);
+			expect(childFrame.window.top instanceof BrowserWindowProxy).toBe(true);
 
 			childFrame.url = 'https://top.example/child';
 
-			expect(childFrame.window.parent === page.mainFrame.window).toBe(true);
-			expect(childFrame.window.top === page.mainFrame.window).toBe(true);
+			expect(childFrame.window.parent.document).toBe(page.mainFrame.document);
+			expect(childFrame.window.top.document).toBe(page.mainFrame.document);
 		});
 	});
 
@@ -385,10 +386,9 @@ Task #1
 					'https://parent.example/child'
 				);
 
-				expect(frame.window.parent).toBe(parentFrame.window);
-				expect(frame.window.top).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent.document).toBe(parentFrame.document);
+				expect(frame.window.top).toBeInstanceOf(BrowserWindowProxy);
 				expect(frame.window.top.document).toBeUndefined();
-				expect(frame.window.top).not.toBe(page.mainFrame.window);
 
 				await browser.close();
 			});
@@ -399,9 +399,9 @@ Task #1
 					'https://top.example/child'
 				);
 
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
 				expect(frame.window.parent.document).toBeUndefined();
-				expect(frame.window.top).toBe(page.mainFrame.window);
+				expect(frame.window.top.document).toBe(page.mainFrame.document);
 
 				await browser.close();
 			});
@@ -412,9 +412,9 @@ Task #1
 					'https://other.example/'
 				);
 
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
 				expect(frame.window.parent.document).toBeUndefined();
-				expect(frame.window.top).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.top).toBeInstanceOf(BrowserWindowProxy);
 				expect(frame.window.top.document).toBeUndefined();
 
 				await browser.close();
@@ -426,8 +426,8 @@ Task #1
 					'about:blank'
 				);
 
-				expect(frame.window.parent).toBe(parentFrame.window);
-				expect(frame.window.top).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent.document).toBe(parentFrame.document);
+				expect(frame.window.top).toBeInstanceOf(BrowserWindowProxy);
 				expect(frame.window.top.document).toBeUndefined();
 
 				await browser.close();
@@ -439,8 +439,8 @@ Task #1
 					'https://top.example/child'
 				);
 
-				expect(frame.window.parent).toBe(parentFrame.window);
-				expect(frame.window.top).toBe(page.mainFrame.window);
+				expect(frame.window.parent.document).toBe(parentFrame.document);
+				expect(frame.window.top.document).toBe(page.mainFrame.document);
 
 				await browser.close();
 			});
@@ -451,9 +451,9 @@ Task #1
 					'https://other.example/'
 				);
 
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
 				expect(frame.window.parent.document).toBeUndefined();
-				expect(frame.window.top).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.top).toBeInstanceOf(BrowserWindowProxy);
 				expect(frame.window.top.document).toBeUndefined();
 
 				await browser.close();
@@ -467,16 +467,16 @@ Task #1
 				mockFetch(page.mainFrame.window);
 
 				await frame.goto('https://child.example/');
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
-				expect(frame.window.top).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
+				expect(frame.window.top).toBeInstanceOf(BrowserWindowProxy);
 
 				await frame.goto('https://another.example/');
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
-				expect(frame.window.top).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
+				expect(frame.window.top).toBeInstanceOf(BrowserWindowProxy);
 
 				await frame.goto('https://parent.example/other');
-				expect(frame.window.parent).toBe(page.mainFrame.window);
-				expect(frame.window.top).toBe(page.mainFrame.window);
+				expect(frame.window.parent.document).toBe(page.mainFrame.document);
+				expect(frame.window.top.document).toBe(page.mainFrame.document);
 
 				await browser.close();
 			});
@@ -495,9 +495,9 @@ Task #1
 					}
 				});
 
-				expect(parentInBeforeContentCallback).toBeInstanceOf(CrossOriginBrowserWindow);
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
-				expect(frame.window.top).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(parentInBeforeContentCallback).toBeInstanceOf(BrowserWindowProxy);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
+				expect(frame.window.top).toBeInstanceOf(BrowserWindowProxy);
 
 				await browser.close();
 			});
@@ -511,8 +511,8 @@ Task #1
 
 				await frame.goto('https://other.example/redirect');
 
-				expect(frame.window.parent).toBe(page.mainFrame.window);
-				expect(frame.window.top).toBe(page.mainFrame.window);
+				expect(frame.window.parent.document).toBe(page.mainFrame.document);
+				expect(frame.window.top.document).toBe(page.mainFrame.document);
 
 				await browser.close();
 			});
@@ -571,12 +571,12 @@ Task #1
 					sourceFrame: frame.parentFrame!,
 					url: 'about:blank'
 				});
-				expect(frame.window.parent).toBe(page.mainFrame.window);
-				expect(frame.window.top).toBe(page.mainFrame.window);
+				expect(frame.window.parent.document).toBe(page.mainFrame.document);
+				expect(frame.window.top.document).toBe(page.mainFrame.document);
 
 				await frame.goto('https://child.example/');
 				await frame.goto('about:blank');
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
 
 				await browser.close();
 			});
@@ -595,14 +595,14 @@ Task #1
 					url: 'about:blank'
 				});
 				await frame.goto('https://child.example/');
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
 
 				await frame.goBack();
 				expect(frame.url).toBe('about:blank');
-				expect(frame.window.parent).toBe(page.mainFrame.window);
+				expect(frame.window.parent.document).toBe(page.mainFrame.document);
 
 				await frame.reload();
-				expect(frame.window.parent).toBe(page.mainFrame.window);
+				expect(frame.window.parent.document).toBe(page.mainFrame.document);
 
 				await browser.close();
 			});
@@ -623,8 +623,8 @@ Task #1
 				await frame.goto('https://opener.example/child');
 
 				expect(popupFrame.window.opener).toBe(null);
-				expect(frame.window.parent).toBe(popupFrame.window);
-				expect(frame.window.top).toBe(popupFrame.window);
+				expect(frame.window.parent.document).toBe(popupFrame.document);
+				expect(frame.window.top.document).toBe(popupFrame.document);
 
 				await browser.close();
 			});
@@ -644,8 +644,8 @@ Task #1
 				const attackerFrame = browser.defaultContext.pages[2].mainFrame;
 
 				const opener = attackerFrame.window.opener!;
-				expect(opener).toBeInstanceOf(CrossOriginBrowserWindow);
-				expect(opener.opener).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(opener).toBeInstanceOf(BrowserWindowProxy);
+				expect(opener.opener).toBeInstanceOf(BrowserWindowProxy);
 				expect(opener.opener).toBe(opener.opener);
 				expect(() => opener.opener!.location.href).toThrow();
 				expect((<any>opener.opener)['document']).toBe(undefined);
@@ -668,8 +668,8 @@ Task #1
 				const nestedPopupFrame = browser.defaultContext.pages[2].mainFrame;
 
 				const opener = nestedPopupFrame.window.opener!;
-				expect(opener).toBeInstanceOf(CrossOriginBrowserWindow);
-				expect(opener.opener).toBe(page.mainFrame.window);
+				expect(opener).toBeInstanceOf(BrowserWindowProxy);
+				expect(opener.opener?.document).toBe(page.mainFrame.document);
 
 				await browser.close();
 			});
@@ -690,7 +690,7 @@ Task #1
 
 				await page.mainFrame.goto('https://opener.example/next');
 
-				expect(nestedPopupFrame.window.opener).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(nestedPopupFrame.window.opener).toBeInstanceOf(BrowserWindowProxy);
 				expect(nestedPopupFrame.window.opener!.opener).toBe(null);
 
 				await browser.close();
@@ -705,7 +705,7 @@ Task #1
 				const popup = page.mainFrame.window.open('https://other.example/');
 				await browser.waitUntilComplete();
 
-				expect(popup).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(popup).toBeInstanceOf(BrowserWindowProxy);
 				expect(popup?.opener).toBe(page.mainFrame.window);
 				expect(popup?.parent).toBe(popup);
 				expect(popup?.top).toBe(popup);
@@ -723,8 +723,8 @@ Task #1
 				await frame.goto('https://child.example/');
 				await frame.goto('about:blank');
 
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
-				expect(frame.window.top).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
+				expect(frame.window.top).toBeInstanceOf(BrowserWindowProxy);
 
 				await browser.close();
 			});
@@ -741,8 +741,8 @@ Task #1
 				});
 				await frame.goto('about:blank');
 
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
-				expect(frame.window.top).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
+				expect(frame.window.top).toBeInstanceOf(BrowserWindowProxy);
 
 				await browser.close();
 			});
@@ -763,8 +763,8 @@ Task #1
 
 				expect(frame.window).toBe(window);
 				expect(frame.window.document.body.textContent).toBe(',');
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
-				expect(frame.window.top).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
+				expect(frame.window.top).toBeInstanceOf(BrowserWindowProxy);
 
 				await browser.close();
 			});
@@ -1959,7 +1959,7 @@ Task #1
 				expect(frame[PropertySymbol.history].currentItem.documentState.url).toBe(
 					'https://other.example/final'
 				);
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
 				expect(frame.window.history.state).toBeNull();
 
 				await frame.goForward();
@@ -1970,7 +1970,7 @@ Task #1
 				expect(frame[PropertySymbol.history].currentItem.documentState.url).toBe(
 					'https://parent.example/two'
 				);
-				expect(frame.window.parent === frame.parentFrame?.window).toBe(true);
+				expect(frame.window.parent.document).toBe(frame.parentFrame?.document);
 				expect(frame.window.history.state).toEqual({ page: 'two' });
 				await browser.close();
 			});
@@ -2021,7 +2021,7 @@ Task #1
 				expect(frame[PropertySymbol.history].currentItem.documentState.url).toBe(
 					'https://parent.example/next'
 				);
-				expect(frame.window.parent === frame.parentFrame?.window).toBe(true);
+				expect(frame.window.parent.document).toBe(frame.parentFrame?.document);
 				await browser.close();
 			});
 
@@ -2036,8 +2036,8 @@ Task #1
 				expect(frame.url).toBe(firstURL + '#state');
 				expect(frame.document.body.textContent).toBe('First');
 				expect(frame.window.history.state).toEqual({ page: 'first' });
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
-				expect(frame.window.top).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
+				expect(frame.window.top).toBeInstanceOf(BrowserWindowProxy);
 				await browser.close();
 			});
 
@@ -2052,7 +2052,7 @@ Task #1
 				expect(frame.window === previousWindow).toBe(false);
 				expect(frame.url).toBe(secondURL);
 				expect(frame.document.body.textContent).toBe('Second');
-				expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
+				expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
 				await browser.close();
 			});
 

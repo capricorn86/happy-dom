@@ -152,7 +152,6 @@ export default class BrowserFrameNavigator {
 					url: targetURL.href,
 					inheritedOrigin: historyItem ? historyItem.documentState.inheritedOrigin : inheritedOrigin
 				};
-				frame[PropertySymbol.windowAccess].clear();
 			}
 
 			return null;
@@ -192,8 +191,6 @@ export default class BrowserFrameNavigator {
 		frame[PropertySymbol.asyncTaskManager] = new AsyncTaskManager(frame);
 		(<BrowserWindow>frame.window) = new windowClass(frame, { url: targetURL.href, width, height });
 		(<number>frame.window.devicePixelRatio) = devicePixelRatio;
-
-		frame[PropertySymbol.windowAccess].clear();
 
 		if (exceptionObserver) {
 			exceptionObserver.observe(frame.window);
@@ -244,7 +241,7 @@ export default class BrowserFrameNavigator {
 		}
 
 		// Start navigation
-		const readyStateManager = frame.window[PropertySymbol.readyStateManager];
+		let readyStateManager = frame.window[PropertySymbol.readyStateManager];
 		const asyncTaskManager = frame[PropertySymbol.asyncTaskManager];
 		const abortController = new frame.window.AbortController();
 		const timeout = setTimeout(() => {
@@ -258,7 +255,7 @@ export default class BrowserFrameNavigator {
 		}, goToOptions?.timeout ?? 30000);
 		asyncTaskManager.startTimer(timeout);
 
-		const taskID = readyStateManager.startTask();
+		let taskID = readyStateManager.startTask();
 		const finalize = (): void => {
 			clearTimeout(timeout);
 			asyncTaskManager.endTimer(timeout);
@@ -319,14 +316,39 @@ export default class BrowserFrameNavigator {
 		// Other items of the previous document state keep it and load it again when traversed to.
 		// @see https://html.spec.whatwg.org/multipage/browsing-the-web.html#create-navigation-params-by-fetching
 		if (response.url && (response.redirected || response.url !== history.currentItem.url)) {
-			frame.window[PropertySymbol.location][PropertySymbol.setURL](frame, response.url);
+			const previousOrigin = BrowserFrameURL.getOrigin(frame);
 			history.currentItem.url = response.url;
 			history.currentItem.documentState = {
 				...history.currentItem.documentState,
 				url: response.url
 			};
 			history.currentItem.state = null;
-			frame[PropertySymbol.windowAccess].clear();
+			if (previousOrigin !== BrowserFrameURL.getOrigin(frame)) {
+				// References to the provisional document's window must not expose the redirected document.
+				const redirectedWindow = frame.window;
+				(<BrowserWindow>frame.window) = new windowClass(frame, {
+					url: response.url,
+					width: redirectedWindow.innerWidth,
+					height: redirectedWindow.innerHeight
+				});
+				(<number>frame.window.devicePixelRatio) = redirectedWindow.devicePixelRatio;
+				frame.window.name = redirectedWindow.name;
+				(<number>frame.window.screenLeft) = redirectedWindow.screenLeft;
+				(<number>frame.window.screenX) = redirectedWindow.screenX;
+				(<number>frame.window.screenTop) = redirectedWindow.screenTop;
+				(<number>frame.window.screenY) = redirectedWindow.screenY;
+				frame.window.document[PropertySymbol.referrer] = referrer;
+				if (exceptionObserver) {
+					exceptionObserver.disconnect(redirectedWindow);
+					exceptionObserver.observe(frame.window);
+				}
+				readyStateManager.endTask(taskID);
+				redirectedWindow[PropertySymbol.destroy]();
+				readyStateManager = frame.window[PropertySymbol.readyStateManager];
+				taskID = readyStateManager.startTask();
+			} else {
+				frame.window[PropertySymbol.location][PropertySymbol.setURL](frame, response.url);
+			}
 		}
 
 		if (!response.ok) {

@@ -595,7 +595,7 @@ describe('HTMLAreaElement', () => {
 			newWindow.document.body.appendChild(element);
 			element.dispatchEvent(new PointerEvent('click'));
 			expect((<Request>(<unknown>request)).url).toBe('https://www.example.com/');
-			expect(newWindow.closed).toBe(true);
+			expect(newWindow.closed).toBe(false);
 		});
 	});
 });

@@ -3,7 +3,6 @@ import * as PropertySymbol from '../../PropertySymbol.js';
 import BrowserWindow from '../../window/BrowserWindow.js';
 import type Document from '../document/Document.js';
 import HTMLElement from '../html-element/HTMLElement.js';
-import type CrossOriginBrowserWindow from '../../window/CrossOriginBrowserWindow.js';
 import type IBrowserFrame from '../../browser/types/IBrowserFrame.js';
 import DOMTokenList from '../../dom/DOMTokenList.js';
 import type Attr from '../attr/Attr.js';
@@ -232,7 +231,7 @@ export default class HTMLIFrameElement extends HTMLElement {
 	 * @returns Content document.
 	 */
 	public get contentDocument(): Document | null {
-		return (<BrowserWindow>this.contentWindow)?.document ?? null;
+		return this.contentWindow?.document ?? null;
 	}
 
 	/**
@@ -240,11 +239,11 @@ export default class HTMLIFrameElement extends HTMLElement {
 	 *
 	 * @returns Content window.
 	 */
-	public get contentWindow(): BrowserWindow | CrossOriginBrowserWindow | null {
+	public get contentWindow(): BrowserWindow | null {
 		if (!this.#iframe || !this.#iframe.parentFrame) {
 			return null;
 		}
-		return this.#iframe[PropertySymbol.windowAccess].getWindow(this.#iframe.parentFrame);
+		return this.#iframe[PropertySymbol.windowAccess].getWindow(this.#iframe.parentFrame.window);
 	}
 
 	/**

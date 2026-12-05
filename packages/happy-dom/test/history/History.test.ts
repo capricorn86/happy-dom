@@ -743,7 +743,6 @@ describe('History', () => {
 				browserFrame.window.history[method](null, '', 'about:blank#hash');
 
 				expect(browserFrame.window.location.href).toBe('about:blank#hash');
-				expect(browserFrame.window.parent).toBe(parentWindow);
 				expect(browserFrame.window.parent.document).toBe(parentWindow.document);
 			});
 

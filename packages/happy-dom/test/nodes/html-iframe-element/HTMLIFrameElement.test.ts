@@ -2,7 +2,7 @@ import Window from '../../../src/window/Window.js';
 import type Document from '../../../src/nodes/document/Document.js';
 import type HTMLIFrameElement from '../../../src/nodes/html-iframe-element/HTMLIFrameElement.js';
 import type Response from '../../../src/fetch/Response.js';
-import CrossOriginBrowserWindow from '../../../src/window/CrossOriginBrowserWindow.js';
+import BrowserWindowProxy from '../../../src/window/BrowserWindowProxy.js';
 import type MessageEvent from '../../../src/event/events/MessageEvent.js';
 import DOMExceptionNameEnum from '../../../src/exception/DOMExceptionNameEnum.js';
 import DOMException from '../../../src/exception/DOMException.js';
@@ -279,14 +279,14 @@ describe('HTMLIFrameElement', () => {
 			expect(element.contentWindow).toBe(null);
 			expect(element.contentDocument).toBe(null);
 			document.body.appendChild(element);
-			expect(element.contentWindow === element.contentDocument?.defaultView).toBe(true);
+			expect(element.contentWindow?.document).toBe(element.contentDocument);
 			expect(element.contentDocument?.documentElement.innerHTML).toBe('<head></head><body></body>');
 		});
 
 		it('Returns content window for "javascript:scroll(10, 20)".', async () => {
 			element.src = 'javascript:scroll(10, 20)';
 			document.body.appendChild(element);
-			expect(element.contentWindow === element.contentDocument?.defaultView).toBe(true);
+			expect(element.contentWindow?.document).toBe(element.contentDocument);
 
 			await new Promise((resolve) => {
 				element.addEventListener('load', (event) => {
@@ -433,7 +433,7 @@ describe('HTMLIFrameElement', () => {
 
 			expect(element.contentDocument?.location.href).toBe('https://localhost:8080/iframe.html');
 			expect(fetchedURL).toBe('https://localhost:8080/iframe.html');
-			expect(element.contentWindow === element.contentDocument?.defaultView).toBe(true);
+			expect(element.contentWindow?.document).toBe(element.contentDocument);
 			expect(`<html>${element.contentDocument?.documentElement.innerHTML}</html>`).toBe(
 				responseHTML
 			);
@@ -472,7 +472,7 @@ describe('HTMLIFrameElement', () => {
 
 			await page.waitUntilComplete();
 
-			expect(iframe.contentWindow instanceof CrossOriginBrowserWindow).toBe(false);
+			expect(iframe.contentWindow instanceof BrowserWindowProxy).toBe(false);
 			expect(iframe.contentWindow?.location.href).toBe('about:blank');
 			expect(iframe.contentDocument?.body.innerHTML).toBe('');
 
@@ -513,9 +513,9 @@ describe('HTMLIFrameElement', () => {
 
 			const nestedWindow = <BrowserWindow>dataFrame.childFrames[0].window;
 
-			expect(nestedWindow.top).toBeInstanceOf(CrossOriginBrowserWindow);
+			expect(nestedWindow.top).toBeInstanceOf(BrowserWindowProxy);
 			expect(nestedWindow.top.document).toBeUndefined();
-			expect(nestedWindow.parent).toBe(dataFrame.window);
+			expect(nestedWindow.parent.document).toBe(dataFrame.document);
 
 			await browser.close();
 		});
@@ -548,7 +548,7 @@ describe('HTMLIFrameElement', () => {
 
 			expect(element.contentDocument?.location.href).toBe('https://localhost:8080/iframe.html');
 			expect(fetchedURL).toBe('https://localhost:8080/iframe.html');
-			expect(element.contentWindow === element.contentDocument?.defaultView).toBe(true);
+			expect(element.contentWindow?.document).toBe(element.contentDocument);
 			expect(`<html>${element.contentDocument?.documentElement.innerHTML}</html>`).toBe(
 				responseHTML
 			);
@@ -610,7 +610,7 @@ describe('HTMLIFrameElement', () => {
 			expect(page.mainFrame.childFrames[0].url).toBe('https://www.github.com/iframe.html');
 		});
 
-		it('Returns instance of CrossOriginBrowserWindow for URL with different origin.', async () => {
+		it('Returns instance of BrowserWindowProxy for URL with different origin.', async () => {
 			const browser = new Browser({ settings: { enableIframePageLoading: true }, console });
 			const page = browser.newPage();
 			const window = page.mainFrame.window;
@@ -645,7 +645,7 @@ describe('HTMLIFrameElement', () => {
 			const message = 'test';
 			let triggeredEvent: MessageEvent | null = null;
 			expect(fetchedURL).toBe(iframeSrc);
-			expect(element.contentWindow instanceof CrossOriginBrowserWindow).toBe(true);
+			expect(element.contentWindow instanceof BrowserWindowProxy).toBe(true);
 
 			expect(() => element.contentWindow?.location.href).toThrow(
 				new DOMException(
@@ -669,12 +669,12 @@ describe('HTMLIFrameElement', () => {
 			expect(element.contentDocument).toBe(null);
 			expect(triggeredEvent!.data).toBe(message);
 			expect(triggeredEvent!.origin).toBe(documentOrigin);
-			expect(triggeredEvent!.source).toBeInstanceOf(CrossOriginBrowserWindow);
+			expect(triggeredEvent!.source).toBeInstanceOf(BrowserWindowProxy);
 			expect((<any>triggeredEvent!.source).document).toBe(undefined);
 			expect((<MessageEvent>triggeredEvent!).lastEventId).toBe('');
 		});
 
-		it('Keeps the iframe isolated when "src" is changed to a "javascript:" URL and returns the same CrossOriginBrowserWindow.', async () => {
+		it('Keeps the iframe isolated when "src" is changed to a "javascript:" URL and returns the same BrowserWindowProxy.', async () => {
 			const browser = new Browser({
 				settings: { enableJavaScriptEvaluation: true, enableIframePageLoading: true }
 			});
@@ -692,9 +692,9 @@ describe('HTMLIFrameElement', () => {
 			const childWindow = page.mainFrame.childFrames[0].window;
 			const contentWindow = iframe.contentWindow;
 
-			expect(contentWindow).toBeInstanceOf(CrossOriginBrowserWindow);
+			expect(contentWindow).toBeInstanceOf(BrowserWindowProxy);
 			expect(iframe.contentWindow).toBe(contentWindow);
-			expect(childWindow.parent).toBeInstanceOf(CrossOriginBrowserWindow);
+			expect(childWindow.parent).toBeInstanceOf(BrowserWindowProxy);
 
 			iframe.src =
 				'javascript:document.body.textContent = String([parent.document, top.document].join())';
@@ -723,23 +723,27 @@ describe('HTMLIFrameElement', () => {
 
 			iframe.src = 'https://parent.example/redirect';
 			page.mainFrame.window.document.body.appendChild(iframe);
+			const contentWindow = iframe.contentWindow;
 			await page.waitUntilComplete();
 
 			const frame = page.mainFrame.childFrames[0];
 
-			expect(iframe.contentWindow).toBeInstanceOf(CrossOriginBrowserWindow);
+			expect(iframe.contentWindow).toBeInstanceOf(BrowserWindowProxy);
+			expect(iframe.contentWindow).toBe(contentWindow);
 			expect(iframe.contentDocument).toBe(null);
-			expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
+			expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
 
 			await frame.goto('https://parent.example/returned');
-			expect(iframe.contentWindow).toBe(frame.window);
+			expect(iframe.contentWindow).toBe(contentWindow);
+			expect(iframe.contentWindow?.document).toBe(frame.document);
 			expect(iframe.contentDocument).toBe(frame.document);
-			expect(frame.window.parent).toBe(page.mainFrame.window);
+			expect(frame.window.parent.document).toBe(page.mainFrame.document);
 
 			await frame.goto('https://other.example/');
-			expect(iframe.contentWindow).toBeInstanceOf(CrossOriginBrowserWindow);
+			expect(iframe.contentWindow).toBe(contentWindow);
+			expect(iframe.contentWindow).toBeInstanceOf(BrowserWindowProxy);
 			expect(iframe.contentDocument).toBe(null);
-			expect(frame.window.parent).toBeInstanceOf(CrossOriginBrowserWindow);
+			expect(frame.window.parent).toBeInstanceOf(BrowserWindowProxy);
 
 			await browser.close();
 		});
@@ -779,11 +783,11 @@ describe('HTMLIFrameElement', () => {
 			iframe.src = 'https://child.example/';
 			page.mainFrame.window.document.body.appendChild(iframe);
 			await page.waitUntilComplete();
-			expect(iframe.contentWindow).toBeInstanceOf(CrossOriginBrowserWindow);
+			expect(iframe.contentWindow).toBeInstanceOf(BrowserWindowProxy);
 
 			iframe.src = 'about:blank';
 			await page.waitUntilComplete();
-			expect(iframe.contentWindow).toBe(page.mainFrame.childFrames[0].window);
+			expect(iframe.contentWindow?.document).toBe(page.mainFrame.childFrames[0].document);
 			expect(iframe.contentDocument).toBe(page.mainFrame.childFrames[0].document);
 			expect(iframe.contentWindow?.parent).toBe(page.mainFrame.window);
 
@@ -818,9 +822,9 @@ describe('HTMLIFrameElement', () => {
 
 			const childWindow = page.mainFrame.childFrames[0].window;
 
-			expect(iframe.contentWindow).toBeInstanceOf(CrossOriginBrowserWindow);
+			expect(iframe.contentWindow).toBeInstanceOf(BrowserWindowProxy);
 			expect(iframe.contentDocument).toBe(null);
-			expect(childWindow.parent).toBeInstanceOf(CrossOriginBrowserWindow);
+			expect(childWindow.parent).toBeInstanceOf(BrowserWindowProxy);
 			expect(childWindow.top).toBe(childWindow.parent);
 			expect(childWindow.parent.document).toBeUndefined();
 			expect(childWindow.top.document).toBeUndefined();

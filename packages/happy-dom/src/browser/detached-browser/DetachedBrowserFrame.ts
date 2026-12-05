@@ -11,7 +11,6 @@ import BrowserFrameNavigator from '../utilities/BrowserFrameNavigator.js';
 import type BrowserWindow from '../../window/BrowserWindow.js';
 import type IReloadOptions from '../types/IReloadOptions.js';
 import type Document from '../../nodes/document/Document.js';
-import type CrossOriginBrowserWindow from '../../window/CrossOriginBrowserWindow.js';
 import HistoryItemList from '../../history/HistoryItemList.js';
 import BrowserFrameWindowAccess from '../utilities/BrowserFrameWindowAccess.js';
 
@@ -28,7 +27,7 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 	public readonly closed: boolean = false;
 	public [PropertySymbol.asyncTaskManager]: AsyncTaskManager = new AsyncTaskManager(this);
 	public [PropertySymbol.listeners]: { navigation: Array<() => void> } = { navigation: [] };
-	public [PropertySymbol.contentWindow]: BrowserWindow | CrossOriginBrowserWindow | null = null;
+	public [PropertySymbol.contentWindow]: BrowserWindow | null = null;
 	public [PropertySymbol.history] = new HistoryItemList();
 	public [PropertySymbol.windowAccess]: BrowserFrameWindowAccess = new BrowserFrameWindowAccess(
 		this
@@ -114,8 +113,6 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 			...this[PropertySymbol.history].currentItem.documentState,
 			url: relativeURLHref
 		};
-
-		this[PropertySymbol.windowAccess].clear();
 	}
 
 	/**

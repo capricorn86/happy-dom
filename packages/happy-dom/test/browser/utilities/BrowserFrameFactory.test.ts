@@ -13,9 +13,9 @@ describe('BrowserFrameFactory', () => {
 
 			expect(childFrame.parentFrame).toBe(page.mainFrame);
 			expect(page.mainFrame.childFrames).toEqual([childFrame]);
-			expect(childFrame.window.parent).toBe(page.mainFrame.window);
-			expect(childFrame.window.top).toBe(page.mainFrame.window);
-			expect(childFrame[PropertySymbol.windowAccess].getWindow(page.mainFrame)).toBe(
+			expect(childFrame.window.parent.document).toBe(page.mainFrame.document);
+			expect(childFrame.window.top.document).toBe(page.mainFrame.document);
+			expect(childFrame[PropertySymbol.windowAccess].getWindow(page.mainFrame.window)).not.toBe(
 				childFrame.window
 			);
 
@@ -38,9 +38,9 @@ describe('BrowserFrameFactory', () => {
 			expect(childFrame.window).toEqual({ closed: true });
 			expect(childFrame.window).not.toBe(childWindow);
 			expect(childFrame.childFrames).toEqual([]);
-			expect(childFrame[PropertySymbol.windowAccess].getWindow(page.mainFrame)).toEqual({
-				closed: true
-			});
+			expect(childFrame[PropertySymbol.windowAccess].getWindow(page.mainFrame.window).closed).toBe(
+				true
+			);
 			expect(childFrame[PropertySymbol.opener]).toBe(null);
 
 			expect(grandChildFrame.closed).toBe(true);

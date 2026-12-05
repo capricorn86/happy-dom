@@ -1,18 +1,14 @@
-import CrossOriginBrowserWindow from '../../window/CrossOriginBrowserWindow.js';
+import BrowserWindowProxy from '../../window/BrowserWindowProxy.js';
 import type IBrowserFrame from '../types/IBrowserFrame.js';
-import BrowserFrameURL from './BrowserFrameURL.js';
 import type BrowserWindow from '../../window/BrowserWindow.js';
-import * as PropertySymbol from '../../PropertySymbol.js';
 
 /**
  * Browser frame window access between frames cross origin or same origin.
  */
 export default class BrowserFrameWindowAccess {
 	private frame: IBrowserFrame;
-	// Windows of this frame cached per source frame accessing it.
-	private windows = new Map<IBrowserFrame, BrowserWindow | CrossOriginBrowserWindow>();
-	// Target frames that have cached a window for this frame as source frame.
-	private accessedFrames = new Set<IBrowserFrame>();
+	// Windows of this frame cached per source window accessing it.
+	private windows = new WeakMap<BrowserWindow, BrowserWindowProxy>();
 
 	/**
 	 * Constructor.
@@ -26,41 +22,27 @@ export default class BrowserFrameWindowAccess {
 	/**
 	 * Returns the window object.
 	 *
-	 * @param sourceFrame Source frame.
-	 * @param targetFrame Target frame.
-	 * @returns Window object, either same-origin or cross-origin.
+	 * @param sourceWindow Window that is given access.
+	 * @returns Window object with origin-aware access.
 	 */
-	public getWindow(sourceFrame: IBrowserFrame): BrowserWindow | CrossOriginBrowserWindow {
-		if (this.frame.closed) {
-			return <CrossOriginBrowserWindow>{ closed: true };
+	public getWindow(sourceWindow: BrowserWindow): BrowserWindow {
+		if (sourceWindow === this.frame.window) {
+			return this.frame.window;
 		}
-		let window = this.windows.get(sourceFrame);
-		if (window) {
-			return window;
+		let window = this.windows.get(sourceWindow);
+		if (!window) {
+			window = new BrowserWindowProxy(sourceWindow, this.frame);
+			this.windows.set(sourceWindow, window);
 		}
-		window =
-			sourceFrame === this.frame || BrowserFrameURL.isSameOrigin(sourceFrame, this.frame)
-				? this.frame.window
-				: new CrossOriginBrowserWindow(sourceFrame, this.frame);
-		this.windows.set(sourceFrame, window);
-		sourceFrame[PropertySymbol.windowAccess].accessedFrames.add(this.frame);
 		return window;
 	}
 
 	/**
-	 * Clears cached window objects where this frame is either the source or the target.
+	 * Clears cached window objects.
 	 *
-	 * Should be called when the window or origin of the frame changes.
+	 * Should only be called when the frame is destroyed. Proxies must survive navigation.
 	 */
 	public clear(): void {
-		for (const sourceFrame of this.windows.keys()) {
-			sourceFrame[PropertySymbol.windowAccess].accessedFrames.delete(this.frame);
-		}
-		this.windows.clear();
-
-		for (const targetFrame of this.accessedFrames) {
-			targetFrame[PropertySymbol.windowAccess].windows.delete(this.frame);
-		}
-		this.accessedFrames.clear();
+		this.windows = new WeakMap();
 	}
 }

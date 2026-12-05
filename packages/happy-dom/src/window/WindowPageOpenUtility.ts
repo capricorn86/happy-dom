@@ -1,5 +1,4 @@
 import BrowserWindow from './BrowserWindow.js';
-import type CrossOriginBrowserWindow from './CrossOriginBrowserWindow.js';
 import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import * as PropertySymbol from '../PropertySymbol.js';
@@ -26,7 +25,7 @@ export default class WindowPageOpenUtility {
 			target?: string;
 			features?: string;
 		}
-	): BrowserWindow | CrossOriginBrowserWindow | null {
+	): BrowserWindow | null {
 		const features = this.getWindowFeatures(options?.features || '');
 		const target = options?.target !== undefined ? String(options.target) : null;
 		const targetURL = BrowserFrameURL.getRelativeURL(browserFrame, options?.url);
@@ -56,6 +55,12 @@ export default class WindowPageOpenUtility {
 				targetFrame = newPage.mainFrame;
 				break;
 		}
+
+		// The reference is created before navigating, as the navigation may replace or close the opening window.
+		const windowReference =
+			targetFrame !== browserFrame
+				? targetFrame[PropertySymbol.windowAccess].getWindow(oldWindow)
+				: null;
 
 		BrowserFrameNavigator.navigate({
 			windowClass: BrowserWindow,
@@ -105,7 +110,7 @@ export default class WindowPageOpenUtility {
 		}
 
 		return targetFrame[PropertySymbol.opener]
-			? targetFrame[PropertySymbol.windowAccess].getWindow(browserFrame)
+			? windowReference || targetFrame[PropertySymbol.windowAccess].getWindow(oldWindow)
 			: null;
 	}
 
