@@ -2730,6 +2730,95 @@ describe('BrowserWindow', () => {
 			await browser.close();
 		});
 
+		it('Blocks navigating a cross-origin popup to a "data:" URL, as it is a top-level frame.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			await browser.waitUntilComplete();
+
+			popup.location.href = 'data:text/html,<body>Data</body>';
+			await browser.waitUntilComplete();
+
+			expect(popupFrame.url).toBe('https://other.example/');
+			expect(page.virtualConsolePrinter.readAsString()).toContain(
+				'Not allowed to navigate top frame to data URL: data:text/html,<body>Data</body>'
+			);
+
+			await browser.close();
+		});
+
+		it('Ignores cross-origin location navigation when the source window has been replaced.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const sourceWindow = page.mainFrame.window;
+			const popup = <BrowserWindow>sourceWindow.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+
+			await browser.waitUntilComplete();
+			await page.mainFrame.goto('https://opener.example/replaced');
+			const popupURL = popupFrame.url;
+
+			popup.location.href = 'https://third.example/';
+			await browser.waitUntilComplete();
+
+			expect(page.mainFrame.window).not.toBe(sourceWindow);
+			expect(popupFrame.url).toBe(popupURL);
+
+			await browser.close();
+		});
+
+		it('Ignores cross-origin location navigation after the target window is closed.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			const fetchSpy = vi
+				.spyOn(Fetch.prototype, 'send')
+				.mockImplementation(() =>
+					Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+				);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+
+			await browser.waitUntilComplete();
+			expect(popupFrame.url).toBe('https://other.example/');
+			const requestCount = fetchSpy.mock.calls.length;
+			const consoleOutput = page.virtualConsolePrinter.readAsString();
+			popup.close();
+
+			popup.location.href = 'https://third.example/';
+			await new Promise((resolve) => setTimeout(resolve, 1));
+
+			expect(popup.closed).toBe(true);
+			expect(fetchSpy).toHaveBeenCalledTimes(requestCount);
+			expect(page.virtualConsolePrinter.readAsString()).toBe(consoleOutput);
+
+			await browser.close();
+		});
+
+		it('Blocks a same-origin top-level window from navigating to a "data:" URL.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+
+			page.mainFrame.window.location.href = 'data:text/html,<body>Data</body>';
+
+			expect(page.mainFrame.url).toBe('https://opener.example/');
+			expect(page.virtualConsolePrinter.readAsString()).toContain(
+				'Not allowed to navigate top frame to data URL: data:text/html,<body>Data</body>'
+			);
+
+			await browser.close();
+		});
+
 		it('Blocks access to other properties of the location of a cross-origin popup.', async () => {
 			const browser = new Browser();
 			const page = browser.newPage();

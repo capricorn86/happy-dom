@@ -674,6 +674,28 @@ describe('HTMLIFrameElement', () => {
 			expect((<MessageEvent>triggeredEvent!).lastEventId).toBe('');
 		});
 
+		it('Allows navigating a cross-origin iframe to a "data:" URL using "location.href".', async () => {
+			const browser = new Browser({ settings: { enableIframePageLoading: true } });
+			const page = browser.newPage();
+			const document = page.mainFrame.document;
+			const iframe = <HTMLIFrameElement>document.createElement('iframe');
+			page.mainFrame.url = 'https://localhost:8080/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+
+			iframe.src = 'https://other.origin.com/iframe.html';
+			document.body.appendChild(iframe);
+			await browser.waitUntilComplete();
+
+			iframe.contentWindow!.location.href = 'data:text/html,<body>Data</body>';
+			await browser.waitUntilComplete();
+
+			expect(page.mainFrame.childFrames[0].url).toBe('data:text/html,<body>Data</body>');
+
+			await browser.close();
+		});
+
 		it('Keeps the iframe isolated when "src" is changed to a "javascript:" URL and returns the same BrowserWindowProxy.', async () => {
 			const browser = new Browser({
 				settings: { enableJavaScriptEvaluation: true, enableIframePageLoading: true }

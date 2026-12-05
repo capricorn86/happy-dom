@@ -25,7 +25,6 @@ export default interface IBrowserFrame {
 	[PropertySymbol.history]: HistoryItemList;
 	[PropertySymbol.asyncTaskManager]: AsyncTaskManager;
 	[PropertySymbol.listeners]: { navigation: Array<() => void> };
-	[PropertySymbol.listeners]: { navigation: Array<() => void> };
 	[PropertySymbol.windowAccess]: BrowserFrameWindowAccess;
 	[PropertySymbol.opener]: IBrowserFrame | null;
 	[PropertySymbol.openedPages]: IBrowserPage[];

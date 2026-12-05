@@ -9,7 +9,7 @@ import BrowserFrameURL from './BrowserFrameURL.js';
  */
 export default class BrowserPageFactory {
 	/**
-	 * Creates a new blank page.
+	 * Creates a new blank page from a given opener frame.
 	 *
 	 * @param openerFrame Opener frame.
 	 * @param [options] Options.
