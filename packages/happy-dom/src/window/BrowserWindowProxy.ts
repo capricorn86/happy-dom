@@ -1,4 +1,4 @@
-import type BrowserWindow from './BrowserWindow.js';
+import BrowserWindow from './BrowserWindow.js';
 import DOMExceptionNameEnum from '../exception/DOMExceptionNameEnum.js';
 import type DOMException from '../exception/DOMException.js';
 import type Location from '../location/Location.js';
@@ -6,6 +6,7 @@ import * as PropertySymbol from '../PropertySymbol.js';
 import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import WindowBrowserContext from './WindowBrowserContext.js';
+import BrowserFrameNavigator from '../browser/utilities/BrowserFrameNavigator.js';
 
 // Same-origin access is forwarded to the current window, so the proxy has the same type as a window.
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/naming-convention
@@ -36,19 +37,12 @@ class BrowserWindowProxy {
 		// Read while the source window is still active, as the frame describes another window after a navigation.
 		this.#sourceOrigin = this.#getSourceOrigin();
 
-		this.#crossOriginLocation = <Location>new Proxy(
-			{},
-			{
-				get: () => {
-					throw this.#createBlockedOriginException();
-				},
-				set: () => {
-					throw this.#createBlockedOriginException();
-				}
-			}
-		);
+		this.#crossOriginLocation = this.#createCrossOriginLocation();
 
 		const postMessage = this.postMessage.bind(this);
+		const blur = this.blur.bind(this);
+		const focus = this.focus.bind(this);
+		const close = this.close.bind(this);
 
 		const proxy = new Proxy(this, {
 			get: (target, property) => {
@@ -81,15 +75,19 @@ class BrowserWindowProxy {
 					case 'closed':
 						return this.#targetFrame.window.closed;
 					case 'blur':
-						return this.#targetFrame.window.blur();
+						return blur;
 					case 'focus':
-						return this.#targetFrame.window.focus();
+						return focus;
 					case 'close':
-						return this.#targetFrame.window.close();
+						return close;
 				}
 				return undefined;
 			},
 			set: (_target, property, value) => {
+				if (property === 'location' && !this.#isSameOrigin()) {
+					this.#navigate(String(value));
+					return true;
+				}
 				this.#validateSameOrigin();
 				return Reflect.set(targetFrame.window, property, value);
 			},
@@ -192,6 +190,27 @@ class BrowserWindowProxy {
 	}
 
 	/**
+	 * Shifts focus away from the window.
+	 */
+	public blur(): void {
+		this.#targetFrame.window.blur();
+	}
+
+	/**
+	 * Gives focus to the window.
+	 */
+	public focus(): void {
+		this.#targetFrame.window.focus();
+	}
+
+	/**
+	 * Closes the window.
+	 */
+	public close(): void {
+		this.#targetFrame.window.close();
+	}
+
+	/**
 	 * Safely enables cross-origin communication between Window objects; e.g., between a page and a pop-up that it spawned, or between a page and an iframe embedded within it.
 	 *
 	 * @param message Message.
@@ -204,6 +223,96 @@ class BrowserWindowProxy {
 			return;
 		}
 		this.#targetFrame.window[PropertySymbol.postMessage](message, targetOrigin, sourceFrame);
+	}
+
+	/**
+	 * Creates the location object exposed to a cross-origin source window.
+	 *
+	 * Only setting "href" and calling "replace()" are allowed, as a cross-origin window can still be navigated.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#crossoriginproperties-(-o-)
+	 * @returns Location.
+	 */
+	#createCrossOriginLocation(): Location {
+		const replace = (url: string | URL): void => this.#navigate(String(url));
+		return <Location>new Proxy(Object.create(null), {
+			get: (_target, property) => {
+				if (property === 'replace') {
+					return replace;
+				}
+				if (
+					property === 'then' ||
+					property === Symbol.toStringTag ||
+					property === Symbol.hasInstance ||
+					property === Symbol.isConcatSpreadable
+				) {
+					return undefined;
+				}
+				throw this.#createBlockedOriginException();
+			},
+			set: (_target, property, value) => {
+				if (property !== 'href') {
+					throw this.#createBlockedOriginException();
+				}
+				this.#navigate(String(value));
+				return true;
+			},
+			has: () => {
+				throw this.#createBlockedOriginException();
+			},
+			ownKeys: () => {
+				throw this.#createBlockedOriginException();
+			},
+			getOwnPropertyDescriptor: () => {
+				throw this.#createBlockedOriginException();
+			},
+			defineProperty: () => {
+				throw this.#createBlockedOriginException();
+			},
+			deleteProperty: () => {
+				throw this.#createBlockedOriginException();
+			},
+			getPrototypeOf: () => null,
+			setPrototypeOf: () => {
+				throw this.#createBlockedOriginException();
+			},
+			preventExtensions: () => false
+		});
+	}
+
+	/**
+	 * Navigates the target frame on behalf of the source window.
+	 *
+	 * The URL is resolved relative to the source window, as it is the caller that initiates the navigation.
+	 *
+	 * @param url URL.
+	 */
+	#navigate(url: string): void {
+		const sourceFrame = this.#getSourceFrame();
+		const targetFrame = this.#targetFrame;
+
+		if (!sourceFrame || targetFrame.closed) {
+			return;
+		}
+
+		const targetURL = BrowserFrameURL.getRelativeURL(sourceFrame, url);
+
+		if (targetFrame.page.mainFrame === targetFrame && targetURL.protocol === 'data:') {
+			sourceFrame.window.console.error('Not allowed to navigate top frame to data URL: ' + url);
+			return;
+		}
+
+		BrowserFrameNavigator.navigate({
+			windowClass: BrowserWindow,
+			frame: targetFrame,
+			sourceFrame,
+			url: targetURL.href,
+			goToOptions: {
+				referrer: sourceFrame.window.location.origin
+			}
+		}).catch((error) => {
+			sourceFrame.page.console.error(error);
+		});
 	}
 
 	/**

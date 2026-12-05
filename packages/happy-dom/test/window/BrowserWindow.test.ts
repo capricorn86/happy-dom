@@ -2668,6 +2668,120 @@ describe('BrowserWindow', () => {
 			await browser.close();
 		});
 
+		it('Navigates a cross-origin popup by setting "location.href" relative to the opener.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/path/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			await browser.waitUntilComplete();
+			const location = popup.location;
+
+			expect(popup.location).toBe(location);
+
+			location.href = 'returned';
+			await browser.waitUntilComplete();
+
+			expect(popupFrame.url).toBe('https://opener.example/path/returned');
+			expect(popup.document).toBe(popupFrame.document);
+			expect(popup.location).toBe(popupFrame.window.location);
+
+			await browser.close();
+		});
+
+		it('Navigates a cross-origin popup with "location.replace()".', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			await browser.waitUntilComplete();
+
+			popup.location.replace('https://third.example/');
+			await browser.waitUntilComplete();
+
+			expect(popupFrame.url).toBe('https://third.example/');
+
+			await browser.close();
+		});
+
+		it('Navigates a cross-origin popup by setting "location".', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			await browser.waitUntilComplete();
+
+			(<string>(<unknown>popup.location)) = 'https://third.example/';
+			await browser.waitUntilComplete();
+
+			expect(popupFrame.url).toBe('https://third.example/');
+
+			await browser.close();
+		});
+
+		it('Blocks access to other properties of the location of a cross-origin popup.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			await browser.waitUntilComplete();
+			const securityError = expect.objectContaining({
+				name: 'SecurityError',
+				constructor: page.mainFrame.window.DOMException
+			});
+
+			expect(() => popup.location.href).toThrowError(securityError);
+			expect(() => popup.location.assign).toThrowError(securityError);
+			expect(() => (popup.location.hash = '#hash')).toThrowError(securityError);
+			expect(() => 'href' in popup.location).toThrowError(securityError);
+			expect(() => Object.keys(popup.location)).toThrowError(securityError);
+			expect(popupFrame.url).toBe('https://other.example/');
+
+			await browser.close();
+		});
+
+		it('Doesn\'t evaluate a "javascript:" URL set as location of a cross-origin popup.', async () => {
+			const browser = new Browser({
+				settings: {
+					enableJavaScriptEvaluation: true,
+					suppressInsecureJavaScriptEnvironmentWarning: true
+				}
+			});
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			await browser.waitUntilComplete();
+
+			popup.location.href = 'javascript:document.body.textContent = "Evaluated"';
+			await browser.waitUntilComplete();
+
+			expect(popupFrame.document.body.textContent).toBe('Loaded');
+			expect(page.virtualConsolePrinter.readAsString()).toContain(
+				'Unsafe attempt to initiate navigation'
+			);
+
+			await browser.close();
+		});
+
 		it('Opens a new window without URL.', () => {
 			const newWindow = <Window>window.open();
 			expect(newWindow).toBeInstanceOf(BrowserWindow);
