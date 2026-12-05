@@ -1214,6 +1214,13 @@ describe('Document', () => {
 			expect(element instanceof HTMLElement).toBe(true);
 		});
 
+		it('Creates an HTMLElement for the "search" element.', () => {
+			const element = document.createElement('search');
+			expect(element.tagName).toBe('SEARCH');
+			expect(element.constructor.name).toBe('HTMLElement');
+			expect(element instanceof HTMLUnknownElement).toBe(false);
+		});
+
 		it('Creates an HTMLUnknownElement if not a custom element and is not matching any known tag.', () => {
 			const element = document.createElement('unknown');
 			expect(element instanceof HTMLUnknownElement).toBe(true);
