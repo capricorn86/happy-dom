@@ -372,6 +372,20 @@ describe('Request', () => {
 			expect(request9.referrer).toBe('https://example.com/path/');
 		});
 
+		it('Uses the origin of the document and not the location of the window for validating the referrer.', () => {
+			window.happyDOM?.setURL('https://example.com/');
+
+			// Scripts can access and overwrite the internal location of the window.
+			(<{ href: string; origin: string }>window[PropertySymbol.location]) = {
+				href: 'https://other.origin.com/',
+				origin: 'https://other.origin.com'
+			};
+
+			const request = new window.Request(TEST_URL, { referrer: 'https://other.origin.com/path/' });
+
+			expect(request.referrer).toBe('about:client');
+		});
+
 		it('Supports referrer from init object.', () => {
 			const request1 = new window.Request(TEST_URL);
 			const request2 = new window.Request(TEST_URL, { referrer: '' });

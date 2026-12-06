@@ -1,11 +1,193 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import Browser from '../../../src/browser/Browser';
+import BrowserFrameFactory from '../../../src/browser/utilities/BrowserFrameFactory';
+import Fetch from '../../../src/fetch/Fetch';
 import BrowserFrameURL from '../../../src/browser/utilities/BrowserFrameURL';
+import BrowserFrameNavigator from '../../../src/browser/utilities/BrowserFrameNavigator';
 import * as PropertySymbol from '../../../src/PropertySymbol';
+import BrowserWindow from '../../../src/window/BrowserWindow';
 
 describe('BrowserFrameURL', () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
+	});
+
+	describe('isSameOrigin()', () => {
+		it('Returns true for frames with the same origin.', () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://example.com/a';
+			const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			frame.url = 'https://example.com/b';
+
+			expect(BrowserFrameURL.isSameOrigin(page.mainFrame, frame)).toBe(true);
+
+			browser.close();
+		});
+
+		it('Returns false for frames with different origins.', () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://example.com/';
+			const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			frame.url = 'https://other.example/';
+
+			expect(BrowserFrameURL.isSameOrigin(page.mainFrame, frame)).toBe(false);
+
+			browser.close();
+		});
+
+		it("Returns true for an 'about:blank' document with the same origin as its parent.", async () => {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Child</body>'))
+			);
+
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://parent.example/';
+			const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			frame.url = 'about:blank';
+
+			// Inherits origin from parent frame
+			expect(BrowserFrameURL.isSameOrigin(frame, page.mainFrame)).toBe(true);
+
+			await frame.goto('https://child.example/');
+
+			expect(BrowserFrameURL.isSameOrigin(frame, page.mainFrame)).toBe(false);
+
+			browser.close();
+		});
+
+		it("Returns true for an 'about:blank' document with the same origin as its opener.", async () => {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Child</body>'))
+			);
+
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://parent.example/';
+
+			const popupPage = browser.newPage();
+			const popupFrame = popupPage.mainFrame;
+
+			popupFrame[PropertySymbol.opener] = page.mainFrame;
+
+			page.mainFrame[PropertySymbol.openedPages].push(popupPage);
+
+			await BrowserFrameNavigator.navigate({
+				windowClass: BrowserWindow,
+				frame: popupFrame,
+				sourceFrame: page.mainFrame,
+				url: 'about:blank'
+			});
+
+			// Inherits origin from opener frame
+			expect(BrowserFrameURL.isSameOrigin(popupFrame, page.mainFrame)).toBe(true);
+
+			await popupFrame.goto('https://child.example/');
+
+			expect(BrowserFrameURL.isSameOrigin(popupFrame, page.mainFrame)).toBe(false);
+
+			browser.close();
+		});
+
+		it('Treats two "data:" documents as different origins.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://parent.example/';
+			const frame1 = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			const frame2 = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Child</body>'))
+			);
+
+			await Promise.all([
+				frame1.goto('data:text/html,<body>1</body>', { referrer: 'https://parent.example' }),
+				frame2.goto('data:text/html,<body>2</body>', { referrer: 'https://parent.example' })
+			]);
+
+			expect(BrowserFrameURL.isSameOrigin(frame1, frame2)).toBe(false);
+			expect(BrowserFrameURL.isSameOrigin(frame1, frame1)).toBe(true);
+
+			await browser.close();
+		});
+
+		it('Treats two "data:" documents as different origins when a script copies properties from one window to the other.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://parent.example/';
+			const frame1 = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			const frame2 = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Child</body>'))
+			);
+
+			await Promise.all([
+				frame1.goto('data:text/html,<body>1</body>', { referrer: 'https://parent.example' }),
+				frame2.goto('data:text/html,<body>2</body>', { referrer: 'https://parent.example' })
+			]);
+
+			// Symbol properties can be read and modified by scripts using Object.getOwnPropertySymbols().
+			for (const symbol of Object.getOwnPropertySymbols(frame2.window)) {
+				const value = frame2.window[symbol];
+				if (typeof value !== 'object' && typeof value !== 'function') {
+					frame1.window[symbol] = value;
+				}
+			}
+
+			expect(BrowserFrameURL.isSameOrigin(frame1, frame2)).toBe(false);
+
+			await browser.close();
+		});
+	});
+
+	describe('isSameOriginURL()', () => {
+		it('Returns true for a URL with the same origin as the frame.', () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://example.com/a';
+
+			expect(
+				BrowserFrameURL.isSameOriginURL(page.mainFrame, new URL('https://example.com/b'))
+			).toBe(true);
+
+			browser.close();
+		});
+
+		it('Returns false for a URL with a different origin than the frame.', () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://example.com/';
+
+			expect(
+				BrowserFrameURL.isSameOriginURL(page.mainFrame, new URL('https://other.example/'))
+			).toBe(false);
+
+			browser.close();
+		});
+
+		it("Returns true for a URL with the same origin as the inherited origin of an 'about:blank' frame.", () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://example.com/';
+			const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+
+			expect(BrowserFrameURL.isSameOriginURL(frame, new URL('https://example.com/b'))).toBe(true);
+
+			browser.close();
+		});
+
+		it('Returns false for a frame with an opaque origin, even if the URL also has an opaque origin.', () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'data:text/html,a';
+
+			expect(BrowserFrameURL.isSameOriginURL(page.mainFrame, new URL('data:text/html,a'))).toBe(
+				false
+			);
+
+			browser.close();
+		});
 	});
 
 	describe('getRelativeURL()', () => {
@@ -20,6 +202,48 @@ describe('BrowserFrameURL', () => {
 			expect(result.origin).toBe('http://localhost:3000');
 
 			browser.close();
+		});
+
+		it('Resolves URL against the document URL when the internal location is overwritten.', () => {
+			const browser = new Browser();
+			const page = browser.defaultContext.newPage();
+			page.mainFrame.url = 'https://example.com/path/';
+			page.mainFrame.window[PropertySymbol.location] = <
+				(typeof page.mainFrame.window)[PropertySymbol.location]
+			>(<unknown>new URL('https://victim.com/'));
+
+			expect(BrowserFrameURL.getRelativeURL(page.mainFrame, '/resource').href).toBe(
+				'https://example.com/resource'
+			);
+
+			browser.close();
+		});
+
+		it('Does not treat a cross-origin navigation as a hash navigation when the internal location is overwritten.', async () => {
+			const browser = new Browser();
+			const page = browser.defaultContext.newPage();
+			const frame = page.mainFrame;
+			frame.url = 'https://example.com/current';
+			const window = frame.window;
+			const location = window[PropertySymbol.location];
+			window[PropertySymbol.location] = <(typeof window)[PropertySymbol.location]>(<unknown>{
+				href: 'https://victim.com/current#old',
+				hash: '#old',
+				origin: 'https://victim.com',
+				[PropertySymbol.setURL]: location[PropertySymbol.setURL].bind(location)
+			});
+			const send = vi
+				.spyOn(Fetch.prototype, 'send')
+				.mockImplementation(() => Promise.resolve(new window.Response('<body>Loaded</body>')));
+
+			await frame.goto('https://victim.com/current#new');
+
+			expect(send).toHaveBeenCalledOnce();
+			expect(frame[PropertySymbol.history].currentItem.documentState.url).toBe(
+				'https://victim.com/current#new'
+			);
+
+			await browser.close();
 		});
 
 		it('Returns about:blank URL for about: protocol.', () => {

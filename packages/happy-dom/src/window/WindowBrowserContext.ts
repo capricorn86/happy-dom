@@ -5,6 +5,7 @@ import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
 import type IBrowserPage from '../browser/types/IBrowserPage.js';
 import type IBrowserSettings from '../browser/types/IBrowserSettings.js';
 import * as PropertySymbol from '../PropertySymbol.js';
+import Crypto from 'crypto';
 import type BrowserWindow from './BrowserWindow.js';
 
 /**
@@ -13,8 +14,9 @@ import type BrowserWindow from './BrowserWindow.js';
  * The Browser should never be exposed to scripts, as the scripts could then manipulate it, which would lead to security issues.
  */
 export default class WindowBrowserContext {
-	private static [PropertySymbol.browserFrames]: Map<number, IBrowserFrame> = new Map();
-	private static [PropertySymbol.windowInternalId] = 0;
+	// Private fields and WeakMaps are used, as properties on the window can be read and modified by scripts.
+	static #browserFrames: WeakMap<BrowserWindow, IBrowserFrame> = new WeakMap();
+	static #windowIDs: WeakMap<BrowserWindow, string> = new WeakMap();
 	#window: BrowserWindow;
 
 	/**
@@ -71,11 +73,21 @@ export default class WindowBrowserContext {
 		if (!this.#window) {
 			return null;
 		}
-		return (
-			(<typeof WindowBrowserContext>this.constructor)[PropertySymbol.browserFrames].get(
-				this.#window[PropertySymbol.internalId]
-			) || null
-		);
+		return WindowBrowserContext.#browserFrames.get(this.#window) || null;
+	}
+
+	/**
+	 * Returns a unique ID of the window.
+	 *
+	 * @returns Window ID.
+	 */
+	public getWindowID(): string {
+		let id = WindowBrowserContext.#windowIDs.get(this.#window);
+		if (!id) {
+			id = Crypto.randomUUID();
+			WindowBrowserContext.#windowIDs.set(this.#window, id);
+		}
+		return id;
 	}
 
 	/**
@@ -97,12 +109,7 @@ export default class WindowBrowserContext {
 		window: BrowserWindow,
 		browserFrame: IBrowserFrame
 	): void {
-		const browserFrames = this[PropertySymbol.browserFrames];
-		if (window[PropertySymbol.internalId] === -1) {
-			window[PropertySymbol.internalId] = this[PropertySymbol.windowInternalId];
-			this[PropertySymbol.windowInternalId]++;
-		}
-		browserFrames.set(window[PropertySymbol.internalId], browserFrame);
+		WindowBrowserContext.#browserFrames.set(window, browserFrame);
 	}
 
 	/**
@@ -112,6 +119,6 @@ export default class WindowBrowserContext {
 	 * @param browserFrame Browser frame.
 	 */
 	public static removeWindowBrowserFrameRelation(window: BrowserWindow): void {
-		this[PropertySymbol.browserFrames].delete(window[PropertySymbol.internalId]);
+		WindowBrowserContext.#browserFrames.delete(window);
 	}
 }

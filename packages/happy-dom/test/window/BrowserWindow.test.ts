@@ -24,7 +24,8 @@ import Clipboard from '../../src/clipboard/Clipboard.js';
 import PackageVersion from '../../src/version.js';
 import type HTMLDialogElement from '../../src/nodes/html-dialog-element/HTMLDialogElement.js';
 import Browser from '../../src/browser/Browser.js';
-import CrossOriginBrowserWindow from '../../src/window/CrossOriginBrowserWindow.js';
+import * as PropertySymbol from '../../src/PropertySymbol.js';
+import BrowserWindowProxy from '../../src/window/BrowserWindowProxy.js';
 import BrowserFrameFactory from '../../src/browser/utilities/BrowserFrameFactory.js';
 import type IBrowser from '../../src/browser/types/IBrowser.js';
 import type IBrowserFrame from '../../src/browser/types/IBrowserFrame.js';
@@ -464,10 +465,15 @@ describe('BrowserWindow', () => {
 	});
 
 	describe('set location()', () => {
-		it('Sets the location.', () => {
-			browser.settings.navigation.disableMainFrameNavigation = true;
+		it('Sets the location.', async () => {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (
+				this: Fetch
+			): Promise<Response> {
+				return Promise.resolve(new window.Response(''));
+			});
 			window.location = 'https://localhost:8080/test/page/';
-			expect(window.location.href).toBe('https://localhost:8080/test/page/');
+			expect(window === browserFrame.window).toBe(false);
+			expect(browserFrame.window.location.href).toBe('https://localhost:8080/test/page/');
 		});
 	});
 
@@ -2386,7 +2392,7 @@ describe('BrowserWindow', () => {
 				setTimeout(() => {
 					expect((<MessageEvent>triggeredEvent).data).toBe(message);
 					expect((<MessageEvent>triggeredEvent).origin).toBe('https://localhost:8080');
-					expect((<MessageEvent>triggeredEvent).source).toBe(browserFrame.window);
+					expect((<MessageEvent>triggeredEvent).source).toBe(frame.window);
 					expect((<MessageEvent>triggeredEvent).lastEventId).toBe('');
 
 					triggeredEvent = null;
@@ -2396,12 +2402,46 @@ describe('BrowserWindow', () => {
 					setTimeout(() => {
 						expect((<MessageEvent>triggeredEvent).data).toBe(message);
 						expect((<MessageEvent>triggeredEvent).origin).toBe('https://localhost:8080');
-						expect((<MessageEvent>triggeredEvent).source).toBe(browserFrame.window);
+						expect((<MessageEvent>triggeredEvent).source).toBe(frame.window);
 						expect((<MessageEvent>triggeredEvent).lastEventId).toBe('');
 						resolve(null);
 					}, 20);
 				}, 20);
 			});
+		});
+
+		it('Posts a message from the accessing window through a cross-origin window reference.', async () => {
+			const frame = BrowserFrameFactory.createChildFrame(browserFrame);
+			browserFrame.url = 'https://parent.example/';
+			frame.url = 'https://child.example/';
+
+			let triggeredEvent: MessageEvent | null = null;
+			frame.window.addEventListener('message', (event) => (triggeredEvent = <MessageEvent>event));
+
+			expect(frame[PropertySymbol.windowAccess].getWindow(browserFrame.window)).toBeInstanceOf(
+				BrowserWindowProxy
+			);
+			frame[PropertySymbol.windowAccess].getWindow(browserFrame.window).postMessage('test');
+			await new Promise((resolve) => setTimeout(resolve, 20));
+
+			expect(triggeredEvent!.data).toBe('test');
+			expect(triggeredEvent!.origin).toBe('https://parent.example');
+			expect(triggeredEvent!.source).toBeInstanceOf(BrowserWindowProxy);
+			expect((<any>triggeredEvent!.source).document).toBe(undefined);
+		});
+
+		it('Uses the posting document as the source instead of exposing its parent.', async () => {
+			const frame = BrowserFrameFactory.createChildFrame(browserFrame);
+			browserFrame.url = 'https://parent.example/';
+			frame.url = 'https://child.example/';
+
+			let triggeredEvent: MessageEvent | null = null;
+			frame.window.addEventListener('message', (event) => (triggeredEvent = <MessageEvent>event));
+			frame.window.postMessage('test');
+			await new Promise((resolve) => setTimeout(resolve, 20));
+
+			expect(triggeredEvent!.origin).toBe('https://child.example');
+			expect(triggeredEvent!.source).toBe(frame.window);
 		});
 
 		it('Posts a data object as message.', async () => {
@@ -2432,23 +2472,405 @@ describe('BrowserWindow', () => {
 			);
 		});
 
-		it('Throws an exception if the target origin differs from the document origin.', () => {
+		it('Silently drops a message if the target origin differs from the document origin.', async () => {
 			const message = 'test';
 			const targetOrigin = 'https://localhost:8081';
-			const documentOrigin = 'https://localhost:8080';
+			browserFrame.url = 'https://localhost:8080';
+			let triggeredEvent: MessageEvent | null = null;
+			window.addEventListener('message', (event) => (triggeredEvent = <MessageEvent>event));
 
-			browserFrame.url = documentOrigin;
+			expect(() => window.postMessage(message, targetOrigin)).not.toThrow();
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			expect(triggeredEvent).toBe(null);
+		});
 
-			expect(() => window.postMessage(message, targetOrigin)).toThrow(
-				new window.DOMException(
-					`Failed to execute 'postMessage' on 'Window': The target origin provided ('${targetOrigin}') does not match the recipient window\'s origin ('${documentOrigin}').`,
-					DOMExceptionNameEnum.securityError
-				)
-			);
+		it('Drops a message if the recipient navigates to a different origin before delivery.', async () => {
+			const frame = BrowserFrameFactory.createChildFrame(browserFrame);
+			frame.url = 'https://target.example/';
+			let triggeredEvent: MessageEvent | null = null;
+			frame.window.addEventListener('message', (event) => (triggeredEvent = <MessageEvent>event));
+
+			frame.window.postMessage('test', 'https://target.example');
+			frame.url = 'https://other.example/';
+			await new Promise((resolve) => setTimeout(resolve, 20));
+
+			expect(triggeredEvent).toBe(null);
 		});
 	});
 
 	describe('open()', () => {
+		it('Restricts a retained window reference when a same-origin URL redirects to another origin.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			const response = new page.mainFrame.window.Response('<body>Cross origin</body>');
+			Object.defineProperties(response, {
+				url: { value: 'https://other.example/final' },
+				redirected: { value: true }
+			});
+			vi.spyOn(Fetch.prototype, 'send').mockResolvedValue(response);
+
+			const popup = <BrowserWindow>(
+				page.mainFrame.window.open('/redirect', 'redirected', 'popup,width=320,left=42')
+			);
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+
+			expect(popup.document).toBe(popupFrame.document);
+			expect(popup.window).toBe(popup);
+			expect(popup.self).toBe(popup);
+			const documentDescriptor = Object.getOwnPropertyDescriptor(popup, 'document');
+			const initialWindow = popup.document.defaultView!;
+
+			await browser.waitUntilComplete();
+
+			expect(popupFrame.url).toBe('https://other.example/final');
+			expect(popup.document).toBeUndefined();
+			expect(initialWindow.document).not.toBe(popupFrame.document);
+			expect(initialWindow.document.body.textContent).not.toBe('Cross origin');
+			expect(initialWindow.top).toBe(initialWindow);
+			expect(initialWindow.parent).toBe(initialWindow);
+			expect(initialWindow.opener).toBeNull();
+			expect(initialWindow.open()).toBeNull();
+			initialWindow.close();
+			expect(popup.closed).toBe(false);
+			expect(popupFrame.window.name).toBe('redirected');
+			expect(popupFrame.window.innerWidth).toBe(320);
+			expect(popupFrame.window.screenX).toBe(42);
+			expect(documentDescriptor?.get?.()).toBeUndefined();
+			expect(() => popup.location.href).toThrowError(
+				expect.objectContaining({
+					name: 'SecurityError',
+					constructor: page.mainFrame.window.DOMException
+				})
+			);
+			expect(() => Reflect.set(popup, 'name', 'changed')).toThrowError(
+				expect.objectContaining({ name: 'SecurityError' })
+			);
+			expect(() => Object.getOwnPropertyDescriptor(popup, 'document')).toThrowError(
+				expect.objectContaining({ name: 'SecurityError' })
+			);
+
+			await browser.close();
+		});
+
+		it('Retargets a retained popup reference when it navigates between origins.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+
+			const popup = <BrowserWindow>page.mainFrame.window.open('about:blank');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			popup.name = 'test';
+			expect(popup.name).toBe('test');
+			popup.parent = page.mainFrame.window;
+			expect(popup.parent).toBe(page.mainFrame.window);
+			popup.parent = null;
+			expect(popup.parent).toBe(popup);
+
+			await popupFrame.goto('https://other.example/');
+			expect(popup.document).toBeUndefined();
+			expect(popup.closed).toBe(false);
+
+			await popupFrame.goto('https://opener.example/returned');
+			expect(popup.document).toBe(popupFrame.document);
+			expect(popup.document.body.textContent).toBe('Loaded');
+			expect(popup.window).toBe(popup);
+			popup.close();
+			expect(popup.closed).toBe(true);
+
+			await browser.close();
+		});
+
+		it('Retargets a cross-origin popup reference when a redirect returns to the opener origin.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			const response = new page.mainFrame.window.Response('<body>Same origin</body>');
+			Object.defineProperty(response, 'url', { value: 'https://opener.example/final' });
+			vi.spyOn(Fetch.prototype, 'send').mockResolvedValue(response);
+
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/redirect');
+			expect(popup.document).toBeUndefined();
+
+			await browser.waitUntilComplete();
+
+			expect(popup.document).toBe(browser.defaultContext.pages[1].mainFrame.document);
+			expect(popup.document.body.textContent).toBe('Same origin');
+
+			await browser.close();
+		});
+
+		it('Rechecks access to a retained popup when the source origin changes.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			const popup = <BrowserWindow>page.mainFrame.window.open('about:blank');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+
+			expect(popup.document).toBe(popupFrame.document);
+			page.mainFrame.url = 'https://other.example/';
+			expect(popup.document).toBeUndefined();
+			page.mainFrame.url = 'https://opener.example/again';
+			expect(popup.document).toBe(popupFrame.document);
+
+			await browser.close();
+		});
+
+		it('Keeps checking the source origin after its frame is closed.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			const popup = <BrowserWindow>page.mainFrame.window.open('about:blank');
+			const sourceWindow = page.mainFrame.window;
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new sourceWindow.Response('<body>Other origin</body>'))
+			);
+
+			await page.close();
+
+			expect(popup.document).toBe(popupFrame.document);
+			await popupFrame.goto('https://other.example/');
+			expect(popup.document).toBeUndefined();
+			expect(() => popup.location.href).toThrowError(
+				expect.objectContaining({ name: 'SecurityError', constructor: sourceWindow.DOMException })
+			);
+			expect(popup.closed).toBe(false);
+
+			await browser.close();
+		});
+
+		it('Does not give an old source document the origin of its replacement.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Private</body>'))
+			);
+			const popup = <BrowserWindow>page.mainFrame.window.open('about:blank');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+
+			await page.mainFrame.goto('https://other.example/source');
+			await popupFrame.goto('https://other.example/popup');
+
+			expect(popup.document).toBeUndefined();
+			expect(popup.parent).toBe(popup);
+			expect(popup.top).toBe(popup);
+			expect(popup.parent.document).toBeUndefined();
+			const newReference = <BrowserWindow>(
+				popupFrame[PropertySymbol.windowAccess].getWindow(page.mainFrame.window)
+			);
+			expect(newReference.document).toBe(popupFrame.document);
+
+			await browser.close();
+		});
+
+		it('Navigates a cross-origin popup by setting "location.href" relative to the opener.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/path/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			await browser.waitUntilComplete();
+			const location = popup.location;
+
+			expect(popup.location).toBe(location);
+
+			location.href = 'returned';
+			await browser.waitUntilComplete();
+
+			expect(popupFrame.url).toBe('https://opener.example/path/returned');
+			expect(popup.document).toBe(popupFrame.document);
+			expect(popup.location).toBe(popupFrame.window.location);
+
+			await browser.close();
+		});
+
+		it('Navigates a cross-origin popup with "location.replace()".', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			await browser.waitUntilComplete();
+
+			popup.location.replace('https://third.example/');
+			await browser.waitUntilComplete();
+
+			expect(popupFrame.url).toBe('https://third.example/');
+
+			await browser.close();
+		});
+
+		it('Navigates a cross-origin popup by setting "location".', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			await browser.waitUntilComplete();
+
+			(<string>(<unknown>popup.location)) = 'https://third.example/';
+			await browser.waitUntilComplete();
+
+			expect(popupFrame.url).toBe('https://third.example/');
+
+			await browser.close();
+		});
+
+		it('Blocks navigating a cross-origin popup to a "data:" URL, as it is a top-level frame.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			await browser.waitUntilComplete();
+
+			popup.location.href = 'data:text/html,<body>Data</body>';
+			await browser.waitUntilComplete();
+
+			expect(popupFrame.url).toBe('https://other.example/');
+			expect(page.virtualConsolePrinter.readAsString()).toContain(
+				'Not allowed to navigate top frame to data URL: data:text/html,<body>Data</body>'
+			);
+
+			await browser.close();
+		});
+
+		it('Ignores cross-origin location navigation when the source window has been replaced.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const sourceWindow = page.mainFrame.window;
+			const popup = <BrowserWindow>sourceWindow.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+
+			await browser.waitUntilComplete();
+			await page.mainFrame.goto('https://opener.example/replaced');
+			const popupURL = popupFrame.url;
+
+			popup.location.href = 'https://third.example/';
+			await browser.waitUntilComplete();
+
+			expect(page.mainFrame.window).not.toBe(sourceWindow);
+			expect(popupFrame.url).toBe(popupURL);
+
+			await browser.close();
+		});
+
+		it('Ignores cross-origin location navigation after the target window is closed.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			const fetchSpy = vi
+				.spyOn(Fetch.prototype, 'send')
+				.mockImplementation(() =>
+					Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+				);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+
+			await browser.waitUntilComplete();
+			expect(popupFrame.url).toBe('https://other.example/');
+			const requestCount = fetchSpy.mock.calls.length;
+			const consoleOutput = page.virtualConsolePrinter.readAsString();
+			popup.close();
+
+			popup.location.href = 'https://third.example/';
+			await new Promise((resolve) => setTimeout(resolve, 1));
+
+			expect(popup.closed).toBe(true);
+			expect(fetchSpy).toHaveBeenCalledTimes(requestCount);
+			expect(page.virtualConsolePrinter.readAsString()).toBe(consoleOutput);
+
+			await browser.close();
+		});
+
+		it('Blocks a same-origin top-level window from navigating to a "data:" URL.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+
+			page.mainFrame.window.location.href = 'data:text/html,<body>Data</body>';
+
+			expect(page.mainFrame.url).toBe('https://opener.example/');
+			expect(page.virtualConsolePrinter.readAsString()).toContain(
+				'Not allowed to navigate top frame to data URL: data:text/html,<body>Data</body>'
+			);
+
+			await browser.close();
+		});
+
+		it('Blocks access to other properties of the location of a cross-origin popup.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			await browser.waitUntilComplete();
+			const securityError = expect.objectContaining({
+				name: 'SecurityError',
+				constructor: page.mainFrame.window.DOMException
+			});
+
+			expect(() => popup.location.href).toThrowError(securityError);
+			expect(() => popup.location.assign).toThrowError(securityError);
+			expect(() => (popup.location.hash = '#hash')).toThrowError(securityError);
+			expect(() => 'href' in popup.location).toThrowError(securityError);
+			expect(() => Object.keys(popup.location)).toThrowError(securityError);
+			expect(popupFrame.url).toBe('https://other.example/');
+
+			await browser.close();
+		});
+
+		it('Doesn\'t evaluate a "javascript:" URL set as location of a cross-origin popup.', async () => {
+			const browser = new Browser({
+				settings: {
+					enableJavaScriptEvaluation: true,
+					suppressInsecureJavaScriptEnvironmentWarning: true
+				}
+			});
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Loaded</body>'))
+			);
+			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
+			const popupFrame = browser.defaultContext.pages[1].mainFrame;
+			await browser.waitUntilComplete();
+
+			popup.location.href = 'javascript:document.body.textContent = "Evaluated"';
+			await browser.waitUntilComplete();
+
+			expect(popupFrame.document.body.textContent).toBe('Loaded');
+			expect(page.virtualConsolePrinter.readAsString()).toContain(
+				'Unsafe attempt to initiate navigation'
+			);
+
+			await browser.close();
+		});
+
 		it('Opens a new window without URL.', () => {
 			const newWindow = <Window>window.open();
 			expect(newWindow).toBeInstanceOf(BrowserWindow);
@@ -2473,6 +2895,58 @@ describe('BrowserWindow', () => {
 			expect(String((<ErrorEvent>(<unknown>errorEvent)).error)).toBe(
 				'ReferenceError: test is not defined'
 			);
+		});
+
+		for (const target of ['_parent', '_top']) {
+			it(`Doesn't evaluate a "javascript:" URL in a cross-origin window when target is "${target}".`, async () => {
+				const browser = new Browser({
+					settings: {
+						enableJavaScriptEvaluation: true,
+						suppressInsecureJavaScriptEnvironmentWarning: true
+					}
+				});
+				const page = browser.newPage();
+				page.mainFrame.url = 'https://parent.example/';
+				const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+				vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+					Promise.resolve(new page.mainFrame.window.Response('<body>Child</body>'))
+				);
+				await frame.goto('https://child.example/');
+				const errorSpy = vi.spyOn(page.console, 'error').mockImplementation(() => {});
+
+				frame.window.open('javascript:document.body.textContent = "Hijacked"', target);
+				await browser.waitUntilComplete();
+
+				expect(page.mainFrame.document.body.textContent).toBe('');
+				expect(String(errorSpy.mock.calls[0][0])).toContain(
+					'The frame attempting navigation must be same-origin with the target if navigating to a javascript: url'
+				);
+
+				await browser.close();
+			});
+		}
+
+		it('Evaluates a "javascript:" URL in a same-origin parent window when target is "_parent".', async () => {
+			const browser = new Browser({
+				settings: {
+					enableJavaScriptEvaluation: true,
+					suppressInsecureJavaScriptEnvironmentWarning: true
+				}
+			});
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://parent.example/';
+			const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Child</body>'))
+			);
+			await frame.goto('https://parent.example/child');
+
+			frame.window.open('javascript:document.body.textContent = "Navigated"', '_parent');
+			await browser.waitUntilComplete();
+
+			expect(page.mainFrame.document.body.textContent).toBe('Navigated');
+
+			await browser.close();
 		});
 
 		it('Opens a new window with URL.', async () => {
@@ -2574,15 +3048,15 @@ describe('BrowserWindow', () => {
 
 			page.mainFrame.url = 'https://www.github.com/capricorn86/happy-dom/';
 
-			const newWindow = <CrossOriginBrowserWindow>(
+			const newWindow = <BrowserWindowProxy>(
 				page.mainFrame.window.open('https://developer.mozilla.org/en-US/docs/Web/API/Window/open')
 			);
 
-			expect(newWindow instanceof CrossOriginBrowserWindow).toBe(true);
+			expect(newWindow instanceof BrowserWindowProxy).toBe(true);
 			expect(browser.defaultContext.pages.length).toBe(2);
 			expect(browser.defaultContext.pages[0]).toBe(page);
 			expect(
-				<CrossOriginBrowserWindow>(<unknown>browser.defaultContext.pages[1].mainFrame.window) ===
+				<BrowserWindowProxy>(<unknown>browser.defaultContext.pages[1].mainFrame.window) ===
 					newWindow
 			).toBe(false);
 			expect(browser.defaultContext.pages[1].mainFrame.url).toBe(
@@ -2621,7 +3095,7 @@ describe('BrowserWindow', () => {
 			await new Promise((resolve) => setTimeout(resolve, 1));
 
 			expect(
-				browser.defaultContext.pages[1].virtualConsolePrinter
+				browser.defaultContext.pages[0].virtualConsolePrinter
 					.readAsString()
 					.startsWith('Error: Test error\n')
 			).toBe(true);

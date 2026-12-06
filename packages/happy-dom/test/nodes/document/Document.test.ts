@@ -769,6 +769,18 @@ describe('Document', () => {
 			document.location.href = 'http://localhost:8080/path/to/file.html';
 			expect(document.URL).toBe('http://localhost:8080/path/to/file.html');
 		});
+
+		it('Uses the document URL when the internal window location is overwritten.', () => {
+			window.happyDOM.setURL('https://example.com/path/');
+			window[PropertySymbol.location] = <(typeof window)[PropertySymbol.location]>(
+				(<unknown>new URL('https://victim.com/'))
+			);
+
+			expect(document.URL).toBe('https://example.com/path/');
+			expect(document.documentURI).toBe('https://example.com/path/');
+			expect(document.domain).toBe('example.com');
+			expect(document.baseURI).toBe('https://example.com/path/');
+		});
 	});
 
 	describe('get documentURI()', () => {

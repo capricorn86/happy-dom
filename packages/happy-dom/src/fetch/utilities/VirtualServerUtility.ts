@@ -1,5 +1,6 @@
 import type BrowserWindow from '../../window/BrowserWindow.js';
 import WindowBrowserContext from '../../window/WindowBrowserContext.js';
+import BrowserFrameURL from '../../browser/utilities/BrowserFrameURL.js';
 import Path from 'path';
 import type Response from '../Response.js';
 import type ISyncResponse from '../types/ISyncResponse.js';
@@ -19,13 +20,18 @@ export default class VirtualServerUtility {
 	 * @param requestURL Request URL.
 	 */
 	public static getFilepath(window: BrowserWindow, requestURL: string): string | null {
-		const browserSettings = new WindowBrowserContext(window).getSettings();
+		const browserFrame = new WindowBrowserContext(window).getBrowserFrame();
+		const browserSettings = browserFrame?.page.context.browser.settings;
 		if (
+			!browserFrame ||
 			!browserSettings ||
 			(!browserSettings.fetch.virtualServers && !browserSettings.module.resolveNodeModules)
 		) {
 			return null;
 		}
+
+		const origin = BrowserFrameURL.getWindowOrigin(browserFrame, window);
+		const windowOrigin = origin && origin !== 'null' ? origin : undefined;
 
 		if (browserSettings.fetch.virtualServers) {
 			for (const virtualServer of browserSettings.fetch.virtualServers) {
@@ -35,7 +41,7 @@ export default class VirtualServerUtility {
 						virtualServer.url[virtualServer.url.length - 1] === '/'
 							? virtualServer.url.slice(0, -1)
 							: virtualServer.url,
-						window.location.origin !== 'null' ? window.location.origin : undefined
+						windowOrigin
 					);
 					if (requestURL.startsWith(url.href)) {
 						baseURL = url;
@@ -45,7 +51,7 @@ export default class VirtualServerUtility {
 					if (match) {
 						baseURL = new URL(
 							match[0][match[0].length - 1] === '/' ? match[0].slice(0, -1) : match[0],
-							window.location.origin
+							windowOrigin
 						);
 					}
 				}
@@ -60,7 +66,7 @@ export default class VirtualServerUtility {
 			const moduleUrl = browserSettings.module.resolveNodeModules.url;
 			const url = new URL(
 				moduleUrl[moduleUrl.length - 1] === '/' ? moduleUrl.slice(0, -1) : moduleUrl,
-				window.location.origin
+				windowOrigin
 			);
 			if (requestURL.startsWith(url.href)) {
 				const path = requestURL.slice(url.href.length).split('?')[0].split('#')[0];

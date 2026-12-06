@@ -6,6 +6,8 @@ import CookieChangeEvent from '../../src/event/events/CookieChangeEvent.js';
 import DOMException from '../../src/exception/DOMException.js';
 import DOMExceptionNameEnum from '../../src/exception/DOMExceptionNameEnum.js';
 import WindowBrowserContext from '../../src/window/WindowBrowserContext.js';
+import * as PropertySymbol from '../../src/PropertySymbol.js';
+import URL from '../../src/url/URL.js';
 
 describe('CookieStore', () => {
 	let window: Window;
@@ -28,6 +30,40 @@ describe('CookieStore', () => {
 	});
 
 	describe('set()', () => {
+		it('Does not read or write cookies from an overridden window location.', async () => {
+			const browserContext = new WindowBrowserContext(window).getBrowserContext()!;
+			const victimURL = new URL('https://victim.com/');
+			browserContext.cookieContainer.addCookies([
+				{
+					key: 'session',
+					value: 'secret',
+					originURL: victimURL,
+					domain: 'victim.com',
+					path: '/',
+					httpOnly: false,
+					secure: true
+				}
+			]);
+
+			window[PropertySymbol.location] = <(typeof window)[PropertySymbol.location]>(
+				(<unknown>victimURL)
+			);
+
+			expect(window.document.cookie).toBe('');
+			window.document.cookie = 'planted=1';
+			expect(
+				browserContext.cookieContainer.getCookies(victimURL).map((cookie) => cookie.key)
+			).toEqual(['session']);
+
+			await expect(window.cookieStore.getAll({ url: victimURL.href })).rejects.toThrow(
+				window.DOMException
+			);
+			await expect(
+				window.cookieStore.set({ name: 'planted', value: '1', domain: 'victim.com' })
+			).rejects.toThrow(window.TypeError);
+			expect((await window.cookieStore.getAll()).map((cookie) => cookie.name)).toEqual(['planted']);
+		});
+
 		it.each([
 			['https://attacker.co.uk/', 'co.uk'],
 			['https://attacker.github.io/', 'github.io'],
