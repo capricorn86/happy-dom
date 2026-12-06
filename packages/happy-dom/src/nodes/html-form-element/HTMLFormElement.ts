@@ -716,6 +716,7 @@ export default class HTMLFormElement extends HTMLElement {
 		BrowserFrameNavigator.navigate({
 			windowClass: BrowserWindow,
 			frame: targetFrame,
+			sourceFrame: browserFrame,
 			method: method,
 			url: action,
 			formData,

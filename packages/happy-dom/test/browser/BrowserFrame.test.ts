@@ -2246,6 +2246,57 @@ Task #1
 				await browser.close();
 			});
 		});
+
+		it('Ignores the response of a navigation that is superseded by a history traversal.', async () => {
+			let resolveSlowResponse: () => void = () => {};
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (
+				this: Fetch
+			): Promise<Response> {
+				const url = (<Request>(<any>this).request).url;
+				if (url === 'https://slow.example/') {
+					return new Promise((resolve) => {
+						resolveSlowResponse = () =>
+							resolve(<Response>(<unknown>{
+								url: 'https://redirected.example/',
+								redirected: true,
+								ok: true,
+								headers: new Headers(),
+								text: () => Promise.resolve('<body>Slow</body>')
+							}));
+					});
+				}
+				return Promise.resolve(<Response>(<unknown>{
+					url,
+					ok: true,
+					headers: new Headers(),
+					text: () => Promise.resolve('<body>Fast</body>')
+				}));
+			});
+
+			const browser = new Browser();
+			const page = browser.newPage();
+			const frame = page.mainFrame;
+
+			await frame.goto('https://fast.example/');
+			const slowNavigation = frame.goto('https://slow.example/');
+			await frame.goBack();
+			const traversedWindow = frame.window;
+
+			resolveSlowResponse();
+
+			expect(await slowNavigation).toBeNull();
+			expect(frame.window).toBe(traversedWindow);
+			expect(frame.url).toBe('https://fast.example/');
+			expect(frame.document.body.textContent).toBe('Fast');
+			expect(frame[PropertySymbol.history].items.map((item) => item.url)).toEqual([
+				'about:blank',
+				'https://fast.example/',
+				'https://slow.example/'
+			]);
+			expect(frame[PropertySymbol.history].currentItem.url).toBe('https://fast.example/');
+
+			await browser.close();
+		});
 	});
 
 	describe('reload()', () => {

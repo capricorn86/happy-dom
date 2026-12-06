@@ -76,10 +76,11 @@ export default class BrowserFrameURL {
 	/**
 	 * Returns the origin of the document in a frame.
 	 *
-	 * "about:blank", "about:srcdoc" and "javascript:" documents use the origin that was inherited from the parent or opener frame when the navigation started.
-	 * Opaque origins (e.g. "data:" URLs) get a unique origin, as they are only same-origin with themselves.
+	 * "about:blank" and "about:srcdoc" documents use the origin that was inherited from the parent, opener or initiator frame when the navigation started.
+	 * Other URLs with an opaque origin (e.g. "data:" or "file:" URLs) get a unique origin, as they are only same-origin with themselves.
 	 *
 	 * @see https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy#inherited_origins
+	 * @see https://html.spec.whatwg.org/multipage/document-sequences.html#determining-the-origin
 	 * @param frame Frame.
 	 * @returns Origin.
 	 */
@@ -91,9 +92,7 @@ export default class BrowserFrameURL {
 			return url.origin;
 		}
 
-		// Data URLs are treated as unique opaque origins by modern browsers, rather than inheriting the origin of the settings object responsible for the navigation.
-		// @see https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Schemes/data
-		if (url.protocol !== 'data:' && documentState.inheritedOrigin !== null) {
+		if (documentState.inheritedOrigin !== null && this.isOriginInheritingURL(url)) {
 			return documentState.inheritedOrigin;
 		}
 
@@ -115,7 +114,7 @@ export default class BrowserFrameURL {
 			return url.origin;
 		}
 
-		if (url.protocol !== 'data:' && documentState.inheritedOrigin !== null) {
+		if (documentState.inheritedOrigin !== null && this.isOriginInheritingURL(url)) {
 			return new URL(documentState.inheritedOrigin).origin;
 		}
 
@@ -154,5 +153,22 @@ export default class BrowserFrameURL {
 			return null;
 		}
 		return this.getSerializedOrigin(frame);
+	}
+
+	/**
+	 * Checks if a document loaded from a URL inherits the origin of the frame that created or navigated it.
+	 *
+	 * Only URLs matching "about:blank" or "about:srcdoc" inherit an origin.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/urls-and-fetching.html#matches-about:blank
+	 * @see https://html.spec.whatwg.org/multipage/urls-and-fetching.html#matches-about:srcdoc
+	 * @param url URL.
+	 * @returns True if the URL inherits an origin.
+	 */
+	private static isOriginInheritingURL(url: URL): boolean {
+		if (url.protocol !== 'about:' || url.username || url.password || url.host) {
+			return false;
+		}
+		return url.pathname === 'blank' || (url.pathname === 'srcdoc' && !url.search);
 	}
 }

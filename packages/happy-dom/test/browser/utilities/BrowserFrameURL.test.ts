@@ -139,6 +139,22 @@ describe('BrowserFrameURL', () => {
 
 			await browser.close();
 		});
+
+		for (const url of ['file:///etc/hosts', 'custom:document']) {
+			it(`Doesn't let a "${new URL(url).protocol}" document inherit the origin of its parent.`, () => {
+				const browser = new Browser();
+				const page = browser.newPage();
+				page.mainFrame.url = 'https://parent.example/';
+				const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+
+				frame.url = url;
+
+				expect(BrowserFrameURL.isSameOriginFrame(frame, page.mainFrame)).toBe(false);
+				expect(BrowserFrameURL.getSerializedOrigin(frame)).toBe('null');
+
+				browser.close();
+			});
+		}
 	});
 
 	describe('isSameOriginURL()', () => {

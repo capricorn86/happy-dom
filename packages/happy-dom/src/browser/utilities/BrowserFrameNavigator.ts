@@ -62,8 +62,9 @@ export default class BrowserFrameNavigator {
 				listener();
 			}
 		};
+		let window = frame.window;
 
-		if (!frame.window) {
+		if (!window) {
 			throw new Error('The frame has been destroyed, the "window" property is not set.');
 		}
 
@@ -89,7 +90,7 @@ export default class BrowserFrameNavigator {
 				scrollRestoration: HistoryScrollRestorationEnum.manual
 			});
 
-			frame.window.location[PropertySymbol.setURL](frame, targetURL.href);
+			window.location[PropertySymbol.setURL](frame, targetURL.href);
 
 			return null;
 		}
@@ -103,7 +104,7 @@ export default class BrowserFrameNavigator {
 					);
 				}
 
-				const readyStateManager = frame.window[PropertySymbol.readyStateManager];
+				const readyStateManager = window[PropertySymbol.readyStateManager];
 				const asyncTaskManager = frame[PropertySymbol.asyncTaskManager];
 
 				const taskID = readyStateManager.startTask();
@@ -114,7 +115,7 @@ export default class BrowserFrameNavigator {
 				// By using requestAnimationFrame() the error will not reject the promise.
 				// The error will be caught by process error level listener or a try and catch in the requestAnimationFrame().
 				await new Promise((resolve) => {
-					frame.window.requestAnimationFrame(() => {
+					window.requestAnimationFrame(() => {
 						const immediate = setImmediate(() => {
 							asyncTaskManager.endTask(taskID);
 							resolve(null);
@@ -123,7 +124,10 @@ export default class BrowserFrameNavigator {
 							clearImmediate(immediate);
 							resolve(null);
 						});
-						frame.window[PropertySymbol.evaluateScript](code, { filename: frame.url });
+						// The document may have been replaced while waiting, in which case the script must not be evaluated in it.
+						if (frame.window === window) {
+							window[PropertySymbol.evaluateScript](code, { filename: frame.url });
+						}
 					});
 				});
 
@@ -151,7 +155,7 @@ export default class BrowserFrameNavigator {
 				if (historyItem) {
 					history.currentItem = historyItem;
 				}
-				frame.window.location[PropertySymbol.setURL](frame, targetURL.href);
+				window.location[PropertySymbol.setURL](frame, targetURL.href);
 				history.currentItem.url = targetURL.href;
 				history.currentItem.documentState = {
 					...history.currentItem.documentState,
@@ -187,7 +191,7 @@ export default class BrowserFrameNavigator {
 		}
 
 		// Store current Window state
-		const previousWindow = frame.window;
+		const previousWindow = window;
 		const previousAsyncTaskManager = frame[PropertySymbol.asyncTaskManager];
 		const width = previousWindow.innerWidth;
 		const height = previousWindow.innerHeight;
@@ -195,15 +199,16 @@ export default class BrowserFrameNavigator {
 
 		// Create new Window
 		frame[PropertySymbol.asyncTaskManager] = new AsyncTaskManager(frame);
-		(<BrowserWindow>frame.window) = new windowClass(frame, { url: targetURL.href, width, height });
-		(<number>frame.window.devicePixelRatio) = devicePixelRatio;
+		window = new windowClass(frame, { url: targetURL.href, width, height });
+		(<BrowserWindow>frame.window) = window;
+		(<number>window.devicePixelRatio) = devicePixelRatio;
 
 		if (exceptionObserver) {
-			exceptionObserver.observe(frame.window);
+			exceptionObserver.observe(window);
 		}
 
 		if (referrer) {
-			frame.window.document[PropertySymbol.referrer] = referrer;
+			window.document[PropertySymbol.referrer] = referrer;
 		}
 
 		// Destroy child frames and Window
@@ -227,10 +232,10 @@ export default class BrowserFrameNavigator {
 		// Handle "about" protocol URL
 		if (targetURL.protocol === 'about:') {
 			if (goToOptions?.beforeContentCallback) {
-				goToOptions.beforeContentCallback(frame.window);
+				goToOptions.beforeContentCallback(window);
 			}
 			if (frame.page.context.browser.settings.navigation.beforeContentCallback) {
-				frame.page.context.browser.settings.navigation.beforeContentCallback(frame.window);
+				frame.page.context.browser.settings.navigation.beforeContentCallback(window);
 			}
 			await new Promise((resolve) => frame.page.mainFrame.window.requestAnimationFrame(resolve));
 			resolveNavigationListeners();
@@ -238,13 +243,13 @@ export default class BrowserFrameNavigator {
 		}
 
 		// Start navigation
-		let readyStateManager = frame.window[PropertySymbol.readyStateManager];
+		let readyStateManager = window[PropertySymbol.readyStateManager];
 		const asyncTaskManager = frame[PropertySymbol.asyncTaskManager];
-		const abortController = new frame.window.AbortController();
+		const abortController = new window.AbortController();
 		const timeout = setTimeout(() => {
 			asyncTaskManager.endTimer(timeout);
 			abortController.abort(
-				new frame.window.DOMException(
+				new window.DOMException(
 					'The operation was aborted. Request timed out.',
 					DOMExceptionNameEnum.timeoutError
 				)
@@ -259,7 +264,7 @@ export default class BrowserFrameNavigator {
 			readyStateManager.endTask(taskID);
 			resolveNavigationListeners();
 		};
-		const headers = new frame.window.Headers(goToOptions?.headers);
+		const headers = new window.Headers(goToOptions?.headers);
 		let response: Response;
 		let responseText: string;
 
@@ -269,7 +274,7 @@ export default class BrowserFrameNavigator {
 
 		const fetch = new Fetch({
 			browserFrame: frame,
-			window: frame.window,
+			window,
 			url: targetURL.href,
 			disableSameOriginPolicy: true,
 			init: {
@@ -309,8 +314,10 @@ export default class BrowserFrameNavigator {
 			throw error;
 		}
 
-		// The frame may be destroyed during teardown.
-		if (!frame.window) {
+		// A newer navigation, history traversal or the destruction of the frame has replaced the window of this navigation.
+		// The response should then not modify the history or be written to a document this navigation doesn't own.
+		if (frame.closed || frame.window !== window) {
+			finalize();
 			return null;
 		}
 
@@ -328,28 +335,29 @@ export default class BrowserFrameNavigator {
 			if (previousOrigin !== BrowserFrameURL.getOrigin(frame)) {
 				// References to the provisional document's window must not expose the redirected document.
 				const redirectedWindow = frame.window;
-				(<BrowserWindow>frame.window) = new windowClass(frame, {
+				window = new windowClass(frame, {
 					url: response.url,
 					width: redirectedWindow.innerWidth,
 					height: redirectedWindow.innerHeight
 				});
-				(<number>frame.window.devicePixelRatio) = redirectedWindow.devicePixelRatio;
-				frame.window.name = redirectedWindow.name;
-				(<number>frame.window.screenLeft) = redirectedWindow.screenLeft;
-				(<number>frame.window.screenX) = redirectedWindow.screenX;
-				(<number>frame.window.screenTop) = redirectedWindow.screenTop;
-				(<number>frame.window.screenY) = redirectedWindow.screenY;
-				frame.window.document[PropertySymbol.referrer] = referrer;
+				(<BrowserWindow>frame.window) = window;
+				(<number>window.devicePixelRatio) = redirectedWindow.devicePixelRatio;
+				window.name = redirectedWindow.name;
+				(<number>window.screenLeft) = redirectedWindow.screenLeft;
+				(<number>window.screenX) = redirectedWindow.screenX;
+				(<number>window.screenTop) = redirectedWindow.screenTop;
+				(<number>window.screenY) = redirectedWindow.screenY;
+				window.document[PropertySymbol.referrer] = referrer;
 				if (exceptionObserver) {
 					exceptionObserver.disconnect(redirectedWindow);
-					exceptionObserver.observe(frame.window);
+					exceptionObserver.observe(window);
 				}
 				readyStateManager.endTask(taskID);
 				redirectedWindow[PropertySymbol.destroy]();
-				readyStateManager = frame.window[PropertySymbol.readyStateManager];
+				readyStateManager = window[PropertySymbol.readyStateManager];
 				taskID = readyStateManager.startTask();
 			} else {
-				frame.window[PropertySymbol.location][PropertySymbol.setURL](frame, response.url);
+				window[PropertySymbol.location][PropertySymbol.setURL](frame, response.url);
 			}
 		}
 
@@ -358,18 +366,18 @@ export default class BrowserFrameNavigator {
 		}
 
 		if (goToOptions?.beforeContentCallback) {
-			goToOptions.beforeContentCallback(frame.window);
+			goToOptions.beforeContentCallback(window);
 		}
 
 		if (frame.page.context.browser.settings.navigation.beforeContentCallback) {
-			frame.page.context.browser.settings.navigation.beforeContentCallback(frame.window);
+			frame.page.context.browser.settings.navigation.beforeContentCallback(window);
 		}
 
 		// Fixes issue where evaluating the response can throw an error.
 		// By using requestAnimationFrame() the error will not reject the promise.
 		// The error will be caught by process error level listener or a try and catch in the requestAnimationFrame().
 		await new Promise((resolve) => {
-			frame.window.requestAnimationFrame(() => {
+			window.requestAnimationFrame(() => {
 				// "immediate" needs to be assigned before initialization in Node v20
 				// eslint-disable-next-line prefer-const
 				let immediate: NodeJS.Immediate;
@@ -381,7 +389,9 @@ export default class BrowserFrameNavigator {
 					asyncTaskManager.endTask(taskID);
 					resolve(null);
 				});
-				frame.content = responseText;
+				if (!frame.closed && frame.window === window) {
+					frame.content = responseText;
+				}
 			});
 		});
 
