@@ -6,7 +6,6 @@ import type BrowserWindow from '../window/BrowserWindow.js';
 import { URL } from 'url';
 import QuerySelector from '../query-selector/QuerySelector.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
-import type Location from '../location/Location.js';
 
 /**
  * History API.

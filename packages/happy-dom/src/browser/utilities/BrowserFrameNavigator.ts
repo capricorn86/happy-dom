@@ -313,7 +313,7 @@ export default class BrowserFrameNavigator {
 			return null;
 		}
 
-		// A redirect gives only this item a new document state, even if it ends at the original URL.
+		// A redirect gives the history a new document state, even if it ends at the original URL.
 		// Other items of the previous document state keep it and load it again when traversed to.
 		// @see https://html.spec.whatwg.org/multipage/browsing-the-web.html#create-navigation-params-by-fetching
 		if (response.url && (response.redirected || response.url !== history.currentItem.url)) {

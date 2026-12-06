@@ -25,7 +25,6 @@ export default class BrowserFrame implements IBrowserFrame {
 	public readonly closed: boolean = false;
 	public [PropertySymbol.asyncTaskManager]: AsyncTaskManager = new AsyncTaskManager(this);
 	public [PropertySymbol.listeners]: { navigation: Array<() => void> } = { navigation: [] };
-	public [PropertySymbol.contentWindow]: BrowserWindow | null = null;
 	public [PropertySymbol.history] = new HistoryItemList();
 	public [PropertySymbol.windowAccess]: BrowserFrameWindowAccess = new BrowserFrameWindowAccess(
 		this
