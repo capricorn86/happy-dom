@@ -47,10 +47,11 @@ export default class BrowserFrameNavigator {
 	}): Promise<Response | null> {
 		const { windowClass, frame, url, formData, method, goToOptions, historyItem } = options;
 		const exceptionObserver = frame.page.context.browser[PropertySymbol.exceptionObserver];
-		const referrer = goToOptions?.referrer || frame.window.location.origin;
+		const referrer = goToOptions?.referrer || BrowserFrameURL.getSerializedOrigin(frame);
 		const targetURL = BrowserFrameURL.getRelativeURL(frame, url);
 		const targetURLWithoutHash = new URL(targetURL.href.split('#')[0]);
-		const currentURLWithoutHash = new URL(frame.url.split('#')[0]);
+		const currentURL = new URL(frame.url);
+		const currentURLWithoutHash = new URL(currentURL.href.split('#')[0]);
 		const inheritedOrigin = options.sourceFrame
 			? BrowserFrameURL.getOrigin(options.sourceFrame)
 			: null;
@@ -70,7 +71,7 @@ export default class BrowserFrameNavigator {
 		if (
 			targetURLWithoutHash.href === currentURLWithoutHash.href &&
 			targetURL.hash &&
-			targetURL.hash !== frame.window?.location.hash &&
+			targetURL.hash !== currentURL.hash &&
 			!historyItem
 		) {
 			const history = frame[PropertySymbol.history];

@@ -2,6 +2,7 @@ import type IBrowserFrame from '../types/IBrowserFrame.js';
 import type BrowserWindow from '../../window/BrowserWindow.js';
 import { URL } from 'url';
 import * as PropertySymbol from '../../PropertySymbol.js';
+import WindowBrowserContext from '../../window/WindowBrowserContext.js';
 
 /**
  * Browser frame URL utility.
@@ -18,8 +19,8 @@ export default class BrowserFrameURL {
 		url = url ? String(url) : 'about:blank';
 
 		try {
-			// Use internal PropertySymbol.location to avoid being affected by mocks on window.location
-			return new URL(url, frame.window[PropertySymbol.location].href);
+			const windowURL = this.getWindowURL(frame, frame.window) || new URL('about:blank');
+			return new URL(url, windowURL);
 		} catch (e) {
 			return new URL('about:blank');
 		}
@@ -79,7 +80,7 @@ export default class BrowserFrameURL {
 		}
 
 		// A window ID distinguishes each opaque origin, while allowing inheriting "about:blank" frames to share it.
-		return `${url.protocol}${frame.window[PropertySymbol.internalId]}`;
+		return `${url.protocol}${new WindowBrowserContext(frame.window).getWindowID()}`;
 	}
 
 	/**

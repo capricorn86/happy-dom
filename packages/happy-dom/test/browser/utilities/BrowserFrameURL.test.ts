@@ -111,6 +111,34 @@ describe('BrowserFrameURL', () => {
 
 			await browser.close();
 		});
+
+		it('Treats two "data:" documents as different origins when a script copies properties from one window to the other.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://parent.example/';
+			const frame1 = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			const frame2 = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Child</body>'))
+			);
+
+			await Promise.all([
+				frame1.goto('data:text/html,<body>1</body>', { referrer: 'https://parent.example' }),
+				frame2.goto('data:text/html,<body>2</body>', { referrer: 'https://parent.example' })
+			]);
+
+			// Symbol properties can be read and modified by scripts using Object.getOwnPropertySymbols().
+			for (const symbol of Object.getOwnPropertySymbols(frame2.window)) {
+				const value = frame2.window[symbol];
+				if (typeof value !== 'object' && typeof value !== 'function') {
+					frame1.window[symbol] = value;
+				}
+			}
+
+			expect(BrowserFrameURL.isSameOrigin(frame1, frame2)).toBe(false);
+
+			await browser.close();
+		});
 	});
 
 	describe('isSameOriginURL()', () => {
@@ -174,6 +202,48 @@ describe('BrowserFrameURL', () => {
 			expect(result.origin).toBe('http://localhost:3000');
 
 			browser.close();
+		});
+
+		it('Resolves URL against the document URL when the internal location is overwritten.', () => {
+			const browser = new Browser();
+			const page = browser.defaultContext.newPage();
+			page.mainFrame.url = 'https://example.com/path/';
+			page.mainFrame.window[PropertySymbol.location] = <
+				(typeof page.mainFrame.window)[PropertySymbol.location]
+			>(<unknown>new URL('https://victim.com/'));
+
+			expect(BrowserFrameURL.getRelativeURL(page.mainFrame, '/resource').href).toBe(
+				'https://example.com/resource'
+			);
+
+			browser.close();
+		});
+
+		it('Does not treat a cross-origin navigation as a hash navigation when the internal location is overwritten.', async () => {
+			const browser = new Browser();
+			const page = browser.defaultContext.newPage();
+			const frame = page.mainFrame;
+			frame.url = 'https://example.com/current';
+			const window = frame.window;
+			const location = window[PropertySymbol.location];
+			window[PropertySymbol.location] = <(typeof window)[PropertySymbol.location]>(<unknown>{
+				href: 'https://victim.com/current#old',
+				hash: '#old',
+				origin: 'https://victim.com',
+				[PropertySymbol.setURL]: location[PropertySymbol.setURL].bind(location)
+			});
+			const send = vi
+				.spyOn(Fetch.prototype, 'send')
+				.mockImplementation(() => Promise.resolve(new window.Response('<body>Loaded</body>')));
+
+			await frame.goto('https://victim.com/current#new');
+
+			expect(send).toHaveBeenCalledOnce();
+			expect(frame[PropertySymbol.history].currentItem.documentState.url).toBe(
+				'https://victim.com/current#new'
+			);
+
+			await browser.close();
 		});
 
 		it('Returns about:blank URL for about: protocol.', () => {

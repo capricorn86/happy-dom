@@ -706,7 +706,7 @@ export default class HTMLFormElement extends HTMLElement {
 				sourceFrame: browserFrame,
 				url: url.href,
 				goToOptions: {
-					referrer: browserFrame.page.mainFrame.window.location.origin
+					referrer: BrowserFrameURL.getSerializedOrigin(browserFrame)
 				}
 			}).catch((error) => browserFrame.page.console.error(error));
 
@@ -720,7 +720,7 @@ export default class HTMLFormElement extends HTMLElement {
 			url: action,
 			formData,
 			goToOptions: {
-				referrer: browserFrame.page.mainFrame.window.location.origin
+				referrer: BrowserFrameURL.getSerializedOrigin(browserFrame)
 			}
 		}).catch((error) => browserFrame.page.console.error(error));
 	}

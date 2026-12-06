@@ -5,6 +5,8 @@ import DOMExceptionNameEnum from '../exception/DOMExceptionNameEnum.js';
 import type BrowserWindow from '../window/BrowserWindow.js';
 import { URL } from 'url';
 import QuerySelector from '../query-selector/QuerySelector.js';
+import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
+import type Location from '../location/Location.js';
 
 /**
  * History API.
@@ -204,8 +206,15 @@ export default class History {
 	 * @returns Validated URL.
 	 */
 	#getURL(url: string | URL | undefined, method: 'pushState' | 'replaceState'): URL {
-		const location = this.#window[PropertySymbol.location];
-		const documentURL = new URL(location.href);
+		const browserFrame = this.#browserFrame;
+		const documentURL = browserFrame && BrowserFrameURL.getWindowURL(browserFrame, this.#window);
+		const origin = browserFrame && BrowserFrameURL.getWindowOrigin(browserFrame, this.#window);
+		if (!documentURL || !origin) {
+			throw new this.#window.DOMException(
+				`Failed to execute '${method}' on 'History': The document is no longer active.`,
+				DOMExceptionNameEnum.invalidStateError
+			);
+		}
 
 		if (!url) {
 			return documentURL;
@@ -232,11 +241,12 @@ export default class History {
 			newURL.username !== documentURL.username ||
 			newURL.password !== documentURL.password ||
 			newURL.host !== documentURL.host ||
+			(documentURL.origin !== 'null' && newURL.origin !== origin) ||
 			(!canRewritePath && newURL.pathname !== documentURL.pathname) ||
 			(!canRewriteQuery && newURL.href.split('#')[0] !== documentURL.href.split('#')[0])
 		) {
 			throw new this.#window.DOMException(
-				`Failed to execute '${method}' on 'History': A history state object with URL '${urlString}' cannot be created in a document with origin '${location.origin}' and URL '${location.href}'.`,
+				`Failed to execute '${method}' on 'History': A history state object with URL '${urlString}' cannot be created in a document with origin '${origin}' and URL '${documentURL.href}'.`,
 				DOMExceptionNameEnum.securityError
 			);
 		}

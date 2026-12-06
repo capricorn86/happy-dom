@@ -400,7 +400,10 @@ export default class HTMLIFrameElement extends HTMLElement {
 		const originURL = browserFrame.window.location;
 		const targetURL = BrowserFrameURL.getRelativeURL(browserFrame, this.src);
 
-		if (this.#iframe && this.#iframe.window.location.href === targetURL.href) {
+		if (
+			this.#iframe &&
+			BrowserFrameURL.getWindowURL(this.#iframe, this.#iframe.window)?.href === targetURL.href
+		) {
 			return;
 		}
 

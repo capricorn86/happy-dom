@@ -32,7 +32,6 @@ import type ProcessingInstruction from '../processing-instruction/ProcessingInst
 import VisibilityStateEnum from './VisibilityStateEnum.js';
 import NodeTypeEnum from '../node/NodeTypeEnum.js';
 import CookieStringUtility from '../../cookie/urilities/CookieStringUtility.js';
-import type { URL } from 'url';
 import type IHTMLElementTagNameMap from '../../config/IHTMLElementTagNameMap.js';
 import type ISVGElementTagNameMap from '../../config/ISVGElementTagNameMap.js';
 import type SVGElement from '../svg-element/SVGElement.js';
@@ -54,6 +53,7 @@ import type PreloadEntry from '../../fetch/preload/PreloadEntry.js';
 import DOMExceptionNameEnum from '../../exception/DOMExceptionNameEnum.js';
 import type SVGScriptElement from '../svg-script-element/SVGScriptElement.js';
 import type ICachedComputedStyleResult from '../node/ICachedComputedStyleResult.js';
+import BrowserFrameURL from '../../browser/utilities/BrowserFrameURL.js';
 
 const PROCESSING_INSTRUCTION_TARGET_REGEXP = /^[a-z][a-z0-9-]+$/;
 
@@ -1241,15 +1241,14 @@ export default class Document extends Node {
 	 * @returns Cookie.
 	 */
 	public get cookie(): string {
-		const browserFrame = new WindowBrowserContext(this[PropertySymbol.window]).getBrowserFrame();
-		if (!browserFrame) {
+		const window = this[PropertySymbol.window];
+		const browserFrame = new WindowBrowserContext(window).getBrowserFrame();
+		const windowURL = browserFrame && BrowserFrameURL.getWindowURL(browserFrame, window);
+		if (!windowURL) {
 			return '';
 		}
 		return CookieStringUtility.cookiesToString(
-			browserFrame.page.context.cookieContainer.getCookies(
-				<URL>(<unknown>this[PropertySymbol.window].location),
-				true
-			)
+			browserFrame.page.context.cookieContainer.getCookies(windowURL, true)
 		);
 	}
 
@@ -1259,11 +1258,13 @@ export default class Document extends Node {
 	 * @param cookie Cookie string.
 	 */
 	public set cookie(value: string) {
-		const browserFrame = new WindowBrowserContext(this[PropertySymbol.window]).getBrowserFrame();
-		if (!browserFrame) {
+		const window = this[PropertySymbol.window];
+		const browserFrame = new WindowBrowserContext(window).getBrowserFrame();
+		const windowURL = browserFrame && BrowserFrameURL.getWindowURL(browserFrame, window);
+		if (!windowURL) {
 			return;
 		}
-		const cookie = CookieStringUtility.stringToCookie(this[PropertySymbol.window].location, value);
+		const cookie = CookieStringUtility.stringToCookie(windowURL, value);
 		if (cookie) {
 			browserFrame.page.context.cookieContainer.addCookies([cookie]);
 		}
@@ -1409,7 +1410,7 @@ export default class Document extends Node {
 		if (element) {
 			return element.href;
 		}
-		return this[PropertySymbol.window].location.href;
+		return this.#getURL();
 	}
 
 	/**
@@ -1418,7 +1419,7 @@ export default class Document extends Node {
 	 * @returns URL of the current document.
 	 * */
 	public get URL(): string {
-		return this[PropertySymbol.window].location.href;
+		return this.#getURL();
 	}
 
 	/**
@@ -1436,7 +1437,8 @@ export default class Document extends Node {
 	 * @returns Domain.
 	 * */
 	public get domain(): string {
-		return this[PropertySymbol.window].location.hostname;
+		const url = this.#getDocumentURL();
+		return url?.hostname || '';
 	}
 
 	/**
@@ -2293,6 +2295,26 @@ export default class Document extends Node {
 		this[PropertySymbol.preloads].clear();
 		this[PropertySymbol.propertyEventListeners].clear();
 		this[PropertySymbol.selection] = null;
+	}
+
+	/**
+	 * Returns the active document URL from its browser frame.
+	 *
+	 * @returns Document URL, or null if the window is inactive.
+	 */
+	#getDocumentURL(): globalThis.URL | null {
+		const window = this[PropertySymbol.window];
+		const browserFrame = new WindowBrowserContext(window).getBrowserFrame();
+		return browserFrame ? BrowserFrameURL.getWindowURL(browserFrame, window) : null;
+	}
+
+	/**
+	 * Returns the active document URL as a string.
+	 *
+	 * @returns Document URL.
+	 */
+	#getURL(): string {
+		return this.#getDocumentURL()?.href || 'about:blank';
 	}
 
 	/**

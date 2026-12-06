@@ -89,7 +89,7 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 		if (!this.window) {
 			throw new Error('The frame has been destroyed, the "window" property is not set.');
 		}
-		return this.window.location.href;
+		return BrowserFrameURL.getWindowURL(this, this.window)?.href || 'about:blank';
 	}
 
 	/**

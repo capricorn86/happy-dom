@@ -308,7 +308,7 @@ class BrowserWindowProxy {
 			sourceFrame,
 			url: targetURL.href,
 			goToOptions: {
-				referrer: sourceFrame.window.location.origin
+				referrer: BrowserFrameURL.getSerializedOrigin(sourceFrame)
 			}
 		}).catch((error) => {
 			sourceFrame.page.console.error(error);
@@ -322,8 +322,10 @@ class BrowserWindowProxy {
 	 */
 	#createBlockedOriginException(): DOMException {
 		const sourceWindow = this.#sourceWindow;
+		const sourceFrame = this.#getSourceFrame();
+		const sourceURL = sourceFrame && BrowserFrameURL.getWindowURL(sourceFrame, sourceWindow);
 		return new sourceWindow.DOMException(
-			`Blocked a frame with origin "${sourceWindow.location.href}" from accessing a cross-origin frame.`,
+			`Blocked a frame with origin "${sourceURL?.href || 'null'}" from accessing a cross-origin frame.`,
 			DOMExceptionNameEnum.securityError
 		);
 	}

@@ -68,7 +68,9 @@ export default class WindowPageOpenUtility {
 			sourceFrame: browserFrame,
 			url: targetURL.href,
 			goToOptions: {
-				referrer: features.noreferrer ? undefined : browserFrame.window.location.origin,
+				referrer: features.noreferrer
+					? undefined
+					: BrowserFrameURL.getSerializedOrigin(browserFrame),
 				referrerPolicy: features.noreferrer ? 'no-referrer' : undefined
 			}
 		}).catch((error) => {

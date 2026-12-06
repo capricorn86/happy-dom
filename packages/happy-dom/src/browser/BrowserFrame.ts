@@ -75,7 +75,7 @@ export default class BrowserFrame implements IBrowserFrame {
 	 * @returns URL.
 	 */
 	public get url(): string {
-		return this.window.location.href;
+		return BrowserFrameURL.getWindowURL(this, this.window)?.href || 'about:blank';
 	}
 
 	/**

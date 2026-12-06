@@ -598,6 +598,26 @@ describe('History', () => {
 				expectRejectedURL('https://www.example.com:8080/');
 			});
 
+			it('Rejects cross-origin URLs when the internal window location is overwritten.', () => {
+				browserFrame.url = 'https://www.example.com/';
+				const window = browserFrame.window;
+				const location = window[PropertySymbol.location];
+				window[PropertySymbol.location] = <(typeof window)[PropertySymbol.location]>(<unknown>{
+					href: 'https://www.other.com/',
+					origin: 'https://www.other.com',
+					[PropertySymbol.setURL]: location[PropertySymbol.setURL].bind(location)
+				});
+
+				expect(() =>
+					window.history[method]({ rejected: true }, '', 'https://www.other.com/path')
+				).toThrow(
+					expect.objectContaining({ name: 'SecurityError', constructor: window.DOMException })
+				);
+				expect(browserFrame[PropertySymbol.history].currentItem.url).toBe(
+					'https://www.example.com/'
+				);
+			});
+
 			it('Rejects changes to URL credentials.', () => {
 				browserFrame.url = 'https://www.example.com/';
 				expectRejectedURL('https://user:password@www.example.com/');
