@@ -65,15 +65,15 @@ describe('HTMLFormElement', () => {
 	]) {
 		describe(`get ${property}()`, () => {
 			it('Returns attribute value.', () => {
-				expect(element[property]).toBe('');
+				expect((<any>element)[property]).toBe('');
 				element.setAttribute(property, 'value');
-				expect(element[property]).toBe('value');
+				expect((<any>element)[property]).toBe('value');
 			});
 		});
 
 		describe(`set ${property}()`, () => {
 			it('Sets attribute value.', () => {
-				element[property] = 'value';
+				(<any>element)[property] = 'value';
 				expect(element.getAttribute(property)).toBe('value');
 			});
 		});
@@ -160,15 +160,15 @@ describe('HTMLFormElement', () => {
 			expect(element.length).toBe(9);
 			expect(elements.length).toBe(9);
 
-			expect(element[0] === root.children[0]).toBe(true);
-			expect(element[1] === root.children[1]).toBe(true);
-			expect(element[2] === root.children[2]).toBe(true);
-			expect(element[3] === root.children[3]).toBe(true);
-			expect(element[4] === root.children[4]).toBe(true);
-			expect(element[5] === root.children[5]).toBe(true);
-			expect(element[6] === root.children[6]).toBe(true);
-			expect(element[7] === root.children[7]).toBe(true);
-			expect(element[8] === root.children[8]).toBe(true);
+			expect((<any>element)[0] === root.children[0]).toBe(true);
+			expect((<any>element)[1] === root.children[1]).toBe(true);
+			expect((<any>element)[2] === root.children[2]).toBe(true);
+			expect((<any>element)[3] === root.children[3]).toBe(true);
+			expect((<any>element)[4] === root.children[4]).toBe(true);
+			expect((<any>element)[5] === root.children[5]).toBe(true);
+			expect((<any>element)[6] === root.children[6]).toBe(true);
+			expect((<any>element)[7] === root.children[7]).toBe(true);
+			expect((<any>element)[8] === root.children[8]).toBe(true);
 
 			expect(elements[0] === root.children[0]).toBe(true);
 			expect(elements[1] === root.children[1]).toBe(true);
@@ -190,31 +190,31 @@ describe('HTMLFormElement', () => {
 			expect(elements.item(7) === root.children[7]).toBe(true);
 			expect(elements.item(8) === root.children[8]).toBe(true);
 
-			expect(element['text1'] === root.children[0]).toBe(true);
-			expect(element['button1'] === root.children[1]).toBe(true);
-			expect(element['checkbox1']).toBeInstanceOf(RadioNodeList);
-			expect(Array.from(<any>element['checkbox1'])).toEqual([
+			expect((<any>element)['text1'] === root.children[0]).toBe(true);
+			expect((<any>element)['button1'] === root.children[1]).toBe(true);
+			expect((<any>element)['checkbox1']).toBeInstanceOf(RadioNodeList);
+			expect(Array.from(<any>(<any>element)['checkbox1'])).toEqual([
 				<THTMLFormControlElement>root.children[2],
 				<THTMLFormControlElement>root.children[3],
 				<THTMLFormControlElement>root.children[4]
 			]);
-			expect(element['radio1']).toBeInstanceOf(RadioNodeList);
-			expect(Array.from(<any>element['radio1'])).toEqual([
+			expect((<any>element)['radio1']).toBeInstanceOf(RadioNodeList);
+			expect(Array.from(<any>(<any>element)['radio1'])).toEqual([
 				<THTMLFormControlElement>root.children[5],
 				<THTMLFormControlElement>root.children[6],
 				<THTMLFormControlElement>root.children[7]
 			]);
 
-			expect(elements['text1'] === root.children[0]).toBe(true);
-			expect(elements['button1'] === root.children[1]).toBe(true);
-			expect(elements['checkbox1']).toBeInstanceOf(RadioNodeList);
-			expect(Array.from(<any>elements['checkbox1'])).toEqual([
+			expect((<any>elements)['text1'] === root.children[0]).toBe(true);
+			expect((<any>elements)['button1'] === root.children[1]).toBe(true);
+			expect((<any>elements)['checkbox1']).toBeInstanceOf(RadioNodeList);
+			expect(Array.from(<any>(<any>elements)['checkbox1'])).toEqual([
 				<THTMLFormControlElement>root.children[2],
 				<THTMLFormControlElement>root.children[3],
 				<THTMLFormControlElement>root.children[4]
 			]);
-			expect(elements['radio1']).toBeInstanceOf(RadioNodeList);
-			expect(Array.from(<any>elements['radio1'])).toEqual([
+			expect((<any>elements)['radio1']).toBeInstanceOf(RadioNodeList);
+			expect(Array.from(<any>(<any>elements)['radio1'])).toEqual([
 				<THTMLFormControlElement>root.children[5],
 				<THTMLFormControlElement>root.children[6],
 				<THTMLFormControlElement>root.children[7]
@@ -241,11 +241,11 @@ describe('HTMLFormElement', () => {
 			(<HTMLInputElement>elements.namedItem('text1')).name = 'text2';
 			(<HTMLInputElement>elements.namedItem('text2')).id = 'text3';
 
-			expect(element['text2'] === root.children[0]).toBe(true);
-			expect(element['text3'] === root.children[0]).toBe(true);
+			expect((<any>element)['text2'] === root.children[0]).toBe(true);
+			expect((<any>element)['text3'] === root.children[0]).toBe(true);
 
-			expect(elements['text2'] === root.children[0]).toBe(true);
-			expect(elements['text3'] === root.children[0]).toBe(true);
+			expect((<any>elements)['text2'] === root.children[0]).toBe(true);
+			expect((<any>elements)['text3'] === root.children[0]).toBe(true);
 
 			const anotherElement = document.createElement('div');
 			anotherElement.innerHTML = `
@@ -268,14 +268,14 @@ describe('HTMLFormElement', () => {
 			expect(element.length).toBe(17);
 			expect(elements.length).toBe(17);
 
-			expect(element[9] === anotherRoot.children[0]).toBe(true);
-			expect(element[10] === anotherRoot.children[1]).toBe(true);
-			expect(element[11] === anotherRoot.children[2]).toBe(true);
-			expect(element[12] === anotherRoot.children[3]).toBe(true);
-			expect(element[13] === anotherRoot.children[4]).toBe(true);
-			expect(element[14] === anotherRoot.children[5]).toBe(true);
-			expect(element[15] === anotherRoot.children[6]).toBe(true);
-			expect(element[16] === anotherRoot.children[7]).toBe(true);
+			expect((<any>element)[9] === anotherRoot.children[0]).toBe(true);
+			expect((<any>element)[10] === anotherRoot.children[1]).toBe(true);
+			expect((<any>element)[11] === anotherRoot.children[2]).toBe(true);
+			expect((<any>element)[12] === anotherRoot.children[3]).toBe(true);
+			expect((<any>element)[13] === anotherRoot.children[4]).toBe(true);
+			expect((<any>element)[14] === anotherRoot.children[5]).toBe(true);
+			expect((<any>element)[15] === anotherRoot.children[6]).toBe(true);
+			expect((<any>element)[16] === anotherRoot.children[7]).toBe(true);
 
 			expect(elements[9] === anotherRoot.children[0]).toBe(true);
 			expect(elements[10] === anotherRoot.children[1]).toBe(true);
@@ -286,33 +286,33 @@ describe('HTMLFormElement', () => {
 			expect(elements[15] === anotherRoot.children[6]).toBe(true);
 			expect(elements[16] === anotherRoot.children[7]).toBe(true);
 
-			expect(element['anotherText1'] === anotherRoot.children[0]).toBe(true);
-			expect(element['anotherButton1'] === anotherRoot.children[1]).toBe(true);
+			expect((<any>element)['anotherText1'] === anotherRoot.children[0]).toBe(true);
+			expect((<any>element)['anotherButton1'] === anotherRoot.children[1]).toBe(true);
 
-			expect(element['anotherCheckbox1']).toBeInstanceOf(RadioNodeList);
-			expect(Array.from(<any>element['anotherCheckbox1'])).toEqual([
+			expect((<any>element)['anotherCheckbox1']).toBeInstanceOf(RadioNodeList);
+			expect(Array.from(<any>(<any>element)['anotherCheckbox1'])).toEqual([
 				<THTMLFormControlElement>anotherRoot.children[2],
 				<THTMLFormControlElement>anotherRoot.children[3],
 				<THTMLFormControlElement>anotherRoot.children[4]
 			]);
-			expect(element['anotherRadio1']).toBeInstanceOf(RadioNodeList);
-			expect(Array.from(<any>element['anotherRadio1'])).toEqual([
+			expect((<any>element)['anotherRadio1']).toBeInstanceOf(RadioNodeList);
+			expect(Array.from(<any>(<any>element)['anotherRadio1'])).toEqual([
 				<THTMLFormControlElement>anotherRoot.children[5],
 				<THTMLFormControlElement>anotherRoot.children[6],
 				<THTMLFormControlElement>anotherRoot.children[7]
 			]);
 
-			expect(elements['anotherText1'] === anotherRoot.children[0]).toBe(true);
-			expect(elements['anotherButton1'] === anotherRoot.children[1]).toBe(true);
+			expect((<any>elements)['anotherText1'] === anotherRoot.children[0]).toBe(true);
+			expect((<any>elements)['anotherButton1'] === anotherRoot.children[1]).toBe(true);
 
-			expect(elements['anotherCheckbox1']).toBeInstanceOf(RadioNodeList);
-			expect(Array.from(<any>elements['anotherCheckbox1'])).toEqual([
+			expect((<any>elements)['anotherCheckbox1']).toBeInstanceOf(RadioNodeList);
+			expect(Array.from(<any>(<any>elements)['anotherCheckbox1'])).toEqual([
 				<THTMLFormControlElement>anotherRoot.children[2],
 				<THTMLFormControlElement>anotherRoot.children[3],
 				<THTMLFormControlElement>anotherRoot.children[4]
 			]);
-			expect(elements['anotherRadio1']).toBeInstanceOf(RadioNodeList);
-			expect(Array.from(<any>elements['anotherRadio1'])).toEqual([
+			expect((<any>elements)['anotherRadio1']).toBeInstanceOf(RadioNodeList);
+			expect(Array.from(<any>(<any>elements)['anotherRadio1'])).toEqual([
 				<THTMLFormControlElement>anotherRoot.children[5],
 				<THTMLFormControlElement>anotherRoot.children[6],
 				<THTMLFormControlElement>anotherRoot.children[7]
@@ -327,14 +327,14 @@ describe('HTMLFormElement', () => {
 			expect(element.length).toBe(8);
 			expect(elements.length).toBe(8);
 
-			expect(element[0] === anotherRoot.children[0]).toBe(true);
-			expect(element[1] === anotherRoot.children[1]).toBe(true);
-			expect(element[2] === anotherRoot.children[2]).toBe(true);
-			expect(element[3] === anotherRoot.children[3]).toBe(true);
-			expect(element[4] === anotherRoot.children[4]).toBe(true);
-			expect(element[5] === anotherRoot.children[5]).toBe(true);
-			expect(element[6] === anotherRoot.children[6]).toBe(true);
-			expect(element[7] === anotherRoot.children[7]).toBe(true);
+			expect((<any>element)[0] === anotherRoot.children[0]).toBe(true);
+			expect((<any>element)[1] === anotherRoot.children[1]).toBe(true);
+			expect((<any>element)[2] === anotherRoot.children[2]).toBe(true);
+			expect((<any>element)[3] === anotherRoot.children[3]).toBe(true);
+			expect((<any>element)[4] === anotherRoot.children[4]).toBe(true);
+			expect((<any>element)[5] === anotherRoot.children[5]).toBe(true);
+			expect((<any>element)[6] === anotherRoot.children[6]).toBe(true);
+			expect((<any>element)[7] === anotherRoot.children[7]).toBe(true);
 
 			expect(elements[0] === anotherRoot.children[0]).toBe(true);
 			expect(elements[1] === anotherRoot.children[1]).toBe(true);
@@ -345,15 +345,15 @@ describe('HTMLFormElement', () => {
 			expect(elements[6] === anotherRoot.children[6]).toBe(true);
 			expect(elements[7] === anotherRoot.children[7]).toBe(true);
 
-			expect(element['text1'] === undefined).toBe(true);
-			expect(element['button1'] === undefined).toBe(true);
-			expect(element['checkbox1'] === undefined).toBe(true);
-			expect(element['radio1'] === undefined).toBe(true);
+			expect((<any>element)['text1'] === undefined).toBe(true);
+			expect((<any>element)['button1'] === undefined).toBe(true);
+			expect((<any>element)['checkbox1'] === undefined).toBe(true);
+			expect((<any>element)['radio1'] === undefined).toBe(true);
 
-			expect(elements['text1'] === undefined).toBe(true);
-			expect(elements['button1'] === undefined).toBe(true);
-			expect(elements['checkbox1'] === undefined).toBe(true);
-			expect(elements['radio1'] === undefined).toBe(true);
+			expect((<any>elements)['text1'] === undefined).toBe(true);
+			expect((<any>elements)['button1'] === undefined).toBe(true);
+			expect((<any>elements)['checkbox1'] === undefined).toBe(true);
+			expect((<any>elements)['radio1'] === undefined).toBe(true);
 		});
 
 		it('Returns control elements using the same name as properties and methods of the HTMLCollection class.', () => {
@@ -372,11 +372,11 @@ describe('HTMLFormElement', () => {
 			expect(element.length).toBe(5);
 			expect(elements.length).toBe(5);
 
-			expect(element[0] === root.children[0]).toBe(true);
-			expect(element[1] === root.children[1]).toBe(true);
-			expect(element[2] === root.children[2]).toBe(true);
-			expect(element[3] === root.children[3]).toBe(true);
-			expect(element[4] === root.children[4]).toBe(true);
+			expect((<any>element)[0] === root.children[0]).toBe(true);
+			expect((<any>element)[1] === root.children[1]).toBe(true);
+			expect((<any>element)[2] === root.children[2]).toBe(true);
+			expect((<any>element)[3] === root.children[3]).toBe(true);
+			expect((<any>element)[4] === root.children[4]).toBe(true);
 
 			expect(elements[0] === root.children[0]).toBe(true);
 			expect(elements[1] === root.children[1]).toBe(true);
@@ -455,11 +455,11 @@ describe('HTMLFormElement', () => {
 			expect(element.length).toBe(5);
 			expect(elements.length).toBe(5);
 
-			expect(element[0] === root.children[0]).toBe(true);
-			expect(element[1] === root.children[1]).toBe(true);
-			expect(element[2] === root.children[2]).toBe(true);
-			expect(element[3] === root.children[3]).toBe(true);
-			expect(element[4] === root.children[4]).toBe(true);
+			expect((<any>element)[0] === root.children[0]).toBe(true);
+			expect((<any>element)[1] === root.children[1]).toBe(true);
+			expect((<any>element)[2] === root.children[2]).toBe(true);
+			expect((<any>element)[3] === root.children[3]).toBe(true);
+			expect((<any>element)[4] === root.children[4]).toBe(true);
 
 			expect(elements[0] === root.children[0]).toBe(true);
 			expect(elements[1] === root.children[1]).toBe(true);
@@ -587,7 +587,7 @@ describe('HTMLFormElement', () => {
 		it('Submits form as query string when method is "GET".', async () => {
 			let request: Request | null = null;
 
-			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
 				request = this.request;
 				return Promise.resolve(<Response>{
 					url: request?.url,
@@ -615,7 +615,7 @@ describe('HTMLFormElement', () => {
                 </form>
             `);
 
-			oldWindow.document.body.children[0]['button1'].click();
+			(<any>oldWindow.document.body.children)[0]['button1'].click();
 
 			await page.mainFrame.waitForNavigation();
 
@@ -637,7 +637,7 @@ describe('HTMLFormElement', () => {
 		it('Overwrites existing URL query string on form submit when method is "GET".', async () => {
 			let request: Request | null = null;
 
-			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
 				request = this.request;
 				return Promise.resolve(<Response>{
 					url: request?.url,
@@ -659,7 +659,7 @@ describe('HTMLFormElement', () => {
                 </form>
             `);
 
-			page.mainFrame.document.body.children[0]['button1'].click();
+			(<any>page.mainFrame.document.body.children)[0]['button1'].click();
 
 			await page.mainFrame.waitForNavigation();
 
@@ -671,7 +671,9 @@ describe('HTMLFormElement', () => {
 			it(`Submits form as form data when method is "${method}".`, async () => {
 				let request: Request | null = null;
 
-				vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+				vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (
+					this: any
+				): Promise<Response> {
 					request = this.request;
 					return Promise.resolve(<Response>{
 						url: request?.url,
@@ -739,7 +741,7 @@ describe('HTMLFormElement', () => {
 		it(`Supports "_self" as target.`, async () => {
 			let request: Request | null = null;
 
-			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
 				request = this.request;
 				return Promise.resolve(<Response>{
 					url: request?.url,
@@ -774,10 +776,40 @@ describe('HTMLFormElement', () => {
 			);
 		});
 
+		it(`Supports the name of an iframe as target.`, async () => {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
+				return Promise.resolve(<Response>{
+					url: this.request.url,
+					text: () => Promise.resolve('Test')
+				});
+			});
+
+			const browser = new Browser({ settings: { enableIframePageLoading: true } });
+			const page = browser.newPage();
+			page.mainFrame.url = 'http://example.com/';
+
+			page.mainFrame.document.write(`
+				<iframe name="frame-name" src="about:blank"></iframe>
+				<form action="http://example.com/form" target="frame-name">
+					<input type="text" name="text1" value="value1">
+				</form>
+			`);
+			const frame = page.mainFrame.childFrames[0];
+
+			(<HTMLFormElement>page.mainFrame.document.querySelector('form')).submit();
+			await browser.waitUntilComplete();
+
+			expect(frame.url).toBe('http://example.com/form?text1=value1');
+			expect(frame.document.body.innerHTML).toBe('Test');
+			expect(page.mainFrame.url).toBe('http://example.com/');
+
+			await browser.close();
+		});
+
 		it(`Supports "_top" as target.`, async () => {
 			let request: Request | null = null;
 
-			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
 				request = this.request;
 				return Promise.resolve(<Response>{
 					url: request?.url,
@@ -835,7 +867,7 @@ describe('HTMLFormElement', () => {
 		it(`Supports "_parent" as target.`, async () => {
 			let request: Request | null = null;
 
-			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
 				request = this.request;
 				return Promise.resolve(<Response>{
 					url: request?.url,
@@ -924,7 +956,7 @@ describe('HTMLFormElement', () => {
 		it(`Supports "_blank" as target.`, async () => {
 			let request: Request | null = null;
 
-			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
 				request = this.request;
 				return Promise.resolve(<Response>{
 					url: request?.url,
@@ -966,7 +998,7 @@ describe('HTMLFormElement', () => {
 		it(`Uses "action" from button when "formaction" is set as an attribute on the button.`, async () => {
 			let request: Request | null = null;
 
-			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
 				request = this.request;
 				return Promise.resolve(<Response>{
 					url: request?.url,
@@ -1160,7 +1192,7 @@ describe('HTMLFormElement', () => {
 		it('Submits form as query string when method is "GET".', async () => {
 			let request: Request | null = null;
 
-			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
 				request = this.request;
 				return Promise.resolve(<Response>{
 					url: request?.url,
@@ -1190,7 +1222,7 @@ describe('HTMLFormElement', () => {
 
 			(<HTMLInputElement>oldWindow.document.querySelector('input[name="text1"]')).value = 'invalid';
 
-			oldWindow.document.body.children[0]['button1'].click();
+			(<any>oldWindow.document.body.children)[0]['button1'].click();
 
 			await new Promise((resolve) => setTimeout(resolve, 2));
 
@@ -1198,7 +1230,7 @@ describe('HTMLFormElement', () => {
 
 			(<HTMLInputElement>oldWindow.document.querySelector('input[name="text1"]')).value = 'test';
 
-			oldWindow.document.body.children[0]['button1'].click();
+			(<any>oldWindow.document.body.children)[0]['button1'].click();
 
 			await page.mainFrame.waitForNavigation();
 
@@ -1251,7 +1283,7 @@ describe('HTMLFormElement', () => {
 		it('Only includes the button value of the submitting button', async () => {
 			let request: Request | null = null;
 
-			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
 				request = this.request;
 				return Promise.resolve(<Response>{
 					url: request?.url,
@@ -1502,7 +1534,7 @@ describe('HTMLFormElement', () => {
 
 				element.addEventListener('invalid', (event: Event) => invalidEvents.push(event));
 
-				expect(element[method]()).toBe(false);
+				expect((<any>element)[method]()).toBe(false);
 				expect(invalidEvents.length).toBe(7);
 				invalidEvents = [];
 
@@ -1514,7 +1546,7 @@ describe('HTMLFormElement', () => {
 				(<HTMLInputElement>root.children[5]).click();
 				(<HTMLInputElement>root.children[7]).click();
 
-				expect(element[method]()).toBe(true);
+				expect((<any>element)[method]()).toBe(true);
 				expect(invalidEvents.length).toBe(0);
 			});
 		});

@@ -772,9 +772,7 @@ describe('Document', () => {
 
 		it('Uses the document URL when the internal window location is overwritten.', () => {
 			window.happyDOM.setURL('https://example.com/path/');
-			window[PropertySymbol.location] = <(typeof window)[PropertySymbol.location]>(
-				(<unknown>new URL('https://victim.com/'))
-			);
+			window[PropertySymbol.location] = <any>new URL('https://victim.com/');
 
 			expect(document.URL).toBe('https://example.com/path/');
 			expect(document.documentURI).toBe('https://example.com/path/');

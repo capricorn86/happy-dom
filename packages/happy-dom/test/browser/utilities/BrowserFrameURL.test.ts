@@ -129,9 +129,9 @@ describe('BrowserFrameURL', () => {
 
 			// Symbol properties can be read and modified by scripts using Object.getOwnPropertySymbols().
 			for (const symbol of Object.getOwnPropertySymbols(frame2.window)) {
-				const value = frame2.window[symbol];
+				const value = (<any>frame2.window)[symbol];
 				if (typeof value !== 'object' && typeof value !== 'function') {
-					frame1.window[symbol] = value;
+					(<any>frame1.window)[symbol] = value;
 				}
 			}
 
@@ -269,9 +269,7 @@ describe('BrowserFrameURL', () => {
 			const browser = new Browser();
 			const page = browser.defaultContext.newPage();
 			page.mainFrame.url = 'https://example.com/path/';
-			page.mainFrame.window[PropertySymbol.location] = <
-				(typeof page.mainFrame.window)[PropertySymbol.location]
-			>(<unknown>new URL('https://victim.com/'));
+			page.mainFrame.window[PropertySymbol.location] = <any>new URL('https://victim.com/');
 
 			expect(BrowserFrameURL.getRelativeURL(page.mainFrame, '/resource').href).toBe(
 				'https://example.com/resource'

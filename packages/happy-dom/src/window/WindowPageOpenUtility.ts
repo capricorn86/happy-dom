@@ -4,6 +4,7 @@ import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import * as PropertySymbol from '../PropertySymbol.js';
 import BrowserPageFactory from '../browser/utilities/BrowserPageFactory.js';
 import BrowserFrameNavigator from '../browser/utilities/BrowserFrameNavigator.js';
+import BrowserFrameTargetUtility from '../browser/utilities/BrowserFrameTargetUtility.js';
 
 /**
  * Window page open handler.
@@ -27,10 +28,11 @@ export default class WindowPageOpenUtility {
 		}
 	): BrowserWindow | null {
 		const features = this.getWindowFeatures(options?.features || '');
-		const target = options?.target !== undefined ? String(options.target) : null;
+		// An empty target opens a new page.
+		const target = options?.target ? String(options.target) : '_blank';
 		const targetURL = BrowserFrameURL.getRelativeURL(browserFrame, options?.url);
 		const oldWindow = browserFrame.window;
-		let targetFrame: IBrowserFrame | null = this.getExistingTargetFrame(browserFrame, target);
+		let targetFrame = BrowserFrameTargetUtility.getTargetFrame(browserFrame, target);
 
 		// Targets that aren't an existing frame open a new top-level page.
 		if (
@@ -42,6 +44,8 @@ export default class WindowPageOpenUtility {
 			);
 			return null;
 		}
+
+		const isNewPage = !targetFrame;
 
 		if (!targetFrame) {
 			targetFrame = BrowserPageFactory.createBlankPage(browserFrame, {
@@ -95,42 +99,18 @@ export default class WindowPageOpenUtility {
 			}
 		}
 
-		if (
-			target &&
-			target !== '_self' &&
-			target !== '_top' &&
-			target !== '_parent' &&
-			target !== '_blank'
-		) {
+		// A new page gets the name of the target, so that it can be found by it later.
+		if (isNewPage && !BrowserFrameTargetUtility.isKeyword(target)) {
 			(<string>targetFrame.window.name) = target;
 		}
 
-		return targetFrame[PropertySymbol.opener]
-			? windowReference || targetFrame[PropertySymbol.windowAccess].getWindow(oldWindow)
-			: null;
-	}
-
-	/**
-	 * Returns the existing frame for a target keyword.
-	 *
-	 * @param browserFrame Browser frame.
-	 * @param target Target.
-	 * @returns Frame, or null if the target opens a new page.
-	 */
-	private static getExistingTargetFrame(
-		browserFrame: IBrowserFrame,
-		target: string | null
-	): IBrowserFrame | null {
-		switch (target) {
-			case '_self':
-				return browserFrame;
-			case '_top':
-				return browserFrame.page.mainFrame;
-			case '_parent':
-				return browserFrame.parentFrame ?? browserFrame;
-			default:
-				return null;
+		// The window of the chosen frame is returned, unless the opener relationship has been disabled.
+		// @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
+		if (features.noopener || features.noreferrer) {
+			return null;
 		}
+
+		return windowReference || targetFrame[PropertySymbol.windowAccess].getWindow(oldWindow);
 	}
 
 	/**

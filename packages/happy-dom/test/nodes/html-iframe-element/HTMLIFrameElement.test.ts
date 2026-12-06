@@ -275,6 +275,20 @@ describe('HTMLIFrameElement', () => {
 	});
 
 	describe('get contentWindow()', () => {
+		it('Uses the "name" attribute as the name of the content window and updates it when the attribute changes.', () => {
+			element.setAttribute('name', 'frame-name');
+			element.src = 'about:blank';
+			document.body.appendChild(element);
+
+			expect(element.contentWindow?.name).toBe('frame-name');
+
+			element.setAttribute('name', 'changed-name');
+			expect(element.contentWindow?.name).toBe('changed-name');
+
+			element.removeAttribute('name');
+			expect(element.contentWindow?.name).toBe('');
+		});
+
 		it('Returns content window for "about:blank".', () => {
 			element.src = 'about:blank';
 			expect(element.contentWindow).toBe(null);

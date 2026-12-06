@@ -3014,6 +3014,63 @@ describe('BrowserWindow', () => {
 			await browser.close();
 		});
 
+		describe('Named targets', () => {
+			const mockResponse = (): void => {
+				vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (
+					this: Fetch
+				): Promise<Response> {
+					return Promise.resolve(<Response>(<unknown>{
+						url: (<Request>(<any>this).request).url,
+						ok: true,
+						headers: new Headers(),
+						text: () => Promise.resolve('<body>Navigated</body>')
+					}));
+				});
+			};
+
+			it('Navigates a frame with a matching name instead of opening a new page, and returns its window.', async () => {
+				mockResponse();
+				browserFrame.url = 'https://localhost:8080/';
+				const frame = BrowserFrameFactory.createChildFrame(browserFrame);
+				frame.window.name = 'frame-name';
+				const pageCount = browser.defaultContext.pages.length;
+
+				const frameWindow = window.open('/page.html', 'frame-name');
+				await browser.waitUntilComplete();
+
+				expect(browser.defaultContext.pages.length).toBe(pageCount);
+				expect(frame.url).toBe('https://localhost:8080/page.html');
+				expect(frameWindow).toBe(frame[PropertySymbol.windowAccess].getWindow(window));
+				expect(frameWindow?.document.body.textContent).toBe('Navigated');
+			});
+
+			it('Reuses a page that was opened with the same name.', () => {
+				const firstWindow = window.open('', 'popup-name');
+				const pageCount = browser.defaultContext.pages.length;
+
+				const secondWindow = window.open('', 'popup-name');
+
+				expect(browser.defaultContext.pages.length).toBe(pageCount);
+				expect(secondWindow).toBe(firstWindow);
+				expect(secondWindow?.name).toBe('popup-name');
+			});
+
+			it(`Doesn't navigate a frame with a matching name in another page that it isn't familiar with.`, async () => {
+				mockResponse();
+				browserFrame.url = 'https://localhost:8080/';
+				const otherPage = browser.newPage();
+				otherPage.mainFrame.url = 'https://other.example/';
+				otherPage.mainFrame.window.name = 'other-name';
+				const pageCount = browser.defaultContext.pages.length;
+
+				window.open('/page.html', 'other-name');
+				await browser.waitUntilComplete();
+
+				expect(otherPage.mainFrame.url).toBe('https://other.example/');
+				expect(browser.defaultContext.pages.length).toBe(pageCount + 1);
+			});
+		});
+
 		it('Opens a new window with URL.', async () => {
 			const html = '<html><body>Test</body></html>';
 			let request: Request | null = null;

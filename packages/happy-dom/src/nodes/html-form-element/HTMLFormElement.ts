@@ -6,7 +6,6 @@ import HTMLFormControlsCollection from './HTMLFormControlsCollection.js';
 import type HTMLInputElement from '../html-input-element/HTMLInputElement.js';
 import type HTMLSelectElement from '../html-select-element/HTMLSelectElement.js';
 import type HTMLButtonElement from '../html-button-element/HTMLButtonElement.js';
-import type IBrowserFrame from '../../browser/types/IBrowserFrame.js';
 import BrowserFrameNavigator from '../../browser/utilities/BrowserFrameNavigator.js';
 import BrowserWindow from '../../window/BrowserWindow.js';
 import type { THTMLFormControlElement } from './THTMLFormControlElement.js';
@@ -24,6 +23,7 @@ import type HTMLOutputElement from '../html-output-element/HTMLOutputElement.js'
 import BrowserFrameURL from '../../browser/utilities/BrowserFrameURL.js';
 import DOMTokenList from '../../dom/DOMTokenList.js';
 import BrowserPageFactory from '../../browser/utilities/BrowserPageFactory.js';
+import BrowserFrameTargetUtility from '../../browser/utilities/BrowserFrameTargetUtility.js';
 
 /**
  * HTML Form Element.
@@ -662,33 +662,22 @@ export default class HTMLFormElement extends HTMLElement {
 		}
 
 		const formData = new this[PropertySymbol.window].FormData(this, submitter);
-		let targetFrame: IBrowserFrame;
-
-		switch (submitter?.formTarget || this.target) {
-			default:
-			case '_self':
-				targetFrame = browserFrame;
-				break;
-			case '_top':
-				targetFrame = browserFrame.page.mainFrame;
-				break;
-			case '_parent':
-				targetFrame = browserFrame.parentFrame ?? browserFrame;
-				break;
-			case '_blank':
-				const noreferrer = this.relList.contains('noreferrer') || this.relList.contains('noopener');
-				const newPage = BrowserPageFactory.createBlankPage(browserFrame, {
-					noreferrer
-				});
-				targetFrame = newPage.mainFrame;
-				break;
-		}
-
+		const target = submitter?.formTarget || this.target;
+		let targetFrame = BrowserFrameTargetUtility.getTargetFrame(browserFrame, target);
 		const url = BrowserFrameURL.getRelativeURL(browserFrame, action);
 
-		if (targetFrame.page.mainFrame === targetFrame && url.protocol === 'data:') {
+		// Targets that aren't an existing frame open a new top-level page.
+		if (url.protocol === 'data:' && (!targetFrame || targetFrame.page.mainFrame === targetFrame)) {
 			browserFrame.window.console.error('Not allowed to navigate top frame to data URL: ' + url);
 			return;
+		}
+
+		const isNewPage = !targetFrame;
+
+		if (!targetFrame) {
+			targetFrame = BrowserPageFactory.createBlankPage(browserFrame, {
+				noreferrer: this.relList.contains('noreferrer') || this.relList.contains('noopener')
+			}).mainFrame;
 		}
 
 		if (method === 'get') {
@@ -699,30 +688,23 @@ export default class HTMLFormElement extends HTMLElement {
 					url.searchParams.append(key, value);
 				}
 			}
-
-			BrowserFrameNavigator.navigate({
-				windowClass: BrowserWindow,
-				frame: targetFrame,
-				sourceFrame: browserFrame,
-				url: url.href,
-				goToOptions: {
-					referrer: BrowserFrameURL.getSerializedOrigin(browserFrame)
-				}
-			}).catch((error) => browserFrame.page.console.error(error));
-
-			return;
 		}
 
 		BrowserFrameNavigator.navigate({
 			windowClass: BrowserWindow,
 			frame: targetFrame,
 			sourceFrame: browserFrame,
-			method: method,
-			url: action,
-			formData,
+			method: method === 'get' ? undefined : method,
+			url: url.href,
+			formData: method === 'get' ? undefined : formData,
 			goToOptions: {
 				referrer: BrowserFrameURL.getSerializedOrigin(browserFrame)
 			}
 		}).catch((error) => browserFrame.page.console.error(error));
+
+		// A new page gets the name of the target, so that it can be found by it later.
+		if (isNewPage && !BrowserFrameTargetUtility.isKeyword(target)) {
+			targetFrame.window.name = target;
+		}
 	}
 }

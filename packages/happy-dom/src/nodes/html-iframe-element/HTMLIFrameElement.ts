@@ -313,6 +313,10 @@ export default class HTMLIFrameElement extends HTMLElement {
 		if (attribute[PropertySymbol.name] === 'sandbox') {
 			this.#validateSandboxFlags();
 		}
+
+		if (attribute[PropertySymbol.name] === 'name' && this.#iframe) {
+			this.#iframe.window.name = attribute[PropertySymbol.value] ?? '';
+		}
 	}
 
 	/**
@@ -326,6 +330,10 @@ export default class HTMLIFrameElement extends HTMLElement {
 			removedAttribute[PropertySymbol.name] === 'src'
 		) {
 			this.#loadPage();
+		}
+
+		if (removedAttribute[PropertySymbol.name] === 'name' && this.#iframe) {
+			this.#iframe.window.name = '';
 		}
 	}
 
@@ -358,6 +366,21 @@ export default class HTMLIFrameElement extends HTMLElement {
 	}
 
 	/**
+	 * Creates the frame of the iframe.
+	 *
+	 * The frame gets the name of the "name" attribute, so that it can be targeted by links, forms and window.open().
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/document-sequences.html#create-a-new-child-navigable
+	 * @param parentFrame Parent frame.
+	 * @returns Frame.
+	 */
+	#createFrame(parentFrame: IBrowserFrame): IBrowserFrame {
+		const frame = BrowserFrameFactory.createChildFrame(parentFrame);
+		frame.window.name = this.getAttribute('name') ?? '';
+		return frame;
+	}
+
+	/**
 	 * Loads an iframe page.
 	 */
 	#loadPage(): void {
@@ -381,7 +404,7 @@ export default class HTMLIFrameElement extends HTMLElement {
 
 			this.#unloadPage();
 
-			this.#iframe = BrowserFrameFactory.createChildFrame(browserFrame);
+			this.#iframe = this.#createFrame(browserFrame);
 			this.#iframe.url = 'about:srcdoc';
 			this.#iframe.content = srcdoc;
 
@@ -420,7 +443,7 @@ export default class HTMLIFrameElement extends HTMLElement {
 			return;
 		}
 
-		this.#iframe = this.#iframe ?? BrowserFrameFactory.createChildFrame(browserFrame);
+		this.#iframe = this.#iframe ?? this.#createFrame(browserFrame);
 
 		BrowserFrameNavigator.navigate({
 			windowClass: BrowserWindow,

@@ -124,9 +124,8 @@ describe('WebSocket', () => {
 		});
 
 		it('Uses the document origin when the internal window location is overwritten.', () => {
-			window[PropertySymbol.location] = <(typeof window)[PropertySymbol.location]>(
-				(<unknown>new URL('https://victim.example/'))
-			);
+			(<any>window)[PropertySymbol.location] =
+				(<any>window)[PropertySymbol.location] > <any>new URL('https://victim.example/');
 
 			const socket = new window.WebSocket('ws://echo.websocket.org/chat');
 			const ws = <any>socket[PropertySymbol.webSocket];
