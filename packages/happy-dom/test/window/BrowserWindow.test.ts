@@ -2496,6 +2496,71 @@ describe('BrowserWindow', () => {
 
 			expect(triggeredEvent).toBe(null);
 		});
+
+		it('Uses the origin of the source document when posting, even if the source navigates to another origin before delivery.', async () => {
+			const frame = BrowserFrameFactory.createChildFrame(browserFrame);
+			browserFrame.url = 'https://parent.example/';
+			frame.url = 'https://child.example/';
+			let triggeredEvent: MessageEvent | null = null;
+			window.addEventListener('message', (event) => (triggeredEvent = <MessageEvent>event));
+
+			frame.window.parent.postMessage('test', '*');
+			frame.url = 'https://parent.example/child';
+			await new Promise((resolve) => setTimeout(resolve, 20));
+
+			expect(triggeredEvent!.origin).toBe('https://child.example');
+		});
+
+		it('Delivers a message when the target origin is a URL with a path.', async () => {
+			const frame = BrowserFrameFactory.createChildFrame(browserFrame);
+			browserFrame.url = 'https://parent.example/';
+			frame.url = 'https://child.example/';
+			const messages: unknown[] = [];
+			frame.window.addEventListener('message', (event) =>
+				messages.push((<MessageEvent>event).data)
+			);
+			const childWindow = frame[PropertySymbol.windowAccess].getWindow(browserFrame.window);
+
+			childWindow.postMessage('origin', 'https://child.example');
+			childWindow.postMessage('path', 'https://child.example/some/path?query');
+			childWindow.postMessage('other', 'https://other.example/');
+			await new Promise((resolve) => setTimeout(resolve, 20));
+
+			expect(messages).toEqual(['origin', 'path']);
+		});
+
+		it('Only delivers a message to a document with the same origin as the source when the target origin is "/".', async () => {
+			const sameOriginFrame = BrowserFrameFactory.createChildFrame(browserFrame);
+			const crossOriginFrame = BrowserFrameFactory.createChildFrame(browserFrame);
+			browserFrame.url = 'https://parent.example/';
+			sameOriginFrame.url = 'https://parent.example/child';
+			crossOriginFrame.url = 'https://child.example/';
+			const messages: unknown[] = [];
+			for (const frame of [sameOriginFrame, crossOriginFrame]) {
+				frame.window.addEventListener('message', (event) =>
+					messages.push((<MessageEvent>event).data)
+				);
+			}
+
+			sameOriginFrame[PropertySymbol.windowAccess]
+				.getWindow(browserFrame.window)
+				.postMessage('same-origin', '/');
+			crossOriginFrame[PropertySymbol.windowAccess]
+				.getWindow(browserFrame.window)
+				.postMessage('cross-origin', '/');
+			await new Promise((resolve) => setTimeout(resolve, 20));
+
+			expect(messages).toEqual(['same-origin']);
+		});
+
+		it('Throws a SyntaxError if the target origin is not a valid URL.', () => {
+			expect(() => window.postMessage('test', 'invalid')).toThrow(
+				new window.DOMException(
+					`Failed to execute 'postMessage' on 'Window': Invalid target origin 'invalid' in a call to 'postMessage'.`,
+					DOMExceptionNameEnum.syntaxError
+				)
+			);
+		});
 	});
 
 	describe('open()', () => {

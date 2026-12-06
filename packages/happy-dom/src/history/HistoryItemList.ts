@@ -12,7 +12,8 @@ export default class HistoryItemList {
 			url: 'about:blank',
 			method: 'GET',
 			formData: null,
-			inheritedOrigin: null
+			inheritedOrigin: null,
+			name: ''
 		},
 		state: null,
 		scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -64,7 +65,8 @@ export default class HistoryItemList {
 				url: 'about:blank',
 				method: 'GET',
 				formData: null,
-				inheritedOrigin: null
+				inheritedOrigin: null,
+				name: ''
 			},
 			state: null,
 			scrollRestoration: HistoryScrollRestorationEnum.auto

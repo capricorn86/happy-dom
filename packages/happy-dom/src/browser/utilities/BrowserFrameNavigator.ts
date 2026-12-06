@@ -169,6 +169,10 @@ export default class BrowserFrameNavigator {
 
 		// History management.
 		const history = frame[PropertySymbol.history];
+		// The name of a top-level frame is only kept for documents of the same origin, unless it is a popup with an opener.
+		// This prevents sites from sharing data through the name.
+		// @see https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
+		const isNameShared = !!frame.parentFrame || !!frame[PropertySymbol.opener];
 
 		if (historyItem) {
 			// The new document is shared by all items of the entry's document state.
@@ -183,7 +187,11 @@ export default class BrowserFrameNavigator {
 					url: targetURL.href,
 					method: navigationMethod,
 					formData: formData || null,
-					inheritedOrigin
+					inheritedOrigin,
+					name:
+						isNameShared || BrowserFrameURL.isSameOriginURL(frame, targetURL)
+							? history.currentItem.documentState.name
+							: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -342,12 +350,14 @@ export default class BrowserFrameNavigator {
 				});
 				(<BrowserWindow>frame.window) = window;
 				(<number>window.devicePixelRatio) = redirectedWindow.devicePixelRatio;
-				window.name = redirectedWindow.name;
 				(<number>window.screenLeft) = redirectedWindow.screenLeft;
 				(<number>window.screenX) = redirectedWindow.screenX;
 				(<number>window.screenTop) = redirectedWindow.screenTop;
 				(<number>window.screenY) = redirectedWindow.screenY;
 				window.document[PropertySymbol.referrer] = referrer;
+				if (!isNameShared) {
+					history.currentItem.documentState.name = '';
+				}
 				if (exceptionObserver) {
 					exceptionObserver.disconnect(redirectedWindow);
 					exceptionObserver.observe(window);

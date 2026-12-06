@@ -24,7 +24,8 @@ describe('History', () => {
 					url: 'https://example.com',
 					method: 'GET',
 					formData: null,
-					inheritedOrigin: null
+					inheritedOrigin: null,
+					name: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -37,7 +38,8 @@ describe('History', () => {
 					url: 'https://example2.com',
 					method: 'GET',
 					formData: null,
-					inheritedOrigin: null
+					inheritedOrigin: null,
+					name: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -112,7 +114,8 @@ describe('History', () => {
 					url: 'https://www.github.com',
 					method: 'GET',
 					formData: null,
-					inheritedOrigin: null
+					inheritedOrigin: null,
+					name: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -125,7 +128,8 @@ describe('History', () => {
 					url: 'https://www.example.com',
 					method: 'GET',
 					formData: null,
-					inheritedOrigin: null
+					inheritedOrigin: null,
+					name: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -138,7 +142,8 @@ describe('History', () => {
 					url: 'https://localhost:3000/',
 					method: 'GET',
 					formData: null,
-					inheritedOrigin: null
+					inheritedOrigin: null,
+					name: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -262,7 +267,8 @@ describe('History', () => {
 					url: 'https://www.github.com',
 					method: 'GET',
 					formData: null,
-					inheritedOrigin: null
+					inheritedOrigin: null,
+					name: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -275,7 +281,8 @@ describe('History', () => {
 					url: 'https://www.example.com',
 					method: 'GET',
 					formData: null,
-					inheritedOrigin: null
+					inheritedOrigin: null,
+					name: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -288,7 +295,8 @@ describe('History', () => {
 					url: 'https://localhost:3000/',
 					method: 'GET',
 					formData: null,
-					inheritedOrigin: null
+					inheritedOrigin: null,
+					name: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -346,7 +354,8 @@ describe('History', () => {
 					url: 'https://www.github.com',
 					method: 'GET',
 					formData: null,
-					inheritedOrigin: null
+					inheritedOrigin: null,
+					name: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -359,7 +368,8 @@ describe('History', () => {
 					url: 'https://www.example.com',
 					method: 'GET',
 					formData: null,
-					inheritedOrigin: null
+					inheritedOrigin: null,
+					name: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -372,7 +382,8 @@ describe('History', () => {
 					url: 'https://localhost:3000/',
 					method: 'GET',
 					formData: null,
-					inheritedOrigin: null
+					inheritedOrigin: null,
+					name: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -422,7 +433,8 @@ describe('History', () => {
 				url: 'about:blank',
 				method: 'POST',
 				formData,
-				inheritedOrigin: null
+				inheritedOrigin: null,
+				name: ''
 			});
 		});
 
@@ -439,7 +451,8 @@ describe('History', () => {
 						url: 'about:blank',
 						method: 'GET',
 						formData: null,
-						inheritedOrigin: null
+						inheritedOrigin: null,
+						name: ''
 					},
 					state: null,
 					scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -451,7 +464,8 @@ describe('History', () => {
 						url: 'about:blank',
 						method: 'GET',
 						formData: null,
-						inheritedOrigin: null
+						inheritedOrigin: null,
+						name: ''
 					},
 					state: { key: 'value' },
 					scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -500,7 +514,8 @@ describe('History', () => {
 						url: 'about:blank',
 						method: 'GET',
 						formData: null,
-						inheritedOrigin: null
+						inheritedOrigin: null,
+						name: ''
 					},
 					state: null,
 					scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -512,7 +527,8 @@ describe('History', () => {
 						url: 'about:blank',
 						method: 'GET',
 						formData: null,
-						inheritedOrigin: null
+						inheritedOrigin: null,
+						name: ''
 					},
 					state: { key: 'value' },
 					scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -531,7 +547,8 @@ describe('History', () => {
 						url: 'about:blank',
 						method: 'GET',
 						formData: null,
-						inheritedOrigin: null
+						inheritedOrigin: null,
+						name: ''
 					},
 					state: null,
 					scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -543,7 +560,8 @@ describe('History', () => {
 						url: 'about:blank',
 						method: 'GET',
 						formData: null,
-						inheritedOrigin: null
+						inheritedOrigin: null,
+						name: ''
 					},
 					state: { key: 'value2' },
 					scrollRestoration: HistoryScrollRestorationEnum.auto

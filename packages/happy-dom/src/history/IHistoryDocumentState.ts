@@ -14,4 +14,6 @@ export default interface IHistoryDocumentState {
 	formData: FormData | null;
 	// Origin inherited from the parent or opener frame when the navigation started, or null if the document doesn't inherit an origin.
 	inheritedOrigin: string | null;
+	// Navigable target name, which is returned by "window.name".
+	name: string;
 }

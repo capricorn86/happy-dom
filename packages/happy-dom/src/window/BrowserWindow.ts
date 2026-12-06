@@ -3,7 +3,7 @@ import { webcrypto } from 'crypto';
 import { TextEncoder, TextDecoder } from 'util';
 import Stream from 'stream';
 import { ReadableStream } from 'stream/web';
-import { URLSearchParams } from 'url';
+import { URLSearchParams, URL as NodeJSURL } from 'url';
 import VM from 'vm';
 import * as PropertySymbol from '../PropertySymbol.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
@@ -777,7 +777,6 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	public readonly TextDecoder: typeof TextDecoder = TextDecoder;
 	public readonly closed: boolean = false;
 	public console: IConsole;
-	public name = '';
 
 	// Node.js Globals (populated by VMGlobalPropertyScript)
 	public declare Array: typeof Array;
@@ -1981,6 +1980,33 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	}
 
 	/**
+	 * Returns name.
+	 *
+	 * The name is stored in the document state of the current history item, so that it follows the frame between documents and is restored when traversing history.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-name
+	 * @returns Name.
+	 */
+	public get name(): string {
+		if (this.closed || this.#browserFrame.window !== this) {
+			return '';
+		}
+		return this.#browserFrame[PropertySymbol.history].currentItem.documentState.name;
+	}
+
+	/**
+	 * Sets name.
+	 *
+	 * @param name Name.
+	 */
+	public set name(name: string) {
+		if (this.closed || this.#browserFrame.window !== this) {
+			return;
+		}
+		this.#browserFrame[PropertySymbol.history].currentItem.documentState.name = String(name);
+	}
+
+	/**
 	 * Returns top.
 	 *
 	 * @returns Top.
@@ -2825,6 +2851,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	/**
 	 * Posts a message with an explicit sender window.
 	 *
+	 * @see https://html.spec.whatwg.org/multipage/web-messaging.html#window-post-message-steps
 	 * @param message Message.
 	 * @param targetOrigin Target origin.
 	 * @param sourceFrame Source frame.
@@ -2840,21 +2867,41 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 			return;
 		}
 
+		// The source origin is read when posting, as the source frame may navigate to another origin before the message is dispatched.
+		const sourceOrigin = BrowserFrameURL.getOrigin(sourceFrame);
+		const serializedSourceOrigin = BrowserFrameURL.getSerializedOrigin(sourceFrame);
+		const targetOriginString = String(targetOrigin);
+		let parsedTargetOrigin: string | null = null;
+
+		if (targetOriginString === '/') {
+			parsedTargetOrigin = sourceOrigin;
+		} else if (targetOriginString !== '*') {
+			try {
+				parsedTargetOrigin = new NodeJSURL(targetOriginString).origin;
+			} catch {
+				throw new sourceFrame.window.DOMException(
+					`Failed to execute 'postMessage' on 'Window': Invalid target origin '${targetOriginString}' in a call to 'postMessage'.`,
+					DOMExceptionNameEnum.syntaxError
+				);
+			}
+		}
+
 		try {
 			JSON.stringify(message);
 		} catch (error) {
-			throw new this.DOMException(
+			throw new sourceFrame.window.DOMException(
 				`Failed to execute 'postMessage' on 'Window': The provided message cannot be serialized.`,
 				DOMExceptionNameEnum.invalidStateError
 			);
 		}
 
 		this.setTimeout(() => {
+			// An opaque target origin from the URL is unique and never matches.
 			if (
 				this.closed ||
-				(targetOrigin &&
-					targetOrigin !== '*' &&
-					BrowserFrameURL.getSerializedOrigin(this.#browserFrame) !== targetOrigin)
+				(parsedTargetOrigin !== null &&
+					(parsedTargetOrigin === 'null' ||
+						BrowserFrameURL.getOrigin(this.#browserFrame) !== parsedTargetOrigin))
 			) {
 				return;
 			}
@@ -2862,7 +2909,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 			this.dispatchEvent(
 				new MessageEvent('message', {
 					data: message,
-					origin: BrowserFrameURL.getSerializedOrigin(sourceFrame),
+					origin: serializedSourceOrigin,
 					source: sourceFrame[PropertySymbol.windowAccess].getWindow(this),
 					lastEventId: ''
 				})

@@ -18,6 +18,7 @@ import BrowserWindowProxy from '../../src/window/BrowserWindowProxy';
 import type BrowserPage from '../../src/browser/BrowserPage';
 import type IBrowserFrame from '../../src/browser/types/IBrowserFrame';
 import BrowserFrameNavigator from '../../src/browser/utilities/BrowserFrameNavigator';
+import BrowserPageFactory from '../../src/browser/utilities/BrowserPageFactory';
 
 const STACK_TRACE_REGEXP = />.+$\s*/gm;
 
@@ -899,6 +900,99 @@ Task #1
 			expect(response).toBeNull();
 			expect(page.mainFrame.url).toBe('about:blank');
 			expect(page.mainFrame.window).not.toBe(oldWindow);
+		});
+
+		describe('Window name', () => {
+			const mockResponses = (redirects: { [url: string]: string } = {}): void => {
+				vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (
+					this: Fetch
+				): Promise<Response> {
+					const url = (<Request>(<any>this).request).url;
+					return Promise.resolve(<Response>(<unknown>{
+						url: redirects[url] ?? url,
+						redirected: !!redirects[url],
+						ok: true,
+						headers: new Headers(),
+						text: () => Promise.resolve('')
+					}));
+				});
+			};
+
+			it('Keeps the window name when the main frame navigates within the same origin.', async () => {
+				mockResponses();
+				const browser = new Browser();
+				const page = browser.newPage();
+				page.mainFrame.url = 'https://a.example.com/';
+				page.mainFrame.window.name = 'name';
+
+				await page.mainFrame.goto('https://a.example.com/other');
+
+				expect(page.mainFrame.window.name).toBe('name');
+				await browser.close();
+			});
+
+			it('Clears the window name when the main frame navigates to another origin, and restores it when traversing back.', async () => {
+				mockResponses();
+				const browser = new Browser();
+				const page = browser.newPage();
+				await page.mainFrame.goto('https://a.example.com/');
+				page.mainFrame.window.name = 'name';
+
+				await page.mainFrame.goto('https://b.example.com/');
+				expect(page.mainFrame.window.name).toBe('');
+
+				page.mainFrame.window.name = 'other';
+				await page.mainFrame.goBack();
+				expect(page.mainFrame.window.name).toBe('name');
+
+				await page.mainFrame.goForward();
+				expect(page.mainFrame.window.name).toBe('other');
+
+				await browser.close();
+			});
+
+			it('Clears the window name when the main frame is redirected to another origin.', async () => {
+				mockResponses({ 'https://a.example.com/redirect': 'https://other.example/' });
+				const browser = new Browser();
+				const page = browser.newPage();
+				page.mainFrame.url = 'https://a.example.com/';
+				page.mainFrame.window.name = 'name';
+
+				await page.mainFrame.goto('https://a.example.com/redirect');
+
+				expect(page.mainFrame.url).toBe('https://other.example/');
+				expect(page.mainFrame.window.name).toBe('');
+				await browser.close();
+			});
+
+			it('Keeps the window name when a popup with an opener navigates to another origin.', async () => {
+				mockResponses();
+				const browser = new Browser();
+				const page = browser.newPage();
+				page.mainFrame.url = 'https://a.example.com/';
+				const popupFrame = BrowserPageFactory.createBlankPage(page.mainFrame).mainFrame;
+				popupFrame.window.name = 'name';
+
+				await popupFrame.goto('https://other.example/');
+
+				expect(popupFrame.window.name).toBe('name');
+				await browser.close();
+			});
+
+			it('Keeps the window name when a child frame navigates to another origin.', async () => {
+				mockResponses();
+				const browser = new Browser();
+				const page = browser.newPage();
+				page.mainFrame.url = 'https://a.example.com/';
+				const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+				frame.url = 'https://a.example.com/child';
+				frame.window.name = 'name';
+
+				await frame.goto('https://other.example/');
+
+				expect(frame.window.name).toBe('name');
+				await browser.close();
+			});
 		});
 
 		describe('Previous window', () => {
