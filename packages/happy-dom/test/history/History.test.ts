@@ -464,6 +464,14 @@ describe('History', () => {
 	});
 
 	describe('replaceState()', () => {
+		it('Throws a TypeError if less than two arguments are provided.', () => {
+			expect(() => (<any>browserFrame.window.history).replaceState({})).toThrow(
+				new browserFrame.window.TypeError(
+					`Failed to execute 'replaceState' on 'History': 2 arguments required, but only 1 present.`
+				)
+			);
+		});
+
 		it('Passes down the source URL from the current history item.', () => {
 			browserFrame.url = 'https://www.example.com/current/';
 			browserFrame[PropertySymbol.history].currentItem.documentState.url =

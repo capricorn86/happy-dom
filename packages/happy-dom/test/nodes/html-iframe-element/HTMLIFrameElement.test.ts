@@ -13,6 +13,7 @@ import DOMTokenList from '../../../src/dom/DOMTokenList.js';
 import Event from '../../../src/event/Event.js';
 import Fetch from '../../../src/fetch/Fetch.js';
 import BrowserWindow from '../../../src/window/BrowserWindow.js';
+import WindowBrowserContext from '../../../src/window/WindowBrowserContext.js';
 
 describe('HTMLIFrameElement', () => {
 	let window: Window;
@@ -436,6 +437,41 @@ describe('HTMLIFrameElement', () => {
 			expect(element.contentWindow?.document).toBe(element.contentDocument);
 			expect(`<html>${element.contentDocument?.documentElement.innerHTML}</html>`).toBe(
 				responseHTML
+			);
+		});
+
+		it('Refuses to display a page with "x-frame-options" set to "sameorigin" when the parent is same-origin, but another ancestor is not.', async () => {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (
+				this: Fetch
+			): Promise<Response> {
+				const url = <string>(<any>this).request.url;
+				return Promise.resolve(<Response>(<unknown>{
+					text: () =>
+						Promise.resolve(
+							url.endsWith('/outer.html')
+								? '<html><body><iframe src="https://localhost:8080/inner.html"></iframe></body></html>'
+								: '<html><body>Inner</body></html>'
+						),
+					ok: true,
+					headers: new Headers(
+						url.endsWith('/inner.html') ? { 'x-frame-options': 'sameorigin' } : {}
+					)
+				}));
+			});
+
+			window.happyDOM?.setURL('https://localhost:3000');
+			element.src = 'https://localhost:8080/outer.html';
+			document.body.appendChild(element);
+
+			await window.happyDOM?.waitUntilComplete();
+
+			const innerFrame = new WindowBrowserContext(window).getBrowserFrame()!.childFrames[0]
+				.childFrames[0];
+
+			expect(innerFrame.url).toBe('https://localhost:8080/inner.html');
+			expect(innerFrame.document.body.textContent).not.toBe('Inner');
+			expect(window.happyDOM.virtualConsolePrinter.readAsString()).toContain(
+				`Refused to display 'https://localhost:8080/inner.html' in a frame because it set 'X-Frame-Options' to 'sameorigin'.`
 			);
 		});
 

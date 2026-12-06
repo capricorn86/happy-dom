@@ -499,6 +499,28 @@ describe('HTMLAnchorElement', () => {
 			expect(newWindow.closed).toBe(true);
 		});
 
+		it(`Doesn't navigate the main frame to a "data:" URL when a "click" event is dispatched on an element.`, async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://www.example.com/';
+			const window = page.mainFrame.window;
+
+			const element = <HTMLAnchorElement>window.document.createElement('a');
+			element.href = 'data:text/html,<body>Data</body>';
+			window.document.body.appendChild(element);
+			element.dispatchEvent(new MouseEvent('click'));
+
+			await browser.waitUntilComplete();
+
+			expect(page.mainFrame.window).toBe(window);
+			expect(page.mainFrame.url).toBe('https://www.example.com/');
+			expect(page.virtualConsolePrinter.readAsString()).toContain(
+				'Not allowed to navigate top frame to data URL: data:text/html,<body>Data</body>'
+			);
+
+			await browser.close();
+		});
+
 		it('Navigates the browser when a "click" event is dispatched on an element, even if the element is not connected to DOM.', async () => {
 			const browser = new Browser();
 			const page = browser.newPage();

@@ -3002,6 +3002,55 @@ describe('BrowserWindow', () => {
 			expect(newWindow.screenY).toBe(0);
 		});
 
+		it(`Doesn't open a "data:" URL in a new top-level page.`, async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://www.example.com/';
+
+			expect(page.mainFrame.window.open('data:text/html,<body>Data</body>')).toBeNull();
+
+			expect(browser.defaultContext.pages.length).toBe(1);
+			expect(page.virtualConsolePrinter.readAsString()).toContain(
+				'Not allowed to navigate top frame to data URL: data:text/html,<body>Data</body>'
+			);
+
+			await browser.close();
+		});
+
+		it(`Doesn't navigate the main frame to a "data:" URL with target "_top".`, async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://www.example.com/';
+			const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			const mainWindow = page.mainFrame.window;
+
+			expect(frame.window.open('data:text/html,<body>Data</body>', '_top')).toBeNull();
+			await browser.waitUntilComplete();
+
+			expect(page.mainFrame.window).toBe(mainWindow);
+			expect(page.mainFrame.url).toBe('https://www.example.com/');
+			expect(page.virtualConsolePrinter.readAsString()).toContain(
+				'Not allowed to navigate top frame to data URL: data:text/html,<body>Data</body>'
+			);
+
+			await browser.close();
+		});
+
+		it('Navigates a child frame to a "data:" URL with target "_self".', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://www.example.com/';
+			const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+
+			frame.window.open('data:text/html,<body>Data</body>', '_self');
+			await browser.waitUntilComplete();
+
+			expect(frame.url).toBe('data:text/html,<body>Data</body>');
+			expect(frame.document.body.textContent).toBe('Data');
+
+			await browser.close();
+		});
+
 		it('Sets the target as name on the Window instance.', () => {
 			const newWindow = <Window>window.open('', 'test');
 			expect(newWindow).toBeInstanceOf(BrowserWindow);

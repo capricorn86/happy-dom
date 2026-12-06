@@ -12,7 +12,7 @@ describe('BrowserFrameURL', () => {
 		vi.restoreAllMocks();
 	});
 
-	describe('isSameOrigin()', () => {
+	describe('isSameOriginFrame()', () => {
 		it('Returns true for frames with the same origin.', () => {
 			const browser = new Browser();
 			const page = browser.newPage();
@@ -20,7 +20,7 @@ describe('BrowserFrameURL', () => {
 			const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
 			frame.url = 'https://example.com/b';
 
-			expect(BrowserFrameURL.isSameOrigin(page.mainFrame, frame)).toBe(true);
+			expect(BrowserFrameURL.isSameOriginFrame(page.mainFrame, frame)).toBe(true);
 
 			browser.close();
 		});
@@ -32,7 +32,7 @@ describe('BrowserFrameURL', () => {
 			const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
 			frame.url = 'https://other.example/';
 
-			expect(BrowserFrameURL.isSameOrigin(page.mainFrame, frame)).toBe(false);
+			expect(BrowserFrameURL.isSameOriginFrame(page.mainFrame, frame)).toBe(false);
 
 			browser.close();
 		});
@@ -49,11 +49,11 @@ describe('BrowserFrameURL', () => {
 			frame.url = 'about:blank';
 
 			// Inherits origin from parent frame
-			expect(BrowserFrameURL.isSameOrigin(frame, page.mainFrame)).toBe(true);
+			expect(BrowserFrameURL.isSameOriginFrame(frame, page.mainFrame)).toBe(true);
 
 			await frame.goto('https://child.example/');
 
-			expect(BrowserFrameURL.isSameOrigin(frame, page.mainFrame)).toBe(false);
+			expect(BrowserFrameURL.isSameOriginFrame(frame, page.mainFrame)).toBe(false);
 
 			browser.close();
 		});
@@ -82,11 +82,11 @@ describe('BrowserFrameURL', () => {
 			});
 
 			// Inherits origin from opener frame
-			expect(BrowserFrameURL.isSameOrigin(popupFrame, page.mainFrame)).toBe(true);
+			expect(BrowserFrameURL.isSameOriginFrame(popupFrame, page.mainFrame)).toBe(true);
 
 			await popupFrame.goto('https://child.example/');
 
-			expect(BrowserFrameURL.isSameOrigin(popupFrame, page.mainFrame)).toBe(false);
+			expect(BrowserFrameURL.isSameOriginFrame(popupFrame, page.mainFrame)).toBe(false);
 
 			browser.close();
 		});
@@ -106,8 +106,8 @@ describe('BrowserFrameURL', () => {
 				frame2.goto('data:text/html,<body>2</body>', { referrer: 'https://parent.example' })
 			]);
 
-			expect(BrowserFrameURL.isSameOrigin(frame1, frame2)).toBe(false);
-			expect(BrowserFrameURL.isSameOrigin(frame1, frame1)).toBe(true);
+			expect(BrowserFrameURL.isSameOriginFrame(frame1, frame2)).toBe(false);
+			expect(BrowserFrameURL.isSameOriginFrame(frame1, frame1)).toBe(true);
 
 			await browser.close();
 		});
@@ -135,7 +135,7 @@ describe('BrowserFrameURL', () => {
 				}
 			}
 
-			expect(BrowserFrameURL.isSameOrigin(frame1, frame2)).toBe(false);
+			expect(BrowserFrameURL.isSameOriginFrame(frame1, frame2)).toBe(false);
 
 			await browser.close();
 		});
@@ -185,6 +185,51 @@ describe('BrowserFrameURL', () => {
 			expect(BrowserFrameURL.isSameOriginURL(page.mainFrame, new URL('data:text/html,a'))).toBe(
 				false
 			);
+
+			browser.close();
+		});
+	});
+
+	describe('isSameOriginAncestors()', () => {
+		it('Returns true for a frame without ancestors.', () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://example.com/';
+
+			expect(
+				BrowserFrameURL.isSameOriginAncestors(page.mainFrame, new URL('https://other.example/'))
+			).toBe(true);
+
+			browser.close();
+		});
+
+		it('Returns true when all ancestors are same-origin with the URL, without checking the frame itself.', () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://example.com/';
+			const parentFrame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			parentFrame.url = 'https://example.com/parent';
+			const frame = BrowserFrameFactory.createChildFrame(parentFrame);
+			frame.url = 'https://other.example/';
+
+			expect(
+				BrowserFrameURL.isSameOriginAncestors(frame, new URL('https://example.com/child'))
+			).toBe(true);
+
+			browser.close();
+		});
+
+		it('Returns false when the parent is same-origin with the URL, but another ancestor is not.', () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://other.example/';
+			const parentFrame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			parentFrame.url = 'https://example.com/parent';
+			const frame = BrowserFrameFactory.createChildFrame(parentFrame);
+
+			expect(
+				BrowserFrameURL.isSameOriginAncestors(frame, new URL('https://example.com/child'))
+			).toBe(false);
 
 			browser.close();
 		});

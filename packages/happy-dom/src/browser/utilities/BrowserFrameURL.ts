@@ -33,7 +33,7 @@ export default class BrowserFrameURL {
 	 * @param targetFrame Target frame.
 	 * @returns True if same-origin.
 	 */
-	public static isSameOrigin(sourceFrame: IBrowserFrame, targetFrame: IBrowserFrame): boolean {
+	public static isSameOriginFrame(sourceFrame: IBrowserFrame, targetFrame: IBrowserFrame): boolean {
 		if (sourceFrame === targetFrame) {
 			return true;
 		}
@@ -53,6 +53,24 @@ export default class BrowserFrameURL {
 	public static isSameOriginURL(frame: IBrowserFrame, url: URL): boolean {
 		const origin = this.getSerializedOrigin(frame);
 		return origin !== 'null' && origin === url.origin;
+	}
+
+	/**
+	 * Checks if the documents in all ancestors of a frame are same-origin with a URL.
+	 *
+	 * The frame itself is not checked.
+	 *
+	 * @param frame Frame.
+	 * @param url URL.
+	 * @returns True if all ancestors are same-origin, or if the frame has no ancestors.
+	 */
+	public static isSameOriginAncestors(frame: IBrowserFrame, url: URL): boolean {
+		for (let ancestor = frame.parentFrame; ancestor; ancestor = ancestor.parentFrame) {
+			if (!this.isSameOriginURL(ancestor, url)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**

@@ -30,30 +30,24 @@ export default class WindowPageOpenUtility {
 		const target = options?.target !== undefined ? String(options.target) : null;
 		const targetURL = BrowserFrameURL.getRelativeURL(browserFrame, options?.url);
 		const oldWindow = browserFrame.window;
-		let targetFrame: IBrowserFrame;
+		let targetFrame: IBrowserFrame | null = this.getExistingTargetFrame(browserFrame, target);
 
-		if (browserFrame.window !== oldWindow) {
+		// Targets that aren't an existing frame open a new top-level page.
+		if (
+			targetURL.protocol === 'data:' &&
+			(!targetFrame || targetFrame === targetFrame.page.mainFrame)
+		) {
+			browserFrame.window.console.error(
+				'Not allowed to navigate top frame to data URL: ' + targetURL.href
+			);
 			return null;
 		}
 
-		switch (target) {
-			case '_self':
-				targetFrame = browserFrame;
-				break;
-			case '_top':
-				targetFrame = browserFrame.page.mainFrame;
-				break;
-			case '_parent':
-				targetFrame = browserFrame.parentFrame ?? browserFrame;
-				break;
-			case '_blank':
-			default:
-				const newPage = BrowserPageFactory.createBlankPage(browserFrame, {
-					popup: features.popup,
-					noreferrer: features.noopener || features.noreferrer
-				});
-				targetFrame = newPage.mainFrame;
-				break;
+		if (!targetFrame) {
+			targetFrame = BrowserPageFactory.createBlankPage(browserFrame, {
+				popup: features.popup,
+				noreferrer: features.noopener || features.noreferrer
+			}).mainFrame;
 		}
 
 		// The reference is created before navigating, as the navigation may replace or close the opening window.
@@ -114,6 +108,29 @@ export default class WindowPageOpenUtility {
 		return targetFrame[PropertySymbol.opener]
 			? windowReference || targetFrame[PropertySymbol.windowAccess].getWindow(oldWindow)
 			: null;
+	}
+
+	/**
+	 * Returns the existing frame for a target keyword.
+	 *
+	 * @param browserFrame Browser frame.
+	 * @param target Target.
+	 * @returns Frame, or null if the target opens a new page.
+	 */
+	private static getExistingTargetFrame(
+		browserFrame: IBrowserFrame,
+		target: string | null
+	): IBrowserFrame | null {
+		switch (target) {
+			case '_self':
+				return browserFrame;
+			case '_top':
+				return browserFrame.page.mainFrame;
+			case '_parent':
+				return browserFrame.parentFrame ?? browserFrame;
+			default:
+				return null;
+		}
 	}
 
 	/**

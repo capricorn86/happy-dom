@@ -167,7 +167,7 @@ export default class History {
 
 		if (arguments.length < 2) {
 			throw new this.#window.TypeError(
-				`Failed to execute 'pushState' on 'History': 2 arguments required, but only ${arguments.length} present.`
+				`Failed to execute 'replaceState' on 'History': 2 arguments required, but only ${arguments.length} present.`
 			);
 		}
 

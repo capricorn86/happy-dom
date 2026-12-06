@@ -67,6 +67,11 @@ export default class BrowserFrameNavigator {
 			throw new Error('The frame has been destroyed, the "window" property is not set.');
 		}
 
+		// A frame that is being destroyed should not load a new document.
+		if (frame.closed) {
+			return null;
+		}
+
 		// Hash navigation
 		if (
 			targetURLWithoutHash.href === currentURLWithoutHash.href &&
@@ -92,7 +97,7 @@ export default class BrowserFrameNavigator {
 		// Handle "javascript" protocol
 		if (targetURL.protocol === 'javascript:') {
 			if (frame && frame.page.context.browser.settings.enableJavaScriptEvaluation) {
-				if (options.sourceFrame && !BrowserFrameURL.isSameOrigin(frame, options.sourceFrame)) {
+				if (options.sourceFrame && !BrowserFrameURL.isSameOriginFrame(frame, options.sourceFrame)) {
 					throw new Error(
 						`Unsafe attempt to initiate navigation for frame with origin '${BrowserFrameURL.getOrigin(frame)}' from frame with URL '${options.sourceFrame.url}'. The frame attempting navigation must be same-origin with the target if navigating to a javascript: url`
 					);
@@ -202,31 +207,22 @@ export default class BrowserFrameNavigator {
 		}
 
 		// Destroy child frames and Window
+		// The previous Window is destroyed synchronously, as references to it (e.g. its Location) must not be able to act on the frame after it has been replaced.
 		const destroyTaskID = frame[PropertySymbol.asyncTaskManager].startTask();
-		const destroyWindowAndAsyncTaskManager = (): void => {
-			previousAsyncTaskManager.destroy().then(() => {
-				if (exceptionObserver) {
-					exceptionObserver.disconnect(previousWindow);
-				}
-				frame[PropertySymbol.asyncTaskManager].endTask(destroyTaskID);
-			});
+		const childFrames = frame.childFrames.slice();
+		const destroyAsyncTaskManager = previousAsyncTaskManager.destroy();
 
-			previousWindow[PropertySymbol.destroy]();
-		};
+		previousWindow[PropertySymbol.destroy]();
 
-		if (frame.childFrames.length) {
-			Promise.all(
-				frame.childFrames.map((childFrame) => BrowserFrameFactory.destroyFrame(childFrame))
-			).then(destroyWindowAndAsyncTaskManager);
-		} else {
-			destroyWindowAndAsyncTaskManager();
-		}
-
-		// Popups should loose their opener references
-		for (const page of frame[PropertySymbol.openedPages]) {
-			page.mainFrame[PropertySymbol.opener] = null;
-		}
-		frame[PropertySymbol.openedPages] = [];
+		Promise.all([
+			destroyAsyncTaskManager,
+			...childFrames.map((childFrame) => BrowserFrameFactory.destroyFrame(childFrame))
+		]).then(() => {
+			if (exceptionObserver) {
+				exceptionObserver.disconnect(previousWindow);
+			}
+			frame[PropertySymbol.asyncTaskManager].endTask(destroyTaskID);
+		});
 
 		// Handle "about" protocol URL
 		if (targetURL.protocol === 'about:') {
@@ -291,11 +287,16 @@ export default class BrowserFrameNavigator {
 			const responseURL = new URL(response.url || targetURL.href);
 
 			// Handles the "X-Frame-Options" header for child frames.
+			// "sameorigin" requires every ancestor to be same-origin, so that a cross-origin top frame can't embed it through a same-origin frame.
+			// @see https://html.spec.whatwg.org/multipage/document-lifecycle.html#the-x-frame-options-header
 			if (frame.parentFrame) {
 				const xFrameOptions = response.headers?.get('X-Frame-Options')?.toLowerCase();
-				const isSameOrigin = BrowserFrameURL.isSameOriginURL(frame.parentFrame, responseURL);
 
-				if (xFrameOptions === 'deny' || (xFrameOptions === 'sameorigin' && !isSameOrigin)) {
+				if (
+					xFrameOptions === 'deny' ||
+					(xFrameOptions === 'sameorigin' &&
+						!BrowserFrameURL.isSameOriginAncestors(frame, responseURL))
+				) {
 					throw new Error(
 						`Refused to display '${url}' in a frame because it set 'X-Frame-Options' to '${xFrameOptions}'.`
 					);

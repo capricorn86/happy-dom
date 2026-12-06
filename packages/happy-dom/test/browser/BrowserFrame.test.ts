@@ -607,7 +607,7 @@ Task #1
 				await browser.close();
 			});
 
-			it('Keeps the origin inherited from the opener when the opener navigates to another origin.', async () => {
+			it('Keeps the origin inherited from the opener and the opener reference when the opener navigates to another origin.', async () => {
 				const browser = new Browser();
 				const page = browser.newPage();
 				page.mainFrame.url = 'https://opener.example/';
@@ -622,7 +622,10 @@ Task #1
 				const frame = BrowserFrameFactory.createChildFrame(popupFrame);
 				await frame.goto('https://opener.example/child');
 
-				expect(popupFrame.window.opener).toBe(null);
+				const opener = popupFrame.window.opener!;
+				expect(opener).toBeInstanceOf(BrowserWindowProxy);
+				expect((<any>opener)['document']).toBe(undefined);
+				expect(() => opener.location.href).toThrow();
 				expect(frame.window.parent.document).toBe(popupFrame.document);
 				expect(frame.window.top.document).toBe(popupFrame.document);
 
@@ -674,7 +677,7 @@ Task #1
 				await browser.close();
 			});
 
-			it('Removes access to the opener of a cross-origin opener when it navigates.', async () => {
+			it('Keeps the opener reference of a cross-origin opener when it navigates.', async () => {
 				const browser = new Browser();
 				const page = browser.newPage();
 				page.mainFrame.url = 'https://opener.example/';
@@ -691,7 +694,13 @@ Task #1
 				await page.mainFrame.goto('https://opener.example/next');
 
 				expect(nestedPopupFrame.window.opener).toBeInstanceOf(BrowserWindowProxy);
-				expect(nestedPopupFrame.window.opener!.opener).toBe(null);
+				expect(nestedPopupFrame.window.opener!.opener?.document).toBe(page.mainFrame.document);
+
+				await page.mainFrame.goto('https://third.example/');
+
+				const opener = nestedPopupFrame.window.opener!.opener!;
+				expect(opener).toBeInstanceOf(BrowserWindowProxy);
+				expect((<any>opener)['document']).toBe(undefined);
 
 				await browser.close();
 			});
@@ -890,6 +899,111 @@ Task #1
 			expect(response).toBeNull();
 			expect(page.mainFrame.url).toBe('about:blank');
 			expect(page.mainFrame.window).not.toBe(oldWindow);
+		});
+
+		describe('Previous window', () => {
+			const createPageWithChildFrame = async (): Promise<BrowserPage> => {
+				const browser = new Browser({
+					settings: {
+						enableJavaScriptEvaluation: true,
+						suppressCodeGenerationFromStringsWarning: true
+					}
+				});
+				const page = browser.newPage();
+				vi.spyOn(Fetch.prototype, 'send').mockImplementation(
+					() =>
+						new Promise((resolve) =>
+							setTimeout(
+								() => resolve(new page.mainFrame.window.Response('<body>Victim</body>')),
+								10
+							)
+						)
+				);
+				page.mainFrame.url = 'https://attacker.example/';
+				BrowserFrameFactory.createChildFrame(page.mainFrame);
+				return page;
+			};
+
+			it('Closes the previous window synchronously when the frame has child frames.', async () => {
+				const page = await createPageWithChildFrame();
+				const previousWindow = page.mainFrame.window;
+
+				const promise = page.mainFrame.goto('https://victim.example/');
+
+				expect(previousWindow.closed).toBe(true);
+
+				await promise;
+				await page.context.browser.close();
+			});
+
+			it(`Doesn't let the location of the previous window evaluate a "javascript:" URL in the next document.`, async () => {
+				const page = await createPageWithChildFrame();
+				const previousLocation = page.mainFrame.window.location;
+
+				previousLocation.href = 'https://victim.example/';
+				previousLocation.href = 'javascript:window.injected = document.location.origin';
+				await page.waitUntilComplete();
+
+				expect(page.mainFrame.url).toBe('https://victim.example/');
+				expect((<any>page.mainFrame.window).injected).toBeUndefined();
+				expect(page.mainFrame.document.body.textContent).toBe('Victim');
+
+				await page.context.browser.close();
+			});
+
+			it(`Doesn't let the previous window open a "javascript:" URL in the next document.`, async () => {
+				const page = await createPageWithChildFrame();
+				const previousWindow = page.mainFrame.window;
+
+				previousWindow.location.href = 'https://victim.example/';
+				expect(
+					previousWindow.open('javascript:window.injected = document.location.origin', '_self')
+				).toBeNull();
+				await page.waitUntilComplete();
+
+				expect(page.mainFrame.url).toBe('https://victim.example/');
+				expect((<any>page.mainFrame.window).injected).toBeUndefined();
+
+				await page.context.browser.close();
+			});
+
+			it(`Doesn't let a parent evaluate a "javascript:" URL in a frame that has navigated to another origin, using the location of the previous document.`, async () => {
+				const page = await createPageWithChildFrame();
+				const frame = page.mainFrame.childFrames[0];
+				await frame.goto('https://attacker.example/frame');
+				BrowserFrameFactory.createChildFrame(frame);
+				const previousLocation = frame.window.location;
+
+				const promise = BrowserFrameNavigator.navigate({
+					windowClass: BrowserWindow,
+					frame,
+					sourceFrame: page.mainFrame,
+					url: 'https://victim.example/'
+				});
+				previousLocation.href = 'javascript:window.injected = document.location.origin';
+				await promise;
+				await page.waitUntilComplete();
+
+				expect(frame.url).toBe('https://victim.example/');
+				expect((<any>frame.window).injected).toBeUndefined();
+
+				await page.context.browser.close();
+			});
+
+			it(`Doesn't navigate a frame that is being destroyed.`, async () => {
+				const page = await createPageWithChildFrame();
+				const frame = page.mainFrame.childFrames[0];
+				BrowserFrameFactory.createChildFrame(frame);
+				const frameWindow = frame.window;
+
+				const promise = BrowserFrameFactory.destroyFrame(frame);
+
+				expect(await frame.goto('https://victim.example/')).toBeNull();
+				expect(frame.window).toBe(frameWindow);
+
+				await promise;
+				await page.context.browser.close();
+			});
 		});
 
 		it('Aborts request if it times out.', async () => {
