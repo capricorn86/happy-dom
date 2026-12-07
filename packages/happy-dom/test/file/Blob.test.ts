@@ -10,6 +10,12 @@ describe('Blob', () => {
 		});
 	});
 
+	describe('get [Symbol.toStringTag]()', () => {
+		it('Returns "Blob" so that Object.prototype.toString matches browsers.', () => {
+			expect(Object.prototype.toString.call(new Blob(['TEST']))).toBe('[object Blob]');
+		});
+	});
+
 	describe('get type()', () => {
 		it('Returns the type sent into the constructor.', () => {
 			const blob = new Blob(['TEST'], { type: 'TYPE' });
