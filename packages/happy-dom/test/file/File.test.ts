@@ -8,6 +8,12 @@ describe('File', () => {
 		vi.restoreAllMocks();
 	});
 
+	describe('get [Symbol.toStringTag]()', () => {
+		it('Returns "File" so that Object.prototype.toString matches browsers.', () => {
+			expect(Object.prototype.toString.call(new File(['TEST'], 'test.txt'))).toBe('[object File]');
+		});
+	});
+
 	describe('get name()', () => {
 		it('Returns the name of the File.', () => {
 			const file = new File(['TEST'], 'filename.jpg');
