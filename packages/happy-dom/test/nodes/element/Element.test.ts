@@ -188,6 +188,31 @@ describe('Element', () => {
 			expect(element.getAnimations()).toEqual([]);
 			await expect(finished).rejects.toMatchObject({ name: 'AbortError' });
 		});
+
+		it('Supports Infinity duration and cancels without unhandled rejection.', async () => {
+			const unhandled = vi.fn();
+			process.on('unhandledRejection', unhandled);
+
+			try {
+				const animation = element.animate([{ opacity: 0 }, { opacity: 1 }], {
+					duration: Infinity,
+					fill: 'forwards'
+				});
+
+				expect(animation.playState).toBe('running');
+				expect(animation.effect?.getTiming().duration).toBe(Infinity);
+				expect(animation.effect?.getComputedTiming().endTime).toBe(Infinity);
+
+				animation.cancel();
+
+				await new Promise((resolve) => setTimeout(resolve, 20));
+
+				expect(animation.playState).toBe('idle');
+				expect(unhandled).not.toHaveBeenCalled();
+			} finally {
+				process.off('unhandledRejection', unhandled);
+			}
+		});
 	});
 
 	describe('get children()', () => {
