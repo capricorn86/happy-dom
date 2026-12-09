@@ -30,11 +30,9 @@ export default class BrowserFrameTargetUtility {
 				return null;
 		}
 
-		return this.find(
-			sourceFrame,
-			sourceFrame.page.mainFrame,
-			BrowserFrameURL.getOrigin(sourceFrame),
-			target
+		return (
+			this.findChild(sourceFrame, sourceFrame.page.mainFrame, target) ??
+			this.findOpenedPage(sourceFrame, sourceFrame.page.mainFrame, target)
 		);
 	}
 
@@ -43,53 +41,80 @@ export default class BrowserFrameTargetUtility {
 	 *
 	 * @param sourceFrame Source frame.
 	 * @param frame Frame.
-	 * @param origin Origin of the source frame.
 	 * @param name Name of the target frame.
-	 * @param [openerFrame] Opener frame, if any.
 	 * @returns Matching frame.
 	 */
-	private static find(
+	private static findChild(
 		sourceFrame: IBrowserFrame,
 		frame: IBrowserFrame,
-		origin: string,
-		name: string,
-		openerFrame?: IBrowserFrame
+		name: string
 	): IBrowserFrame | null {
-		if (
-			frame !== sourceFrame &&
-			!frame.closed &&
-			frame[PropertySymbol.history].currentItem.documentState.name === name &&
-			BrowserFrameURL.getOrigin(frame) === origin
-		) {
+		if (this.isFamiliar(sourceFrame, frame, name)) {
 			return frame;
 		}
 
 		for (const child of frame.childFrames) {
-			const found = this.find(sourceFrame, child, origin, name);
-			if (found) {
-				return found;
-			}
-		}
-
-		for (const page of frame[PropertySymbol.openedPages] ?? []) {
-			const found = this.find(sourceFrame, page.mainFrame, origin, name, page.mainFrame);
-			if (found) {
-				return found;
-			}
-		}
-
-		if (frame[PropertySymbol.opener] && openerFrame && frame !== openerFrame) {
-			const found = this.find(
-				sourceFrame,
-				frame[PropertySymbol.opener].page.mainFrame,
-				origin,
-				name
-			);
+			const found = this.findChild(sourceFrame, child, name);
 			if (found) {
 				return found;
 			}
 		}
 
 		return null;
+	}
+
+	/**
+	 * Searches opened pages and their child frames.
+	 *
+	 * @param sourceFrame Source frame.
+	 * @param frame Frame.
+	 * @param name Name of the target frame.
+	 * @returns Matching frame.
+	 */
+	private static findOpenedPage(
+		sourceFrame: IBrowserFrame,
+		frame: IBrowserFrame,
+		name: string
+	): IBrowserFrame | null {
+		if (this.isFamiliar(sourceFrame, frame, name)) {
+			return frame;
+		}
+
+		for (const child of frame.childFrames) {
+			const found = this.findOpenedPage(sourceFrame, child, name);
+			if (found) {
+				return found;
+			}
+		}
+
+		for (const page of frame[PropertySymbol.openedPages] ?? []) {
+			const found = this.findOpenedPage(sourceFrame, page.mainFrame, name);
+			if (found) {
+				return found;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Checks if the source frame is familiar with the given frame and name.
+	 *
+	 * @param sourceFrame Source frame.
+	 * @param targetFrame Target frame.
+	 * @param name Name of the target frame.
+	 */
+	private static isFamiliar(
+		sourceFrame: IBrowserFrame,
+		targetFrame: IBrowserFrame,
+		name: string
+	): boolean {
+		return (
+			!targetFrame.closed &&
+			targetFrame[PropertySymbol.history].currentItem.documentState.name === name &&
+			(targetFrame.page.mainFrame === sourceFrame.page.mainFrame ||
+				BrowserFrameURL.getOrigin(targetFrame) === BrowserFrameURL.getOrigin(sourceFrame) ||
+				targetFrame[PropertySymbol.opener]?.page.mainFrame === sourceFrame.page.mainFrame)
+		);
 	}
 }
