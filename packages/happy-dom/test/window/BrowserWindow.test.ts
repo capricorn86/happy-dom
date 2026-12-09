@@ -2374,6 +2374,42 @@ describe('BrowserWindow', () => {
 	});
 
 	describe('postMessage()', () => {
+		it('Does not pass the sender frame to methods a cross-origin target window can override.', async () => {
+			browserFrame.url = 'https://parent.example/';
+			const frame = BrowserFrameFactory.createChildFrame(browserFrame);
+			frame.url = 'https://child.example/';
+			const overrides: ReturnType<typeof vi.fn>[] = [];
+			for (
+				let prototype: object | null = frame.window;
+				prototype;
+				prototype = Object.getPrototypeOf(prototype)
+			) {
+				for (const symbol of Object.getOwnPropertySymbols(prototype)) {
+					if (symbol.description === 'postMessage') {
+						const override = vi.fn();
+						(<Record<symbol, unknown>>(<unknown>frame.window))[symbol] = override;
+						overrides.push(override);
+					}
+				}
+			}
+			const messages: MessageEvent[] = [];
+			frame.window.addEventListener('message', (event) => messages.push(<MessageEvent>event));
+
+			frame[PropertySymbol.windowAccess].getWindow(window).postMessage('test');
+			await frame.waitUntilComplete();
+
+			for (const override of overrides) {
+				expect(override).not.toHaveBeenCalled();
+			}
+			expect(messages).toHaveLength(1);
+			expect(messages[0].data).toBe('test');
+			expect(messages[0].origin).toBe('https://parent.example');
+			expect(messages[0].source).toBe(
+				browserFrame[PropertySymbol.windowAccess].getWindow(frame.window)
+			);
+			expect(Reflect.get(messages[0].source!, 'document')).toBeUndefined();
+		});
+
 		it('Posts a message.', async () => {
 			await new Promise((resolve) => {
 				const frame = BrowserFrameFactory.createChildFrame(browserFrame);

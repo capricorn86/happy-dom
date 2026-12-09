@@ -90,7 +90,7 @@ export default class BrowserFrameNavigator {
 				scrollRestoration: HistoryScrollRestorationEnum.manual
 			});
 
-			window.location[PropertySymbol.setURL](frame, targetURL.href);
+			window.location[PropertySymbol.setURL](window, targetURL.href);
 
 			return null;
 		}
@@ -155,7 +155,7 @@ export default class BrowserFrameNavigator {
 				if (historyItem) {
 					history.currentItem = historyItem;
 				}
-				window.location[PropertySymbol.setURL](frame, targetURL.href);
+				window.location[PropertySymbol.setURL](window, targetURL.href);
 				history.currentItem.url = targetURL.href;
 				history.currentItem.documentState = {
 					...history.currentItem.documentState,
@@ -367,7 +367,7 @@ export default class BrowserFrameNavigator {
 				readyStateManager = window[PropertySymbol.readyStateManager];
 				taskID = readyStateManager.startTask();
 			} else {
-				window[PropertySymbol.location][PropertySymbol.setURL](frame, response.url);
+				window[PropertySymbol.location][PropertySymbol.setURL](window, response.url);
 			}
 		}
 
@@ -509,7 +509,7 @@ export default class BrowserFrameNavigator {
 		}
 
 		history.currentItem = historyItem;
-		frame.window.location[PropertySymbol.setURL](frame, historyItem.url);
+		frame.window.location[PropertySymbol.setURL](frame.window, historyItem.url);
 
 		frame.window.dispatchEvent(
 			new frame.window.PopStateEvent('popstate', {

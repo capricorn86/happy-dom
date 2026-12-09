@@ -90,7 +90,7 @@ export default class BrowserFrame implements IBrowserFrame {
 		const relativeURL = BrowserFrameURL.getRelativeURL(this, url);
 		const relativeURLHref = relativeURL.href;
 
-		this.window[PropertySymbol.location][PropertySymbol.setURL](this, relativeURLHref);
+		this.window[PropertySymbol.location][PropertySymbol.setURL](this.window, relativeURLHref);
 		this[PropertySymbol.history].currentItem.url = relativeURLHref;
 		// The window is not reloaded, so the entry is moved to a document state of its own.
 		this[PropertySymbol.history].currentItem.documentState = {

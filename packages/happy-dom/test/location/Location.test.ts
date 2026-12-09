@@ -4,8 +4,11 @@ import type IBrowserFrame from '../../src/browser/types/IBrowserFrame.js';
 import type IGoToOptions from '../../src/browser/types/IGoToOptions.js';
 import type Response from '../../src/fetch/Response.js';
 import Location from '../../src/location/Location.js';
-import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import type HashChangeEvent from '../../src/event/events/HashChangeEvent.js';
+import * as PropertySymbol from '../../src/PropertySymbol.js';
+import Window from '../../src/window/Window.js';
+import Fetch from '../../src/fetch/Fetch.js';
 
 const HREF = 'https://google.com/some-path/?key=value&key2=value2#hash';
 
@@ -16,10 +19,129 @@ describe('Location', () => {
 		browserFrame = new BrowserFrame(new Browser().newPage());
 	});
 
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	describe('Overridden URL updates', () => {
+		it('Passes the window instead of the frame when setting the frame URL.', () => {
+			const window = browserFrame.window;
+			const update = vi.spyOn(window.location, PropertySymbol.setURL);
+
+			browserFrame.url = HREF;
+
+			expect(update).toHaveBeenCalledExactlyOnceWith(window, HREF);
+			expect(window.location.href).toBe(HREF);
+		});
+
+		it('Passes the window instead of the frame when setting a detached frame URL.', async () => {
+			const window = new Window();
+			const update = vi.spyOn(window.location, PropertySymbol.setURL);
+
+			window.happyDOM.setURL(HREF);
+
+			expect(update).toHaveBeenCalledExactlyOnceWith(window, HREF);
+			expect(window.location.href).toBe(HREF);
+			await window.happyDOM.close();
+		});
+
+		it('Passes the window instead of the frame when setting the hash.', () => {
+			const window = browserFrame.window;
+			browserFrame.url = 'https://example.com/';
+			const update = vi.spyOn(window.location, PropertySymbol.setURL);
+
+			window.location.hash = 'test';
+
+			expect(update).toHaveBeenCalledExactlyOnceWith(window, 'https://example.com/#test');
+			expect(window.location.hash).toBe('#test');
+		});
+
+		it('Passes the window instead of the frame during hash navigation.', async () => {
+			const window = browserFrame.window;
+			browserFrame.url = 'https://example.com/';
+			const update = vi.spyOn(window.location, PropertySymbol.setURL);
+
+			await browserFrame.goto('#test');
+
+			expect(update).toHaveBeenCalledExactlyOnceWith(window, 'https://example.com/#test');
+			expect(window.location.hash).toBe('#test');
+		});
+
+		it('Passes the window instead of the frame during detached fallback navigation.', async () => {
+			const window = new Window();
+			const update = vi.spyOn(window.location, PropertySymbol.setURL);
+
+			window.location.href = HREF;
+			await window.happyDOM.waitUntilComplete();
+
+			expect(update).toHaveBeenCalledExactlyOnceWith(window, HREF);
+			expect(window.location.href).toBe(HREF);
+			await window.happyDOM.close();
+		});
+
+		for (const method of <const>['pushState', 'replaceState']) {
+			it(`Passes the window instead of the frame when calling history.${method}().`, () => {
+				const window = browserFrame.window;
+				browserFrame.url = 'https://example.com/';
+				const update = vi.spyOn(window.location, PropertySymbol.setURL);
+
+				window.history[method]({ test: true }, '', '/test');
+
+				expect(update).toHaveBeenCalledExactlyOnceWith(window, 'https://example.com/test');
+				expect(window.history.state).toEqual({ test: true });
+				expect(window.location.pathname).toBe('/test');
+			});
+		}
+
+		it('Passes the window instead of the frame during same-document history traversal.', async () => {
+			const window = browserFrame.window;
+			browserFrame.url = 'https://example.com/';
+			window.history.pushState(null, '', '/test');
+			const update = vi.spyOn(window.location, PropertySymbol.setURL);
+
+			await browserFrame.goBack();
+
+			expect(update).toHaveBeenCalledExactlyOnceWith(window, 'https://example.com/');
+			expect(window.location.pathname).toBe('/');
+		});
+
+		it('Passes the window instead of the frame when updating a redirected URL.', async () => {
+			const response = new browserFrame.window.Response('<body>Redirected</body>');
+			Object.defineProperties(response, {
+				url: { value: 'https://example.com/redirected' },
+				redirected: { value: true }
+			});
+			vi.spyOn(Fetch.prototype, 'send').mockResolvedValue(response);
+			const update = vi.spyOn(Location.prototype, PropertySymbol.setURL);
+
+			await browserFrame.goto('https://example.com/');
+
+			expect(update).toHaveBeenCalledExactlyOnceWith(
+				browserFrame.window,
+				'https://example.com/redirected'
+			);
+			expect(browserFrame.window.location.pathname).toBe('/redirected');
+			await browserFrame.page.close();
+		});
+
+		it('Rejects an update through the location of another frame.', () => {
+			const otherFrame = new BrowserFrame(browserFrame.page);
+			const window = browserFrame.window;
+			browserFrame.url = 'https://example.com/';
+			window[PropertySymbol.location] = otherFrame.window.location;
+
+			expect(() => window.history.pushState(null, '', '/test')).toThrow(
+				new window.Error('Failed to set URL. Window mismatch.')
+			);
+			expect(otherFrame.window.location.href).toBe('about:blank');
+		});
+	});
+
 	describe('get hash()', () => {
 		it('Returns the hash of the URL.', () => {
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 
@@ -37,6 +159,7 @@ describe('Location', () => {
 
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2'
 			);
 
@@ -74,6 +197,7 @@ describe('Location', () => {
 		it('Returns the host of the URL.', () => {
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 
@@ -92,6 +216,7 @@ describe('Location', () => {
 
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 
@@ -107,6 +232,7 @@ describe('Location', () => {
 		it('Returns the hostname of the URL.', () => {
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 
@@ -125,6 +251,7 @@ describe('Location', () => {
 
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 
@@ -138,14 +265,16 @@ describe('Location', () => {
 
 	describe('get href()', () => {
 		it('Returns the URL.', () => {
-			expect(new Location(browserFrame, 'about:blank').href).toBe('about:blank');
-			expect(new Location(browserFrame, HREF).href).toBe(HREF);
+			expect(new Location(browserFrame, browserFrame.window, 'about:blank').href).toBe(
+				'about:blank'
+			);
+			expect(new Location(browserFrame, browserFrame.window, HREF).href).toBe(HREF);
 		});
 	});
 
 	describe('set href()', () => {
 		it('Calls browserFrame.goto() to navigate to the URL.', () => {
-			const location = new Location(browserFrame, 'about:blank');
+			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 			let calledURL: string | null = null;
 			let calledOptions: IGoToOptions | undefined = undefined;
 
@@ -164,7 +293,7 @@ describe('Location', () => {
 		});
 
 		it('Handles promise rejections.', async () => {
-			const location = new Location(browserFrame, 'about:blank');
+			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 
 			vi.spyOn(browserFrame, 'goto').mockImplementation((): Promise<Response | null> => {
 				return Promise.reject(new Error('Test error'));
@@ -184,6 +313,7 @@ describe('Location', () => {
 		it('Returns the origin of the URL.', () => {
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 			expect(location.origin).toBe('https://localhost:8080');
@@ -194,6 +324,7 @@ describe('Location', () => {
 		it('Returns the pathname of the URL.', () => {
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 			expect(location.pathname).toBe('/some-path/');
@@ -211,6 +342,7 @@ describe('Location', () => {
 
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 
@@ -226,6 +358,7 @@ describe('Location', () => {
 		it('Returns the port of the URL.', () => {
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 			expect(location.port).toBe('8080');
@@ -243,6 +376,7 @@ describe('Location', () => {
 
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 
@@ -258,6 +392,7 @@ describe('Location', () => {
 		it('Returns the protocol of the URL.', () => {
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 			expect(location.protocol).toBe('https:');
@@ -275,6 +410,7 @@ describe('Location', () => {
 
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 
@@ -290,6 +426,7 @@ describe('Location', () => {
 		it('Returns the search of the URL.', () => {
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 			expect(location.search).toBe('?key=value&key2=value2');
@@ -307,6 +444,7 @@ describe('Location', () => {
 
 			const location = new Location(
 				browserFrame,
+				browserFrame.window,
 				'https://localhost:8080/some-path/?key=value&key2=value2#hash'
 			);
 
@@ -318,7 +456,7 @@ describe('Location', () => {
 
 	describe('replace()', () => {
 		it('Calls browserFrame.goto() to navigate to the URL.', () => {
-			const location = new Location(browserFrame, 'about:blank');
+			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 			let calledURL: string | null = null;
 			let calledOptions: IGoToOptions | undefined = undefined;
 
@@ -337,7 +475,7 @@ describe('Location', () => {
 		});
 
 		it('Handles promise rejections.', async () => {
-			const location = new Location(browserFrame, 'about:blank');
+			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 
 			vi.spyOn(browserFrame, 'goto').mockImplementation((): Promise<Response | null> => {
 				return Promise.reject(new Error('Test error'));
@@ -355,7 +493,7 @@ describe('Location', () => {
 
 	describe('assign()', () => {
 		it('Calls browserFrame.goto() to navigate to the URL.', () => {
-			const location = new Location(browserFrame, 'about:blank');
+			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 			let calledURL: string | null = null;
 			let calledOptions: IGoToOptions | undefined = undefined;
 
@@ -374,7 +512,7 @@ describe('Location', () => {
 		});
 
 		it('Handles promise rejections.', async () => {
-			const location = new Location(browserFrame, 'about:blank');
+			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 
 			vi.spyOn(browserFrame, 'goto').mockImplementation((): Promise<Response | null> => {
 				return Promise.reject(new Error('Test error'));
@@ -390,7 +528,7 @@ describe('Location', () => {
 		});
 
 		it('Accepts url as URL object.', () => {
-			const location = new Location(browserFrame, 'about:blank');
+			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 			let calledURL: string | null = null;
 
 			vi.spyOn(browserFrame, 'goto').mockImplementation(
@@ -407,7 +545,7 @@ describe('Location', () => {
 
 	describe('reload()', () => {
 		it('Reloads the page by calling browserFrame.goto() with the same URL.', () => {
-			const location = new Location(browserFrame, 'about:blank');
+			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 			let calledURL: string | null = null;
 			let calledOptions: IGoToOptions | undefined = undefined;
 
@@ -426,7 +564,7 @@ describe('Location', () => {
 		});
 
 		it('Handles promise rejections.', async () => {
-			const location = new Location(browserFrame, 'about:blank');
+			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 
 			vi.spyOn(browserFrame, 'goto').mockImplementation((): Promise<Response | null> => {
 				return Promise.reject(new Error('Test error'));

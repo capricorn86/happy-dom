@@ -144,7 +144,7 @@ export default class History {
 			scrollRestoration: history.currentItem.scrollRestoration
 		});
 
-		location[PropertySymbol.setURL](this.#browserFrame, history.currentItem.url);
+		location[PropertySymbol.setURL](this.#window, history.currentItem.url);
 	}
 
 	/**
@@ -183,7 +183,7 @@ export default class History {
 		});
 
 		if (url) {
-			location[PropertySymbol.setURL](this.#browserFrame, history.currentItem.url);
+			location[PropertySymbol.setURL](this.#window, history.currentItem.url);
 		}
 	}
 

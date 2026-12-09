@@ -71,7 +71,6 @@ export const mutationObservers = Symbol('mutationObservers');
 export const pointerCaptures = Symbol('pointerCaptures');
 export const opener = Symbol('opener');
 export const popup = Symbol('popup');
-export const postMessage = Symbol('postMessage');
 export const source = Symbol('source');
 export const windowAccess = Symbol('windowAccess');
 export const openedPages = Symbol('openedPages');

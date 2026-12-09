@@ -3,10 +3,9 @@ import { webcrypto } from 'crypto';
 import { TextEncoder, TextDecoder } from 'util';
 import Stream from 'stream';
 import { ReadableStream } from 'stream/web';
-import { URLSearchParams, URL as NodeJSURL } from 'url';
+import { URLSearchParams } from 'url';
 import VM from 'vm';
 import * as PropertySymbol from '../PropertySymbol.js';
-import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import type Animation from '../animation/Animation.js';
 import AnimationTimeline from '../animation/AnimationTimeline.js';
 import DocumentTimeline from '../animation/DocumentTimeline.js';
@@ -206,6 +205,7 @@ import XMLSerializer from '../xml-serializer/XMLSerializer.js';
 import type INodeJSGlobal from './INodeJSGlobal.js';
 import VMGlobalPropertyScript from './VMGlobalPropertyScript.js';
 import WindowPageOpenUtility from './WindowPageOpenUtility.js';
+import WindowPostMessageUtility from './WindowPostMessageUtility.js';
 import type { PerformanceObserverEntryList as IPerformanceObserverEntryList } from 'node:perf_hooks';
 import { PerformanceObserver, PerformanceEntry } from 'node:perf_hooks';
 import EventPhaseEnum from '../event/EventPhaseEnum.js';
@@ -908,7 +908,11 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 		this[PropertySymbol.sessionStorage] = new Storage();
 		this[PropertySymbol.localStorage] = new Storage();
 		this[PropertySymbol.cookieStore] = new CookieStore(PropertySymbol.illegalConstructor, this);
-		this[PropertySymbol.location] = new Location(this.#browserFrame, options?.url ?? 'about:blank');
+		this[PropertySymbol.location] = new Location(
+			this.#browserFrame,
+			this,
+			options?.url ?? 'about:blank'
+		);
 		this[PropertySymbol.history] = new History(this.#browserFrame, this);
 
 		if (options?.url) {
@@ -2845,76 +2849,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 */
 	public postMessage(message: unknown, targetOrigin = '*', _transfer?: unknown[]): void {
 		// TODO: Implement transfer.
-		this[PropertySymbol.postMessage](message, targetOrigin, this.#browserFrame);
-	}
-
-	/**
-	 * Posts a message with an explicit sender window.
-	 *
-	 * @see https://html.spec.whatwg.org/multipage/web-messaging.html#window-post-message-steps
-	 * @param message Message.
-	 * @param targetOrigin Target origin.
-	 * @param sourceFrame Source frame.
-	 */
-	public [PropertySymbol.postMessage](
-		message: unknown,
-		targetOrigin: string,
-		sourceFrame: IBrowserFrame
-	): void {
-		// TODO: Implement transfer.
-
-		if (this.closed) {
-			return;
-		}
-
-		// The source origin is read when posting, as the source frame may navigate to another origin before the message is dispatched.
-		const sourceOrigin = BrowserFrameURL.getOrigin(sourceFrame);
-		const serializedSourceOrigin = BrowserFrameURL.getSerializedOrigin(sourceFrame);
-		const targetOriginString = String(targetOrigin);
-		let parsedTargetOrigin: string | null = null;
-
-		if (targetOriginString === '/') {
-			parsedTargetOrigin = sourceOrigin;
-		} else if (targetOriginString !== '*') {
-			try {
-				parsedTargetOrigin = new NodeJSURL(targetOriginString).origin;
-			} catch {
-				throw new sourceFrame.window.DOMException(
-					`Failed to execute 'postMessage' on 'Window': Invalid target origin '${targetOriginString}' in a call to 'postMessage'.`,
-					DOMExceptionNameEnum.syntaxError
-				);
-			}
-		}
-
-		try {
-			JSON.stringify(message);
-		} catch (error) {
-			throw new sourceFrame.window.DOMException(
-				`Failed to execute 'postMessage' on 'Window': The provided message cannot be serialized.`,
-				DOMExceptionNameEnum.invalidStateError
-			);
-		}
-
-		this.setTimeout(() => {
-			// An opaque target origin from the URL is unique and never matches.
-			if (
-				this.closed ||
-				(parsedTargetOrigin !== null &&
-					(parsedTargetOrigin === 'null' ||
-						BrowserFrameURL.getOrigin(this.#browserFrame) !== parsedTargetOrigin))
-			) {
-				return;
-			}
-
-			this.dispatchEvent(
-				new MessageEvent('message', {
-					data: message,
-					origin: serializedSourceOrigin,
-					source: sourceFrame[PropertySymbol.windowAccess].getWindow(this),
-					lastEventId: ''
-				})
-			);
-		});
+		WindowPostMessageUtility.postMessage(this, this, message, targetOrigin);
 	}
 
 	/**

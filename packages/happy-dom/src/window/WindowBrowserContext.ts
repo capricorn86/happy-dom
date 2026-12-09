@@ -12,6 +12,7 @@ import type BrowserWindow from './BrowserWindow.js';
  * API for accessing the Browser in a Window context without exposing the Browser as accessible properties.
  *
  * The Browser should never be exposed to scripts, as the scripts could then manipulate it, which would lead to security issues.
+ * Browser frames must not be passed to methods on script-visible objects, as scripts can override those methods.
  */
 export default class WindowBrowserContext {
 	// Private fields and WeakMaps are used, as properties on the window can be read and modified by scripts.

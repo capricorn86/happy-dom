@@ -137,6 +137,16 @@ This is required for errors to be caught on process level when the setting `erro
 
 We should also aim to throw the same type of exceptions and messages as the browser. Trying to simulate the behavior in a browser and see what it throws is usually a good idea.
 
+## Security
+
+Happy DOM may be used to load untrusted HTML, so internal browser context must never be reachable from scripts running in a window. Note that a Node.js VM context is not a security sandbox (see [SECURITY.md](./SECURITY.md)), so this is defence in depth and not a guarantee.
+
+- Never pass browser context (e.g. `IBrowserFrame`, `IBrowserPage` or `IBrowserContext`) to an overridable method. Methods and properties keyed by a symbol (e.g. `[PropertySymbol.*]`) are overridable, as a script can get hold of the symbol by using `Object.getOwnPropertySymbols()`.
+- Don't trust values read from script-visible objects (e.g. `window.innerWidth` or methods on `Window`, `Location` and `Document`) in internal logic, as they can be overridden.
+- Store browser context in private fields (`#field`), WeakMaps or static utility classes. If a method needs the browser frame, pass the window and resolve the frame with `new WindowBrowserContext(window).getBrowserFrame()`. Verify that the window is still active (e.g. `frame.window === window`) when needed.
+- Never expose a window of another frame directly. Use `[PropertySymbol.windowAccess].getWindow()`, which returns a `BrowserWindowProxy` for cross-origin access. Check the origin at the time of access, as a frame may navigate to another origin.
+- Security fixes should include a test that simulates the attack, e.g. overriding a symbol-keyed method and asserting that it doesn't receive internal context.
+
 # Dependencies
 
 Happy DOM aims at being lightweight and fast, so we try to minimize the number of dependencies. We only use dependencies that are necessary for the functionality of the library. If you want to add a dependency, please make sure to justify why it is necessary and how it will benefit the library.

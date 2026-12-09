@@ -7,6 +7,7 @@ import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import WindowBrowserContext from './WindowBrowserContext.js';
 import BrowserFrameNavigator from '../browser/utilities/BrowserFrameNavigator.js';
+import WindowPostMessageUtility from './WindowPostMessageUtility.js';
 
 // Same-origin access is forwarded to the current window, so the proxy has the same type as a window.
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/naming-convention
@@ -222,7 +223,12 @@ class BrowserWindowProxy {
 		if (!sourceFrame) {
 			return;
 		}
-		this.#targetFrame.window[PropertySymbol.postMessage](message, targetOrigin, sourceFrame);
+		WindowPostMessageUtility.postMessage(
+			this.#targetFrame.window,
+			this.#sourceWindow,
+			message,
+			targetOrigin
+		);
 	}
 
 	/**
