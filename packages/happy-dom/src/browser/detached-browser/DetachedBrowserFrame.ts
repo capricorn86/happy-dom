@@ -31,7 +31,8 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 	public [PropertySymbol.windowAccess]: BrowserFrameWindowAccess = new BrowserFrameWindowAccess(
 		this
 	);
-	public [PropertySymbol.opener]: DetachedBrowserFrame | null = null;
+	public [PropertySymbol.openerFrame]: DetachedBrowserFrame | null = null;
+	public [PropertySymbol.opener] = false;
 	public [PropertySymbol.openedPages]: DetachedBrowserPage[] = [];
 
 	/**

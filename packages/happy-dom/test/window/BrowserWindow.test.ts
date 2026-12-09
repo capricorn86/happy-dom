@@ -3050,6 +3050,43 @@ describe('BrowserWindow', () => {
 			await browser.close();
 		});
 
+		it('Returns a closed window as opener when the opener has been closed.', async () => {
+			browserFrame.url = 'https://localhost:8080/';
+			const popup = <BrowserWindow>window.open('', 'popup-name');
+			const popupFrame = browser.defaultContext.pages.at(-1)!.mainFrame;
+			const fetchSpy = vi.spyOn(Fetch.prototype, 'send');
+
+			await browserPage.close();
+
+			const opener = popup.opener!;
+
+			expect(popupFrame[PropertySymbol.opener]).toBe(true);
+			// The proxy is compared with "===", as "expect()" would access properties that are blocked on a closed window.
+			expect(opener === null).toBe(false);
+			expect(popup.opener === opener).toBe(true);
+			expect(opener.closed).toBe(true);
+			expect(opener.window === opener).toBe(true);
+			expect(opener.self === opener).toBe(true);
+			expect(opener.frames === opener).toBe(true);
+			expect(opener.parent).toBe(null);
+			expect(opener.top).toBe(null);
+			expect(opener.opener).toBe(null);
+			expect(opener.document).toBe(undefined);
+			expect(() => opener.focus()).not.toThrow();
+			expect(() => opener.blur()).not.toThrow();
+			expect(() => opener.close()).not.toThrow();
+			expect(() => opener.postMessage('message', '*')).not.toThrow();
+			expect(() => (opener.location.href = 'https://localhost:8080/page.html')).not.toThrow();
+			expect(() => ((<{ test?: boolean }>(<unknown>opener)).test = true)).toThrowError(
+				expect.objectContaining({ name: 'SecurityError' })
+			);
+
+			await browser.waitUntilComplete();
+
+			expect(fetchSpy).not.toHaveBeenCalled();
+			expect(popup.closed).toBe(false);
+		});
+
 		describe('Named targets', () => {
 			const mockResponse = (): void => {
 				vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (
@@ -3137,6 +3174,60 @@ describe('BrowserWindow', () => {
 
 				expect(browser.defaultContext.pages.length).toBe(pageCount);
 				expect(popupFrame.url).toBe('https://localhost:8080/page.html');
+			});
+
+			it('Navigates a popup with a matching name opened by a popup after the opener of the popup has been closed.', async () => {
+				mockResponse();
+				browserFrame.url = 'https://localhost:8080/';
+				window.open('', 'popup-name');
+				const popupFrame = browser.defaultContext.pages.at(-1)!.mainFrame;
+				popupFrame.url = 'https://localhost:8080/popup';
+				popupFrame.window.open('', 'child-popup-name');
+				const childPopupFrame = browser.defaultContext.pages.at(-1)!.mainFrame;
+				childPopupFrame.url = 'https://localhost:8080/child-popup';
+
+				await browserPage.close();
+				const pageCount = browser.defaultContext.pages.length;
+
+				popupFrame.window.open('/page.html', 'child-popup-name');
+				await browser.waitUntilComplete();
+
+				expect(childPopupFrame.url).toBe('https://localhost:8080/page.html');
+				expect(browser.defaultContext.pages.length).toBe(pageCount);
+			});
+
+			it('Navigates the same-origin opener of a popup with a matching name.', async () => {
+				mockResponse();
+				browserFrame.url = 'https://localhost:8080/';
+				window.name = 'opener-name';
+				window.open('', 'popup-name');
+				const popupFrame = browser.defaultContext.pages.at(-1)!.mainFrame;
+				popupFrame.url = 'https://localhost:8080/popup';
+				const pageCount = browser.defaultContext.pages.length;
+
+				popupFrame.window.open('/page.html', 'opener-name');
+				await browser.waitUntilComplete();
+
+				expect(browserFrame.url).toBe('https://localhost:8080/page.html');
+				expect(browser.defaultContext.pages.length).toBe(pageCount);
+			});
+
+			it('Navigates a same-origin popup with a matching name that was opened by the same opener.', async () => {
+				mockResponse();
+				browserFrame.url = 'https://localhost:8080/';
+				window.open('', 'first-name');
+				const firstFrame = browser.defaultContext.pages.at(-1)!.mainFrame;
+				window.open('', 'second-name');
+				const secondFrame = browser.defaultContext.pages.at(-1)!.mainFrame;
+				firstFrame.url = 'https://localhost:8080/first';
+				secondFrame.url = 'https://localhost:8080/second';
+				const pageCount = browser.defaultContext.pages.length;
+
+				firstFrame.window.open('/page.html', 'second-name');
+				await browser.waitUntilComplete();
+
+				expect(secondFrame.url).toBe('https://localhost:8080/page.html');
+				expect(browser.defaultContext.pages.length).toBe(pageCount);
 			});
 
 			it(`Doesn't navigate a frame with a matching name in a page that isn't linked through an opener, even if it is same-origin.`, async () => {

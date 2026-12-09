@@ -15,6 +15,10 @@ interface BrowserWindowProxy extends BrowserWindow {}
 
 /**
  * Stable window reference that checks the current origins on every access.
+ *
+ * A closed target is treated as cross-origin, so only the properties of a closed window proxy are exposed.
+ *
+ * @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-parent
  */
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 class BrowserWindowProxy {
@@ -161,6 +165,9 @@ class BrowserWindowProxy {
 	 * @returns Top.
 	 */
 	public get top(): BrowserWindow {
+		if (this.#targetFrame.closed) {
+			return <BrowserWindow>(<unknown>null);
+		}
 		return this.#targetFrame.page.mainFrame[PropertySymbol.windowAccess].getWindow(
 			this.#sourceWindow
 		);
@@ -172,6 +179,9 @@ class BrowserWindowProxy {
 	 * @returns Parent.
 	 */
 	public get parent(): BrowserWindow {
+		if (this.#targetFrame.closed) {
+			return <BrowserWindow>(<unknown>null);
+		}
 		return (this.#targetFrame.parentFrame || this.#targetFrame)[
 			PropertySymbol.windowAccess
 		].getWindow(this.#sourceWindow);
@@ -183,8 +193,11 @@ class BrowserWindowProxy {
 	 * @returns Opener.
 	 */
 	public get opener(): BrowserWindow | null {
+		if (this.#targetFrame.closed || !this.#targetFrame[PropertySymbol.opener]) {
+			return null;
+		}
 		return (
-			this.#targetFrame[PropertySymbol.opener]?.[PropertySymbol.windowAccess].getWindow(
+			this.#targetFrame[PropertySymbol.openerFrame]?.[PropertySymbol.windowAccess].getWindow(
 				this.#sourceWindow
 			) || null
 		);
@@ -194,21 +207,27 @@ class BrowserWindowProxy {
 	 * Shifts focus away from the window.
 	 */
 	public blur(): void {
-		this.#targetFrame.window.blur();
+		if (!this.#targetFrame.closed) {
+			this.#targetFrame.window.blur();
+		}
 	}
 
 	/**
 	 * Gives focus to the window.
 	 */
 	public focus(): void {
-		this.#targetFrame.window.focus();
+		if (!this.#targetFrame.closed) {
+			this.#targetFrame.window.focus();
+		}
 	}
 
 	/**
 	 * Closes the window.
 	 */
 	public close(): void {
-		this.#targetFrame.window.close();
+		if (!this.#targetFrame.closed) {
+			this.#targetFrame.window.close();
+		}
 	}
 
 	/**
@@ -220,7 +239,7 @@ class BrowserWindowProxy {
 	 */
 	public postMessage(message: unknown, targetOrigin = '*', _transfer?: unknown[]): void {
 		const sourceFrame = this.#getSourceFrame();
-		if (!sourceFrame) {
+		if (!sourceFrame || this.#targetFrame.closed) {
 			return;
 		}
 		WindowPostMessageUtility.postMessage(

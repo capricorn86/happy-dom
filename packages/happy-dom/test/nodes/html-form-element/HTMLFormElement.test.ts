@@ -995,6 +995,58 @@ describe('HTMLFormElement', () => {
 			expect(newPage.mainFrame.document.body.innerHTML).toBe('Test');
 		});
 
+		it(`Doesn't set an opener when target is "_blank".`, () => {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() => new Promise(() => {}));
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			page.mainFrame.document.write(`<form action="/page" target="_blank"></form>`);
+
+			(<HTMLFormElement>page.mainFrame.document.querySelector('form')).submit();
+
+			const newWindow = page.context.pages[1].mainFrame.window;
+			expect(newWindow.opener).toBeNull();
+		});
+
+		it(`Sets an opener when target is "_blank" and "rel" contains "opener".`, () => {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() => new Promise(() => {}));
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			page.mainFrame.document.write(`<form action="/page" target="_blank" rel="opener"></form>`);
+
+			(<HTMLFormElement>page.mainFrame.document.querySelector('form')).submit();
+
+			const newWindow = page.context.pages[1].mainFrame.window;
+			expect(newWindow.opener.document).toBe(page.mainFrame.document);
+		});
+
+		it(`Doesn't send or set a referrer when "rel" contains "noreferrer".`, async () => {
+			let request: Request | null = null;
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
+				request = this.request;
+				return Promise.resolve(<Response>{
+					url: request?.url,
+					text: () => Promise.resolve('<html><body>Test</body></html>')
+				});
+			});
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://opener.example/';
+			page.mainFrame.document.write(
+				`<form action="/page" target="_blank" rel="noreferrer opener"></form>`
+			);
+
+			(<HTMLFormElement>page.mainFrame.document.querySelector('form')).submit();
+
+			const newPage = page.context.pages[1];
+			await newPage.waitForNavigation();
+
+			expect(newPage.mainFrame.window.opener).toBeNull();
+			expect((<Request>(<unknown>request)).referrer).toBe('');
+			expect(newPage.mainFrame.document.referrer).toBe('');
+		});
+
 		it(`Uses "action" from button when "formaction" is set as an attribute on the button.`, async () => {
 			let request: Request | null = null;
 

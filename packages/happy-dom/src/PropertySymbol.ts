@@ -70,6 +70,7 @@ export const windowResizeListener = Symbol('windowResizeListener');
 export const mutationObservers = Symbol('mutationObservers');
 export const pointerCaptures = Symbol('pointerCaptures');
 export const opener = Symbol('opener');
+export const openerFrame = Symbol('openerFrame');
 export const popup = Symbol('popup');
 export const source = Symbol('source');
 export const windowAccess = Symbol('windowAccess');

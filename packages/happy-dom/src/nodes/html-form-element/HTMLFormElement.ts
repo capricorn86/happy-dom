@@ -673,10 +673,14 @@ export default class HTMLFormElement extends HTMLElement {
 		}
 
 		const isNewPage = !targetFrame;
+		const { noopener, noreferrer } = BrowserFrameTargetUtility.getLinkFeatures(
+			this.relList,
+			target
+		);
 
 		if (!targetFrame) {
 			targetFrame = BrowserPageFactory.createBlankPage(browserFrame, {
-				noreferrer: this.relList.contains('noreferrer') || this.relList.contains('noopener')
+				noreferrer: noopener
 			}).mainFrame;
 		}
 
@@ -698,7 +702,8 @@ export default class HTMLFormElement extends HTMLElement {
 			url: url.href,
 			formData: method === 'get' ? undefined : formData,
 			goToOptions: {
-				referrer: BrowserFrameURL.getSerializedOrigin(browserFrame)
+				referrer: noreferrer ? undefined : BrowserFrameURL.getSerializedOrigin(browserFrame),
+				referrerPolicy: noreferrer ? 'no-referrer' : undefined
 			}
 		}).catch((error) => browserFrame.page.console.error(error));
 

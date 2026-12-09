@@ -70,7 +70,7 @@ describe('BrowserFrameURL', () => {
 			const popupPage = browser.newPage();
 			const popupFrame = popupPage.mainFrame;
 
-			popupFrame[PropertySymbol.opener] = page.mainFrame;
+			popupFrame[PropertySymbol.openerFrame] = page.mainFrame;
 
 			page.mainFrame[PropertySymbol.openedPages].push(popupPage);
 

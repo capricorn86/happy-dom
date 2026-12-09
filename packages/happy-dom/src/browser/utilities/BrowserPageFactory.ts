@@ -14,7 +14,7 @@ export default class BrowserPageFactory {
 	 * @param openerFrame Opener frame.
 	 * @param [options] Options.
 	 * @param [options.popup] True if the page is a popup.
-	 * @param [options.noreferrer] True if the page should not refer to the opener.
+	 * @param [options.noreferrer] True if the page should not refer to the opener (set for both "noopener" and "noreferrer").
 	 * @returns Frame.
 	 */
 	public static createBlankPage(
@@ -28,9 +28,10 @@ export default class BrowserPageFactory {
 		const frame = page.mainFrame;
 
 		frame.page[PropertySymbol.popup] = options?.popup ?? false;
+		frame[PropertySymbol.openerFrame] = openerFrame;
+		frame[PropertySymbol.opener] = !options?.noreferrer;
 
-		if (!options?.noreferrer) {
-			frame[PropertySymbol.opener] = openerFrame;
+		if (frame[PropertySymbol.opener]) {
 			frame[PropertySymbol.history].currentItem.documentState.inheritedOrigin =
 				BrowserFrameURL.getOrigin(openerFrame);
 			openerFrame[PropertySymbol.openedPages].push(page);

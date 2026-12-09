@@ -97,8 +97,8 @@ export default class BrowserFrameFactory {
 	 * @param frame
 	 */
 	private static removeFromOpener(frame: IBrowserFrame): void {
-		if (frame[PropertySymbol.opener]) {
-			const opener = frame[PropertySymbol.opener];
+		if (frame[PropertySymbol.openerFrame]) {
+			const opener = frame[PropertySymbol.openerFrame];
 			if (opener) {
 				const index = opener[PropertySymbol.openedPages].findIndex(
 					(page) => page.mainFrame === frame
@@ -129,13 +129,8 @@ export default class BrowserFrameFactory {
 			frame[PropertySymbol.listeners].navigation = [];
 		}
 
-		for (const page of frame[PropertySymbol.openedPages]) {
-			page.mainFrame[PropertySymbol.opener] = null;
-		}
-
 		frame.childFrames.length = 0;
-		frame[PropertySymbol.opener] = null;
+		frame[PropertySymbol.openerFrame] = null;
 		frame[PropertySymbol.openedPages].length = 0;
-		frame[PropertySymbol.windowAccess].clear();
 	}
 }

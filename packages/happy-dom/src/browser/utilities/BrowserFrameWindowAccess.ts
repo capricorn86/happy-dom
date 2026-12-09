@@ -36,13 +36,4 @@ export default class BrowserFrameWindowAccess {
 		}
 		return window;
 	}
-
-	/**
-	 * Clears cached window objects.
-	 *
-	 * Should only be called when the frame is destroyed. Proxies must survive navigation.
-	 */
-	public clear(): void {
-		this.windows = new WeakMap();
-	}
 }

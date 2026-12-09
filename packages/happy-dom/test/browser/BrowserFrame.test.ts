@@ -343,6 +343,40 @@ Task #1
 	});
 
 	describe('goto()', () => {
+		it(`Doesn't read overridable properties of the previous window after the history has changed origin.`, async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://parent.example/';
+			const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			frame.url = 'https://child.example/';
+			const childWindow = frame.window;
+			let parentDocument: unknown = null;
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(() =>
+				Promise.resolve(new page.mainFrame.window.Response('<body>Page</body>'))
+			);
+
+			// The previous window would be given the origin of the new document if these were read during navigation.
+			for (const property of ['innerWidth', 'innerHeight', 'devicePixelRatio']) {
+				Object.defineProperty(childWindow, property, {
+					configurable: true,
+					get: () => {
+						try {
+							parentDocument = childWindow.parent.document;
+						} catch {
+							// Ignore
+						}
+						return 1;
+					}
+				});
+			}
+
+			await frame.goto('https://parent.example/page');
+
+			expect(parentDocument).toBeNull();
+
+			await browser.close();
+		});
+
 		describe('Ancestor windows', () => {
 			const mockFetch = (window: BrowserWindow, finalURL?: string): void => {
 				vi.spyOn(Fetch.prototype, 'send').mockImplementation(() => {
@@ -1246,7 +1280,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1257,6 +1291,25 @@ Task #1
 			expect(response).toBeNull();
 			expect(childPage.mainFrame.url).toBe('about:blank');
 			expect(childPage.mainFrame.window === oldWindow).toBe(true);
+		});
+
+		it(`Doesn't navigate a popup opened with "noopener" to a different origin from its creator if the setting "navigation.crossOriginPolicy" is set to "${BrowserNavigationCrossOriginPolicyEnum.sameOrigin}".`, async () => {
+			const send = vi.spyOn(Fetch.prototype, 'send');
+			const browser = new Browser({
+				settings: {
+					navigation: {
+						crossOriginPolicy: BrowserNavigationCrossOriginPolicyEnum.sameOrigin
+					}
+				}
+			});
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://github.com';
+
+			page.mainFrame.window.open('http://localhost:9999', '_blank', 'noopener');
+			await browser.waitUntilComplete();
+
+			expect(send).not.toHaveBeenCalled();
+			expect(browser.defaultContext.pages[1].mainFrame.url).toBe('about:blank');
 		});
 
 		it(`Navigates a popup with the same origin as its parent if the setting "navigation.crossOriginPolicy" is set to "${BrowserNavigationCrossOriginPolicyEnum.sameOrigin}".`, async () => {
@@ -1276,7 +1329,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1426,7 +1479,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1455,7 +1508,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1484,7 +1537,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1511,7 +1564,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1615,7 +1668,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1640,7 +1693,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1649,6 +1702,24 @@ Task #1
 			expect(response).toBeNull();
 			expect(childPage.mainFrame.url).toBe('about:blank');
 			expect(childPage.mainFrame.window === oldWindow).toBe(true);
+		});
+
+		it(`Doesn't navigate child pages opened with "noopener" if the setting "navigation.disableChildPageNavigation" is set to "true".`, async () => {
+			const send = vi.spyOn(Fetch.prototype, 'send');
+			const browser = new Browser({
+				settings: {
+					navigation: {
+						disableChildPageNavigation: true
+					}
+				}
+			});
+			const page = browser.newPage();
+
+			page.mainFrame.window.open('http://localhost:9999', '_blank', 'noopener');
+			await browser.waitUntilComplete();
+
+			expect(send).not.toHaveBeenCalled();
+			expect(browser.defaultContext.pages[1].mainFrame.url).toBe('about:blank');
 		});
 
 		it(`Doesn't navigate the main frame if the setting "navigation.disableMainFrameNavigation" is set to "true".`, async () => {

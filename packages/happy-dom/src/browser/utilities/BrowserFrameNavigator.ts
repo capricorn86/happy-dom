@@ -47,7 +47,10 @@ export default class BrowserFrameNavigator {
 	}): Promise<Response | null> {
 		const { windowClass, frame, url, formData, method, goToOptions, historyItem } = options;
 		const exceptionObserver = frame.page.context.browser[PropertySymbol.exceptionObserver];
-		const referrer = goToOptions?.referrer || BrowserFrameURL.getSerializedOrigin(frame);
+		const referrer =
+			goToOptions?.referrerPolicy === 'no-referrer'
+				? ''
+				: goToOptions?.referrer || BrowserFrameURL.getSerializedOrigin(frame);
 		const targetURL = BrowserFrameURL.getRelativeURL(frame, url);
 		const targetURLWithoutHash = new URL(targetURL.href.split('#')[0]);
 		const currentURL = new URL(frame.url);
@@ -172,7 +175,7 @@ export default class BrowserFrameNavigator {
 		// The name of a top-level frame is only kept for documents of the same origin, unless it is a popup with an opener.
 		// This prevents sites from sharing data through the name.
 		// @see https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
-		const isNameShared = !!frame.parentFrame || !!frame[PropertySymbol.opener];
+		const isNameShared = !!frame.parentFrame || frame[PropertySymbol.opener];
 
 		if (historyItem) {
 			// The new document is shared by all items of the entry's document state.
@@ -199,17 +202,15 @@ export default class BrowserFrameNavigator {
 		}
 
 		// Store current Window state
+		// Nothing should be read from the previous window here, as scripts may have overridden its properties and the history now describes the new document.
+		// Script code running at this point would be given the origin of the new document while the previous window is still active.
 		const previousWindow = window;
 		const previousAsyncTaskManager = frame[PropertySymbol.asyncTaskManager];
-		const width = previousWindow.innerWidth;
-		const height = previousWindow.innerHeight;
-		const devicePixelRatio = previousWindow.devicePixelRatio;
 
 		// Create new Window
 		frame[PropertySymbol.asyncTaskManager] = new AsyncTaskManager(frame);
-		window = new windowClass(frame, { url: targetURL.href, width, height });
+		window = new windowClass(frame, { url: targetURL.href });
 		(<BrowserWindow>frame.window) = window;
-		(<number>window.devicePixelRatio) = devicePixelRatio;
 
 		if (exceptionObserver) {
 			exceptionObserver.observe(window);
@@ -322,6 +323,10 @@ export default class BrowserFrameNavigator {
 			throw error;
 		}
 
+		// The position set when opening a popup is kept if a redirect replaces the window.
+		// It's read before the check below and before the history is changed, as scripts may have overridden the properties and could navigate the frame.
+		const { screenLeft, screenX, screenTop, screenY } = window;
+
 		// A newer navigation, history traversal or the destruction of the frame has replaced the window of this navigation.
 		// The response should then not modify the history or be written to a document this navigation doesn't own.
 		if (frame.closed || frame.window !== window) {
@@ -343,17 +348,12 @@ export default class BrowserFrameNavigator {
 			if (previousOrigin !== BrowserFrameURL.getOrigin(frame)) {
 				// References to the provisional document's window must not expose the redirected document.
 				const redirectedWindow = frame.window;
-				window = new windowClass(frame, {
-					url: response.url,
-					width: redirectedWindow.innerWidth,
-					height: redirectedWindow.innerHeight
-				});
+				window = new windowClass(frame, { url: response.url });
 				(<BrowserWindow>frame.window) = window;
-				(<number>window.devicePixelRatio) = redirectedWindow.devicePixelRatio;
-				(<number>window.screenLeft) = redirectedWindow.screenLeft;
-				(<number>window.screenX) = redirectedWindow.screenX;
-				(<number>window.screenTop) = redirectedWindow.screenTop;
-				(<number>window.screenY) = redirectedWindow.screenY;
+				(<number>window.screenLeft) = screenLeft;
+				(<number>window.screenX) = screenX;
+				(<number>window.screenTop) = screenTop;
+				(<number>window.screenY) = screenY;
 				window.document[PropertySymbol.referrer] = referrer;
 				if (!isNameShared) {
 					history.currentItem.documentState.name = '';

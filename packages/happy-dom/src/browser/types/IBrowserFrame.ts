@@ -26,7 +26,10 @@ export default interface IBrowserFrame {
 	[PropertySymbol.asyncTaskManager]: AsyncTaskManager;
 	[PropertySymbol.listeners]: { navigation: Array<() => void> };
 	[PropertySymbol.windowAccess]: BrowserFrameWindowAccess;
-	[PropertySymbol.opener]: IBrowserFrame | null;
+	// The frame that opened this page. It is kept when the page shouldn't have access to it (e.g. "noopener"), so that navigation restrictions and close() still apply.
+	[PropertySymbol.openerFrame]: IBrowserFrame | null;
+	// True if the page should have access to "openerFrame" (e.g. "window.opener" and named targets).
+	[PropertySymbol.opener]: boolean;
 	[PropertySymbol.openedPages]: IBrowserPage[];
 
 	/**

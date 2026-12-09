@@ -468,6 +468,46 @@ describe('HTMLAreaElement', () => {
 			expect(newWindow.closed).toBe(true);
 		});
 
+		it(`Opens target "_blank" without an opener.`, () => {
+			const browser = new Browser();
+			const window = browser.newPage().mainFrame.window;
+			const open = vi.spyOn(window, 'open').mockReturnValue(null);
+			const element = <HTMLAreaElement>window.document.createElement('area');
+			element.href = 'https://www.example.com';
+			element.target = '_blank';
+
+			element.dispatchEvent(new PointerEvent('click'));
+
+			expect(open).toHaveBeenCalledWith('https://www.example.com/', '_blank', 'noopener');
+		});
+
+		it(`Opens target "_blank" with an opener when "rel" contains "opener".`, () => {
+			const browser = new Browser();
+			const window = browser.newPage().mainFrame.window;
+			const open = vi.spyOn(window, 'open').mockReturnValue(null);
+			const element = <HTMLAreaElement>window.document.createElement('area');
+			element.href = 'https://www.example.com';
+			element.target = '_blank';
+			element.rel = 'opener';
+
+			element.dispatchEvent(new PointerEvent('click'));
+
+			expect(open).toHaveBeenCalledWith('https://www.example.com/', '_blank', '');
+		});
+
+		it('Handles "noreferrer" set in the "rel" attribute.', () => {
+			const browser = new Browser();
+			const window = browser.newPage().mainFrame.window;
+			const open = vi.spyOn(window, 'open').mockReturnValue(null);
+			const element = <HTMLAreaElement>window.document.createElement('area');
+			element.href = 'https://www.example.com';
+			element.rel = 'noreferrer';
+
+			element.dispatchEvent(new PointerEvent('click'));
+
+			expect(open).toHaveBeenCalledWith('https://www.example.com/', '_self', 'noreferrer,noopener');
+		});
+
 		it('Navigates the browser when a "click" event is dispatched on an element, even if the element is not connected to DOM.', async () => {
 			const browser = new Browser();
 			const page = browser.newPage();

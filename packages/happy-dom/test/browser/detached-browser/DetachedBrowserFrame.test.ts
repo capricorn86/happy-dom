@@ -558,7 +558,7 @@ describe('DetachedBrowserFrame', () => {
 			);
 			const page = browser.defaultContext.pages[0];
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -591,7 +591,7 @@ describe('DetachedBrowserFrame', () => {
 			);
 			const page = browser.defaultContext.pages[0];
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 
 			const oldWindow = childPage.mainFrame.window;
@@ -651,7 +651,7 @@ describe('DetachedBrowserFrame', () => {
 			);
 			const page = browser.defaultContext.pages[0];
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -683,7 +683,7 @@ describe('DetachedBrowserFrame', () => {
 			);
 			const page = browser.defaultContext.pages[0];
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -715,7 +715,7 @@ describe('DetachedBrowserFrame', () => {
 			);
 			const page = browser.defaultContext.pages[0];
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -745,7 +745,7 @@ describe('DetachedBrowserFrame', () => {
 			);
 			const page = browser.defaultContext.pages[0];
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -861,7 +861,7 @@ describe('DetachedBrowserFrame', () => {
 			);
 			const page = browser.defaultContext.pages[0];
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -889,7 +889,7 @@ describe('DetachedBrowserFrame', () => {
 			);
 			const page = browser.defaultContext.pages[0];
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.opener] = page.mainFrame;
+			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 

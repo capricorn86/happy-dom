@@ -1,6 +1,7 @@
 import type IBrowserFrame from '../types/IBrowserFrame.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
 import BrowserFrameURL from './BrowserFrameURL.js';
+import type DOMTokenList from '../../dom/DOMTokenList.js';
 
 /**
  * Browser frame target utility.
@@ -30,10 +31,45 @@ export default class BrowserFrameTargetUtility {
 				return null;
 		}
 
+		// Pages connected by openers form a group, which is searched from the page that opened the others.
+		// A closed opener no longer has any opened pages, so the search starts below it.
+		let rootFrame = sourceFrame.page.mainFrame;
+		while (
+			rootFrame[PropertySymbol.opener] &&
+			rootFrame[PropertySymbol.openerFrame] &&
+			!rootFrame[PropertySymbol.openerFrame].closed
+		) {
+			rootFrame = rootFrame[PropertySymbol.openerFrame].page.mainFrame;
+		}
+
 		return (
 			this.findChild(sourceFrame, sourceFrame.page.mainFrame, target) ??
-			this.findOpenedPage(sourceFrame, sourceFrame.page.mainFrame, target)
+			this.findOpenedPage(sourceFrame, rootFrame, target)
 		);
+	}
+
+	/**
+	 * Returns the opener and referrer rules for following a hyperlink or submitting a form.
+	 *
+	 * Links and forms targeting "_blank" have no opener, unless the "opener" link type is set.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/links.html#get-an-element's-noopener
+	 * @param relList Link types of the element.
+	 * @param target Target name or keyword.
+	 * @returns Features.
+	 */
+	public static getLinkFeatures(
+		relList: DOMTokenList,
+		target: string
+	): { noopener: boolean; noreferrer: boolean } {
+		const noreferrer = relList.contains('noreferrer');
+		return {
+			noopener:
+				noreferrer ||
+				relList.contains('noopener') ||
+				(!relList.contains('opener') && target.toLowerCase() === '_blank'),
+			noreferrer
+		};
 	}
 
 	/**
@@ -49,7 +85,7 @@ export default class BrowserFrameTargetUtility {
 		frame: IBrowserFrame,
 		name: string
 	): IBrowserFrame | null {
-		if (this.isFamiliar(sourceFrame, frame, name)) {
+		if (this.isNamedAndFamiliar(sourceFrame, frame, name)) {
 			return frame;
 		}
 
@@ -76,7 +112,7 @@ export default class BrowserFrameTargetUtility {
 		frame: IBrowserFrame,
 		name: string
 	): IBrowserFrame | null {
-		if (this.isFamiliar(sourceFrame, frame, name)) {
+		if (this.isNamedAndFamiliar(sourceFrame, frame, name)) {
 			return frame;
 		}
 
@@ -98,13 +134,14 @@ export default class BrowserFrameTargetUtility {
 	}
 
 	/**
-	 * Checks if the source frame is familiar with the given frame and name.
+	 * Checks if the target frame has the given name and the source frame is familiar with it.
 	 *
 	 * @param sourceFrame Source frame.
 	 * @param targetFrame Target frame.
 	 * @param name Name of the target frame.
+	 * @returns True if the target frame matches.
 	 */
-	private static isFamiliar(
+	private static isNamedAndFamiliar(
 		sourceFrame: IBrowserFrame,
 		targetFrame: IBrowserFrame,
 		name: string
@@ -112,9 +149,36 @@ export default class BrowserFrameTargetUtility {
 		return (
 			!targetFrame.closed &&
 			targetFrame[PropertySymbol.history].currentItem.documentState.name === name &&
-			(targetFrame.page.mainFrame === sourceFrame.page.mainFrame ||
-				BrowserFrameURL.getOrigin(targetFrame) === BrowserFrameURL.getOrigin(sourceFrame) ||
-				targetFrame[PropertySymbol.opener]?.page.mainFrame === sourceFrame.page.mainFrame)
+			this.isFamiliar(sourceFrame, targetFrame)
 		);
+	}
+
+	/**
+	 * Checks if the source frame is familiar with the target frame.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/document-sequences.html#familiar-with
+	 * @param sourceFrame Source frame.
+	 * @param targetFrame Target frame.
+	 * @returns True if familiar.
+	 */
+	private static isFamiliar(sourceFrame: IBrowserFrame, targetFrame: IBrowserFrame): boolean {
+		if (
+			targetFrame.page.mainFrame === sourceFrame.page.mainFrame ||
+			BrowserFrameURL.isSameOriginFrame(sourceFrame, targetFrame)
+		) {
+			return true;
+		}
+
+		for (let ancestor = targetFrame.parentFrame; ancestor; ancestor = ancestor.parentFrame) {
+			if (BrowserFrameURL.isSameOriginFrame(sourceFrame, ancestor)) {
+				return true;
+			}
+		}
+
+		const opener =
+			targetFrame.page.mainFrame === targetFrame &&
+			targetFrame[PropertySymbol.opener] &&
+			targetFrame[PropertySymbol.openerFrame];
+		return !!opener && !opener.closed && this.isFamiliar(sourceFrame, opener);
 	}
 }

@@ -29,7 +29,8 @@ export default class BrowserFrame implements IBrowserFrame {
 	public [PropertySymbol.windowAccess]: BrowserFrameWindowAccess = new BrowserFrameWindowAccess(
 		this
 	);
-	public [PropertySymbol.opener]: BrowserFrame | null = null;
+	public [PropertySymbol.openerFrame]: BrowserFrame | null = null;
+	public [PropertySymbol.opener] = false;
 	public [PropertySymbol.openedPages]: BrowserPage[] = [];
 
 	/**

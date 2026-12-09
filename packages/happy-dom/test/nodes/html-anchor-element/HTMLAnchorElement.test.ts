@@ -546,6 +546,33 @@ describe('HTMLAnchorElement', () => {
 			expect(newWindow.document.body.innerHTML).toBe('Test');
 		});
 
+		it(`Opens target "_blank" without an opener.`, () => {
+			const browser = new Browser();
+			const window = browser.newPage().mainFrame.window;
+			const open = vi.spyOn(window, 'open').mockReturnValue(null);
+			const element = <HTMLAnchorElement>window.document.createElement('a');
+			element.href = 'https://www.example.com';
+			element.target = '_blank';
+
+			element.dispatchEvent(new MouseEvent('click'));
+
+			expect(open).toHaveBeenCalledWith('https://www.example.com/', '_blank', 'noopener');
+		});
+
+		it(`Opens target "_blank" with an opener when "rel" contains "opener".`, () => {
+			const browser = new Browser();
+			const window = browser.newPage().mainFrame.window;
+			const open = vi.spyOn(window, 'open').mockReturnValue(null);
+			const element = <HTMLAnchorElement>window.document.createElement('a');
+			element.href = 'https://www.example.com';
+			element.target = '_blank';
+			element.rel = 'opener';
+
+			element.dispatchEvent(new MouseEvent('click'));
+
+			expect(open).toHaveBeenCalledWith('https://www.example.com/', '_blank', '');
+		});
+
 		it('Handles "noopener" and "noreferrer" set in the "rel" attribute.', async () => {
 			const browser = new Browser();
 			const page = browser.newPage();
