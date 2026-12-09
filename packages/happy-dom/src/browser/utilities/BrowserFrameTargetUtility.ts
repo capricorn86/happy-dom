@@ -9,9 +9,10 @@ export default class BrowserFrameTargetUtility {
 	/**
 	 * Returns the frame that a target name refers to.
 	 *
-	 * The keywords "_self", "_parent", "_top" and "_blank" are matched case-insensitively, while other names are matched against the names of frames that the source frame is familiar with.
+	 * The keywords "_self", "_parent", "_top" and "_blank" are matched case-insensitively, while other names are matched against the names of frames.
 	 *
 	 * @see https://html.spec.whatwg.org/multipage/document-sequences.html#the-rules-for-choosing-a-navigable
+	 * @see https://html.spec.whatwg.org/multipage/document-sequences.html#find-a-navigable-by-target-name
 	 * @param sourceFrame Source frame.
 	 * @param target Target name or keyword. An empty string is treated as "_self".
 	 * @returns Frame, or null if a new page should be opened.
@@ -29,104 +30,66 @@ export default class BrowserFrameTargetUtility {
 				return null;
 		}
 
-		// Frames in the page of the source frame are searched before frames in other pages.
-		const pages = [
-			sourceFrame.page,
-			...sourceFrame.page.context.pages.filter((page) => page !== sourceFrame.page)
-		];
-
-		for (const page of pages) {
-			const frame = this.#findFamiliarFrameByName(sourceFrame, page.mainFrame, target);
-			if (frame) {
-				return frame;
-			}
-		}
-
-		return null;
-	}
-
-	/**
-	 * Returns true if a target is a keyword (e.g. "_blank") rather than a name.
-	 *
-	 * @param target Target.
-	 * @returns True if keyword.
-	 */
-	public static isKeyword(target: string): boolean {
-		const lowerCaseTarget = target.toLowerCase();
-		return (
-			lowerCaseTarget === '' ||
-			lowerCaseTarget === '_self' ||
-			lowerCaseTarget === '_parent' ||
-			lowerCaseTarget === '_top' ||
-			lowerCaseTarget === '_blank'
+		return this.find(
+			sourceFrame,
+			sourceFrame.page.mainFrame,
+			BrowserFrameURL.getOrigin(sourceFrame),
+			target
 		);
 	}
 
 	/**
-	 * Finds the first frame in a frame tree, in tree order, that has a name and that the source frame is familiar with.
+	 * Searches a frames children.
 	 *
 	 * @param sourceFrame Source frame.
-	 * @param frame Root frame.
-	 * @param name Name.
-	 * @returns Frame, or null if not found.
+	 * @param frame Frame.
+	 * @param origin Origin of the source frame.
+	 * @param name Name of the target frame.
+	 * @param [openerFrame] Opener frame, if any.
+	 * @returns Matching frame.
 	 */
-	static #findFamiliarFrameByName(
+	private static find(
 		sourceFrame: IBrowserFrame,
 		frame: IBrowserFrame,
-		name: string
+		origin: string,
+		name: string,
+		openerFrame?: IBrowserFrame
 	): IBrowserFrame | null {
 		if (
+			frame !== sourceFrame &&
 			!frame.closed &&
 			frame[PropertySymbol.history].currentItem.documentState.name === name &&
-			this.#isFamiliarWith(sourceFrame, frame, new Set())
+			BrowserFrameURL.getOrigin(frame) === origin
 		) {
 			return frame;
 		}
-		for (const childFrame of frame.childFrames) {
-			const found = this.#findFamiliarFrameByName(sourceFrame, childFrame, name);
+
+		for (const child of frame.childFrames) {
+			const found = this.find(sourceFrame, child, origin, name);
 			if (found) {
 				return found;
 			}
 		}
-		return null;
-	}
 
-	/**
-	 * Checks if a source frame is familiar with a target frame, which is required for finding the target frame by name.
-	 *
-	 * @see https://html.spec.whatwg.org/multipage/document-sequences.html#familiar-with
-	 * @param sourceFrame Source frame.
-	 * @param targetFrame Target frame.
-	 * @param visitedFrames Frames that have already been checked, to prevent loops through openers.
-	 * @returns True if familiar.
-	 */
-	static #isFamiliarWith(
-		sourceFrame: IBrowserFrame,
-		targetFrame: IBrowserFrame,
-		visitedFrames: Set<IBrowserFrame>
-	): boolean {
-		const sourceOrigin = BrowserFrameURL.getOrigin(sourceFrame);
-
-		if (
-			sourceOrigin === BrowserFrameURL.getOrigin(targetFrame) ||
-			sourceFrame.page.mainFrame === targetFrame
-		) {
-			return true;
-		}
-
-		for (let ancestor = targetFrame.parentFrame; ancestor; ancestor = ancestor.parentFrame) {
-			if (BrowserFrameURL.getOrigin(ancestor) === sourceOrigin) {
-				return true;
+		for (const page of frame[PropertySymbol.openedPages] ?? []) {
+			const found = this.find(sourceFrame, page.mainFrame, origin, name, page.mainFrame);
+			if (found) {
+				return found;
 			}
 		}
 
-		const opener = targetFrame[PropertySymbol.opener];
-
-		if (opener && !targetFrame.parentFrame && !visitedFrames.has(targetFrame)) {
-			visitedFrames.add(targetFrame);
-			return this.#isFamiliarWith(sourceFrame, opener, visitedFrames);
+		if (frame[PropertySymbol.opener] && openerFrame && frame !== openerFrame) {
+			const found = this.find(
+				sourceFrame,
+				frame[PropertySymbol.opener].page.mainFrame,
+				origin,
+				name
+			);
+			if (found) {
+				return found;
+			}
 		}
 
-		return false;
+		return null;
 	}
 }

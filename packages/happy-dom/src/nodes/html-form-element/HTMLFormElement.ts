@@ -703,7 +703,7 @@ export default class HTMLFormElement extends HTMLElement {
 		}).catch((error) => browserFrame.page.console.error(error));
 
 		// A new page gets the name of the target, so that it can be found by it later.
-		if (isNewPage && !BrowserFrameTargetUtility.isKeyword(target)) {
+		if (isNewPage && target.toLowerCase() !== '_blank') {
 			targetFrame.window.name = target;
 		}
 	}

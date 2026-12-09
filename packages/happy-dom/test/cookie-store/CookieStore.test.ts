@@ -45,7 +45,7 @@ describe('CookieStore', () => {
 				}
 			]);
 
-			window[PropertySymbol.location] = (<any>window)[PropertySymbol.location](<unknown>victimURL);
+			window[PropertySymbol.location] = <any>victimURL;
 
 			expect(window.document.cookie).toBe('');
 			window.document.cookie = 'planted=1';

@@ -3055,18 +3055,84 @@ describe('BrowserWindow', () => {
 				expect(secondWindow?.name).toBe('popup-name');
 			});
 
-			it(`Doesn't navigate a frame with a matching name in another page that it isn't familiar with.`, async () => {
+			it('Navigates a cross-origin frame with a matching name in the same page.', async () => {
+				mockResponse();
+				browserFrame.url = 'https://parent.example/';
+				const sourceFrame = BrowserFrameFactory.createChildFrame(browserFrame);
+				const targetFrame = BrowserFrameFactory.createChildFrame(browserFrame);
+				sourceFrame.url = 'https://source.example/';
+				targetFrame.url = 'https://target.example/';
+				targetFrame.window.name = 'target-name';
+
+				sourceFrame.window.open('https://source.example/page.html', 'target-name');
+				await browser.waitUntilComplete();
+
+				expect(targetFrame.url).toBe('https://source.example/page.html');
+			});
+
+			it('Navigates a frame with a matching name in the same page before a popup with the same name.', async () => {
+				mockResponse();
+				browserFrame.url = 'https://localhost:8080/';
+				const sourceFrame = BrowserFrameFactory.createChildFrame(browserFrame);
+				const siblingFrame = BrowserFrameFactory.createChildFrame(browserFrame);
+				sourceFrame.url = 'https://localhost:8080/source';
+				siblingFrame.url = 'https://localhost:8080/sibling';
+				sourceFrame.window.open('', 'shared-name');
+				const popupFrame = browser.defaultContext.pages.at(-1)!.mainFrame;
+				siblingFrame.window.name = 'shared-name';
+
+				sourceFrame.window.open('/page.html', 'shared-name');
+				await browser.waitUntilComplete();
+
+				expect(siblingFrame.url).toBe('https://localhost:8080/page.html');
+				expect(popupFrame.url).toBe('about:blank');
+			});
+
+			it('Navigates a popup with a matching name after the popup has navigated to another origin.', async () => {
+				mockResponse();
+				browserFrame.url = 'https://localhost:8080/';
+				const popup = <BrowserWindow>window.open('', 'popup-name');
+				const popupFrame = browser.defaultContext.pages.at(-1)!.mainFrame;
+				popupFrame.url = 'https://other.example/';
+				const pageCount = browser.defaultContext.pages.length;
+
+				expect(window.open('/page.html', 'popup-name')).toBe(popup);
+				await browser.waitUntilComplete();
+
+				expect(browser.defaultContext.pages.length).toBe(pageCount);
+				expect(popupFrame.url).toBe('https://localhost:8080/page.html');
+			});
+
+			it(`Doesn't navigate a frame with a matching name in a page that isn't linked through an opener, even if it is same-origin.`, async () => {
 				mockResponse();
 				browserFrame.url = 'https://localhost:8080/';
 				const otherPage = browser.newPage();
-				otherPage.mainFrame.url = 'https://other.example/';
+				otherPage.mainFrame.url = 'https://localhost:8080/other';
 				otherPage.mainFrame.window.name = 'other-name';
 				const pageCount = browser.defaultContext.pages.length;
 
 				window.open('/page.html', 'other-name');
 				await browser.waitUntilComplete();
 
-				expect(otherPage.mainFrame.url).toBe('https://other.example/');
+				expect(otherPage.mainFrame.url).toBe('https://localhost:8080/other');
+				expect(browser.defaultContext.pages.length).toBe(pageCount + 1);
+			});
+
+			it(`Doesn't navigate a frame with a matching name in a linked page that it isn't familiar with.`, async () => {
+				mockResponse();
+				browserFrame.url = 'https://localhost:8080/';
+				window.open('', 'popup-name');
+				const popupFrame = browser.defaultContext.pages.at(-1)!.mainFrame;
+				popupFrame.url = 'https://popup.example/';
+				const childFrame = BrowserFrameFactory.createChildFrame(popupFrame);
+				childFrame.url = 'https://child.example/';
+				childFrame.window.name = 'child-name';
+				const pageCount = browser.defaultContext.pages.length;
+
+				window.open('/page.html', 'child-name');
+				await browser.waitUntilComplete();
+
+				expect(childFrame.url).toBe('https://child.example/');
 				expect(browser.defaultContext.pages.length).toBe(pageCount + 1);
 			});
 		});
