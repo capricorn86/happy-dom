@@ -139,13 +139,16 @@ We should also aim to throw the same type of exceptions and messages as the brow
 
 ## Security
 
-Happy DOM may be used to load untrusted HTML, so internal browser context must never be reachable from scripts running in a window. Note that a Node.js VM context is not a security sandbox (see [SECURITY.md](./SECURITY.md)), so this is defence in depth and not a guarantee.
+Happy DOM may be used to load untrusted HTML. A script is free to modify its own window (including overriding methods and properties), but it must never get access to anything it could not access in a browser.
 
-- Never pass browser context (e.g. `IBrowserFrame`, `IBrowserPage` or `IBrowserContext`) to an overridable method. Methods and properties keyed by a symbol (e.g. `[PropertySymbol.*]`) are overridable, as a script can get hold of the symbol by using `Object.getOwnPropertySymbols()`.
-- Don't trust values read from script-visible objects (e.g. `window.innerWidth` or methods on `Window`, `Location` and `Document`) in internal logic, as they can be overridden.
-- Store browser context in private fields (`#field`), WeakMaps or static utility classes. If a method needs the browser frame, pass the window and resolve the frame with `new WindowBrowserContext(window).getBrowserFrame()`. Verify that the window is still active (e.g. `frame.window === window`) when needed.
-- Never expose a window of another frame directly. Use `[PropertySymbol.windowAccess].getWindow()`, which returns a `BrowserWindowProxy` for cross-origin access. Check the origin at the time of access, as a frame may navigate to another origin.
-- Security fixes should include a test that simulates the attack, e.g. overriding a symbol-keyed method and asserting that it doesn't receive internal context.
+A script may hold a reference to a window of another origin (e.g. `parent`, `opener` or `frames[0]`), but only as a restricted proxy that exposes the same limited members as a browser, such as `postMessage()`, `close()` and setting `location`. It must never get access to the actual window, document or data of another origin, to other pages, or to internal browser context (e.g. `IBrowserFrame`, `IBrowserPage`, `IBrowserContext` or `Browser`).
+
+- Never pass internal browser context, or the actual window of another frame, as an argument to a method that a script can override. Methods keyed by a symbol (e.g. `[PropertySymbol.*]`) are overridable, as a script can get hold of the symbol by using `Object.getOwnPropertySymbols()`. Pass the window instead and resolve the frame with `new WindowBrowserContext(window).getBrowserFrame()`.
+- Store internal browser context in private fields (`#field`), WeakMaps or static utility classes.
+- Return windows of other frames through `[PropertySymbol.windowAccess].getWindow()`. It returns the window for same-origin access and a `BrowserWindowProxy` for cross-origin access. Check the origin at the time of access, as a frame may navigate to another origin.
+- Logic that involves multiple frames or pages (e.g. finding a target frame by name) should rely on internal state, not on values that a script can override.
+
+Note that a Node.js VM context is not a security sandbox (see [SECURITY.md](./SECURITY.md)), so this is defence in depth.
 
 # Dependencies
 
