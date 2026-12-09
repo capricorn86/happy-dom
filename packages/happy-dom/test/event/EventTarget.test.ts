@@ -300,6 +300,39 @@ describe('EventTarget', () => {
 	});
 
 	describe('dispatchEvent()', () => {
+		it('Calls on* property handlers in the scope of the current target when calling dispatchEvent() (issue #2658).', () => {
+			const element = window.document.createElement('button');
+			let scope: any = null;
+			element.onclick = function (this: any): void {
+				scope = this;
+			};
+			element.dispatchEvent(new Event('click'));
+			expect(scope).toBe(element);
+		});
+
+		it('Calls on* property handlers in the scope of the current target when browser settings error capture is not set to "tryAndCatch" (issue #2658).', () => {
+			window.happyDOM.settings.errorCapture = BrowserErrorCaptureEnum.disabled;
+			const element = window.document.createElement('button');
+			let scope: any = null;
+			element.onclick = function (this: any): void {
+				scope = this;
+			};
+			element.dispatchEvent(new Event('click'));
+			expect(scope).toBe(element);
+		});
+
+		it('Calls the onfinish handler of an Animation in the scope of the animation (issue #2658).', () => {
+			const element = window.document.createElement('div');
+			window.document.body.appendChild(element);
+			const animation = element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 100 });
+			let scope: any = null;
+			animation.onfinish = function (this: any): void {
+				scope = this;
+			};
+			animation.finish();
+			expect(scope).toBe(animation);
+		});
+
 		it('Does not call arbitrary on* properties set on EventTarget (issue #1895).', () => {
 			const calls: string[] = [];
 
