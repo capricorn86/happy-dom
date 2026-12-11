@@ -164,6 +164,10 @@ describe('HTMLParser', () => {
 
 			const result = new HTMLParser(window).parse('<div>a<!-- c --> b --> d</div>');
 			expect(result.textContent).toBe('a b --> d');
+
+			const newDocument = document.implementation.createHTMLDocument();
+			new HTMLParser(window).parse('a --> b', newDocument);
+			expect(newDocument.body.textContent).toBe('a --> b');
 		});
 
 		it('Ends comments at "--!>" when it overlaps a comment start tag.', () => {
