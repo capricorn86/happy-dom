@@ -150,6 +150,26 @@ describe('HTMLParser', () => {
 			expect(result.childNodes[1].textContent).toBe('c');
 		});
 
+		it('Handles comment end tags outside of comments as plain text.', () => {
+			for (const html of [
+				'<div>a --> b</div>',
+				'<p>x --> y --> z</p>',
+				'<div>a --!> b</div>',
+				'<div>--> b</div>',
+				'a --> b'
+			]) {
+				const result = new HTMLParser(window).parse(html);
+				expect(result.textContent).toBe(html.replace(/<\/?(div|p)>/g, ''));
+			}
+
+			const result = new HTMLParser(window).parse('<div>a<!-- c --> b --> d</div>');
+			expect(result.textContent).toBe('a b --> d');
+
+			const newDocument = document.implementation.createHTMLDocument();
+			new HTMLParser(window).parse('a --> b', newDocument);
+			expect(newDocument.body.textContent).toBe('a --> b');
+		});
+
 		it('Ends comments at "--!>" when it overlaps a comment start tag.', () => {
 			const result = new HTMLParser(window).parse('<!--a<!--!>b');
 
