@@ -171,6 +171,7 @@ export const nodeArray = Symbol('nodeArray');
 export const elementArray = Symbol('elementArray');
 export const cache = Symbol('cache');
 export const affectsCache = Symbol('affectsCache');
+export const addAffectsCache = Symbol('addAffectsCache');
 export const forms = Symbol('forms');
 export const links = Symbol('links');
 export const affectsComputedStyleCache = Symbol('affectsComputedStyleCache');
