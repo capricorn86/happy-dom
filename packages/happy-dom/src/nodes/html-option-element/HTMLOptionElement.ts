@@ -174,8 +174,13 @@ export default class HTMLOptionElement extends HTMLElement {
 	public override [PropertySymbol.connectedToNode](): void {
 		super[PropertySymbol.connectedToNode]();
 
-		if (this[PropertySymbol.selectNode]) {
-			this[PropertySymbol.selectNode][PropertySymbol.updateSelectedness]();
+		const selectNode = this[PropertySymbol.selectNode];
+
+		if (selectNode) {
+			// An inserted option that is already selected replaces the previous selection
+			selectNode[PropertySymbol.updateSelectedness](
+				this[PropertySymbol.selectedness] && !selectNode.hasAttribute('multiple') ? this : null
+			);
 		}
 	}
 

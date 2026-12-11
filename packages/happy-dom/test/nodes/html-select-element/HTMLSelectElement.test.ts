@@ -115,6 +115,75 @@ describe('HTMLSelectElement', () => {
 		});
 	});
 
+	describe('Selectedness of inserted options', () => {
+		const createOption = (value: string): HTMLOptionElement => {
+			const option = <HTMLOptionElement>document.createElement('option');
+			option.value = value;
+			return option;
+		};
+
+		it('Selects an option that has its selected property set before it is inserted.', () => {
+			const option = createOption('option3');
+			option.selected = true;
+			element.append(createOption('option1'), createOption('option2'));
+			element.appendChild(option);
+
+			expect(element.value).toBe('option3');
+			expect(element.selectedIndex).toBe(2);
+			expect(option.selected).toBe(true);
+		});
+
+		it('Selects an option that has the "selected" attribute set before it is inserted.', () => {
+			const option = createOption('option3');
+			option.setAttribute('selected', '');
+			element.appendChild(createOption('option1'));
+			element.appendChild(createOption('option2'));
+			element.appendChild(option);
+
+			expect(element.value).toBe('option3');
+			expect(element.selectedIndex).toBe(2);
+		});
+
+		it('Selects the last option in tree order if several selected options are inserted.', () => {
+			const options = ['option1', 'option2', 'option3', 'option4'].map(createOption);
+			options[1].setAttribute('selected', '');
+			options[2].setAttribute('selected', '');
+			element.append(...options);
+
+			expect(element.value).toBe('option3');
+			expect(element.selectedIndex).toBe(2);
+			expect(options.map((option) => option.selected)).toEqual([false, false, true, false]);
+		});
+
+		it('Selects a selected option that is inserted before the currently selected option.', () => {
+			const option = createOption('option2');
+			option.selected = true;
+			element.appendChild(createOption('option1'));
+			element.prepend(option);
+
+			expect(element.value).toBe('option2');
+			expect(element.selectedIndex).toBe(0);
+		});
+
+		it('Keeps all selected options of a select element with the "multiple" attribute.', () => {
+			const options = ['option1', 'option2', 'option3'].map(createOption);
+			options[0].selected = true;
+			options[2].selected = true;
+			element.setAttribute('multiple', '');
+			element.append(...options);
+
+			expect(options.map((option) => option.selected)).toEqual([true, false, true]);
+		});
+
+		it('Updates selectedIndex if the first inserted option is already selected.', () => {
+			const option = createOption('option1');
+			option.selected = true;
+			element.appendChild(option);
+
+			expect(element.selectedIndex).toBe(0);
+		});
+	});
+
 	describe('set value()', () => {
 		it('Sets options.selectedIndex.', () => {
 			const option1 = <HTMLOptionElement>document.createElement('option');
