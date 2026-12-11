@@ -28,6 +28,14 @@ import NodeFactory from '../NodeFactory.js';
 import type SVGStyleElement from '../svg-style-element/SVGStyleElement.js';
 
 /**
+ * Maximum number of entries in the list of cached results that are invalidated by changes to a node.
+ *
+ * The list only contains references used for invalidation. Dropping entries is safe as long as their cached result is
+ * reset, which forces a new lookup. Without a limit a long-lived document grows without bounds when querying in a loop.
+ */
+export const MAX_AFFECTS_CACHE_SIZE = 10000;
+
+/**
  * Node.
  */
 export default class Node extends EventTarget {
@@ -956,6 +964,24 @@ export default class Node extends EventTarget {
 			}
 			this[PropertySymbol.affectsCache] = [];
 		}
+	}
+
+	/**
+	 * Adds a cached result to the list of cached results that are invalidated by changes to this node.
+	 *
+	 * @param cachedResult Cached result.
+	 */
+	public [PropertySymbol.addAffectsCache](cachedResult: ICachedResult): void {
+		const affectsCache = this[PropertySymbol.affectsCache];
+
+		if (affectsCache.length >= MAX_AFFECTS_CACHE_SIZE) {
+			for (const item of affectsCache) {
+				item.result = null;
+			}
+			affectsCache.length = 0;
+		}
+
+		affectsCache.push(cachedResult);
 	}
 
 	/**
