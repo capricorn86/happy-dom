@@ -534,6 +534,11 @@ describe('XMLParser', () => {
 			expect(result.childNodes[0].childNodes[0].nodeValue).toBe(' comment with - in - it ');
 		});
 
+		it('Handles comment end tags outside of comments as plain text.', () => {
+			const result = new XMLParser(window).parse('<div>a --> b --> c</div>');
+			expect(result.documentElement.textContent).toBe('a --> b --> c');
+		});
+
 		it('Parses XML with attributes with value containing ">".', () => {
 			const result = new XMLParser(window).parse(
 				'<root><component disabled="index > 1" data-testid="button"/></root>'
