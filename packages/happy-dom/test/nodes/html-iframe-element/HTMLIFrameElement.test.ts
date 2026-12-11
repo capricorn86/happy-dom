@@ -309,8 +309,10 @@ describe('HTMLIFrameElement', () => {
 
 			element.src = 'https://localhost:8080/iframe.html';
 			document.body.appendChild(element);
-			expect(element.contentWindow === null).toBe(true);
-			expect(element.contentDocument === null).toBe(true);
+			expect(element.contentWindow === null).toBe(false);
+			expect(element.contentDocument === null).toBe(false);
+			expect(element.contentWindow?.location.href).toBe('about:blank');
+			expect(element.contentWindow?.parent).toBe(window);
 		});
 
 		it(`Doesn't load anything if the Happy DOM setting "enableIframePageLoading" is set to false.`, () => {
@@ -322,8 +324,25 @@ describe('HTMLIFrameElement', () => {
 
 			element.src = 'https://localhost:8080/iframe.html';
 			document.body.appendChild(element);
-			expect(element.contentWindow === null).toBe(true);
-			expect(element.contentDocument === null).toBe(true);
+			expect(element.contentWindow === null).toBe(false);
+			expect(element.contentDocument === null).toBe(false);
+			expect(element.contentWindow?.location.href).toBe('about:blank');
+			expect(element.contentWindow?.parent).toBe(window);
+		});
+
+		it(`Provides a blank content window when no "src" is set and iframe page loading is disabled.`, () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			const window = page.mainFrame.window;
+			const document = window.document;
+			const element = <HTMLIFrameElement>document.createElement('iframe');
+
+			document.body.appendChild(element);
+			expect(element.contentWindow === null).toBe(false);
+			expect(element.contentDocument === null).toBe(false);
+			expect(element.contentWindow?.location.href).toBe('about:blank');
+			expect(element.contentWindow?.parent).toBe(window);
+			expect(element.contentWindow?.top).toBe(window);
 		});
 
 		it(`Dispatches an error event if the response of the iframe page has an "x-frame-options" header set to "deny".`, async () => {
