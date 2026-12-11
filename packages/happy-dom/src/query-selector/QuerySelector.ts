@@ -141,9 +141,9 @@ export default class QuerySelector {
 
 		if (node[PropertySymbol.isConnected]) {
 			// Document is affected for the ":target" selector
-			(node[PropertySymbol.ownerDocument] || node)[PropertySymbol.affectsCache].push(cachedItem);
+			(node[PropertySymbol.ownerDocument] || node)[PropertySymbol.addAffectsCache](cachedItem);
 			if (node[PropertySymbol.nodeType] === NodeTypeEnum.documentFragmentNode && (<any>node).host) {
-				(<any>node).host[PropertySymbol.affectsCache].push(cachedItem);
+				(<any>node).host[PropertySymbol.addAffectsCache](cachedItem);
 			}
 		}
 
@@ -271,9 +271,9 @@ export default class QuerySelector {
 
 		if (node[PropertySymbol.isConnected]) {
 			// Document is affected for the ":target" selector
-			(node[PropertySymbol.ownerDocument] || node)[PropertySymbol.affectsCache].push(cachedItem);
+			(node[PropertySymbol.ownerDocument] || node)[PropertySymbol.addAffectsCache](cachedItem);
 			if (node[PropertySymbol.nodeType] === NodeTypeEnum.documentFragmentNode && (<any>node).host) {
-				(<any>node).host[PropertySymbol.affectsCache].push(cachedItem);
+				(<any>node).host[PropertySymbol.addAffectsCache](cachedItem);
 			}
 		}
 
@@ -390,14 +390,14 @@ export default class QuerySelector {
 
 		if (element[PropertySymbol.isConnected]) {
 			// Document is affected for the ":target" selector
-			(element[PropertySymbol.ownerDocument] || element)[PropertySymbol.affectsCache].push(
+			(element[PropertySymbol.ownerDocument] || element)[PropertySymbol.addAffectsCache](
 				cachedItem
 			);
 			if (
 				element[PropertySymbol.nodeType] === NodeTypeEnum.documentFragmentNode &&
 				(<any>element).host
 			) {
-				(<any>element).host[PropertySymbol.affectsCache].push(cachedItem);
+				(<any>element).host[PropertySymbol.addAffectsCache](cachedItem);
 			}
 		}
 
@@ -532,7 +532,7 @@ export default class QuerySelector {
 						for (let i = index - 1; i >= 0; i--) {
 							const sibling = siblings[i];
 
-							sibling[PropertySymbol.affectsCache].push(cachedItem);
+							sibling[PropertySymbol.addAffectsCache](cachedItem);
 
 							const match = this.matchSelector(
 								{
@@ -838,12 +838,12 @@ export default class QuerySelector {
 	 * @param cachedItem Cached item.
 	 */
 	private static affectsCache(element: Element | DocumentFragment, cachedItem: any): void {
-		element[PropertySymbol.affectsCache].push(cachedItem);
+		element[PropertySymbol.addAffectsCache](cachedItem);
 		if (
 			element[PropertySymbol.nodeType] === NodeTypeEnum.documentFragmentNode &&
 			(<any>element).host
 		) {
-			(<any>element).host[PropertySymbol.affectsCache].push(cachedItem);
+			(<any>element).host[PropertySymbol.addAffectsCache](cachedItem);
 		}
 	}
 }

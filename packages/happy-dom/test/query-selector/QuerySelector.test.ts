@@ -6,6 +6,8 @@ import QuerySelectorNthChildHTML from './data/QuerySelectorNthChildHTML.js';
 import type HTMLInputElement from '../../src/nodes/html-input-element/HTMLInputElement.js';
 import { beforeEach, describe, it, expect } from 'vitest';
 import QuerySelector from '../../src/query-selector/QuerySelector.js';
+import * as PropertySymbol from '../../src/PropertySymbol.js';
+import { MAX_AFFECTS_CACHE_SIZE } from '../../src/nodes/node/Node.js';
 
 describe('QuerySelector', () => {
 	let window: Window;
@@ -2498,5 +2500,44 @@ describe('QuerySelector', () => {
 			expect(shadowSpan?.matches(':host .shadow-span')).toBe(true);
 			expect(shadowSpan?.matches(':host([my-attr=value]) .shadow-span')).toBe(true);
 		});
+	});
+
+	describe('affectsCache', () => {
+		it(
+			'Does not grow the list of cached results that are invalidated by document changes without bounds.',
+			{ timeout: 20000 },
+			() => {
+				const div = document.createElement('div');
+				document.body.appendChild(div);
+
+				for (let i = 0; i < MAX_AFFECTS_CACHE_SIZE * 2; i++) {
+					div.querySelector(`[data-index="${i}"]`);
+				}
+
+				expect(document[PropertySymbol.affectsCache].length).toBeLessThanOrEqual(
+					MAX_AFFECTS_CACHE_SIZE
+				);
+			}
+		);
+
+		it(
+			'Still returns a new element after the list of cached results has been trimmed.',
+			{ timeout: 20000 },
+			() => {
+				const div = document.createElement('div');
+				document.body.appendChild(div);
+
+				for (let i = 0; i < MAX_AFFECTS_CACHE_SIZE * 2; i++) {
+					div.querySelector(`[data-index="${i}"]`);
+				}
+
+				expect(div.querySelector('span')).toBe(null);
+
+				const span = document.createElement('span');
+				div.appendChild(span);
+
+				expect(div.querySelector('span')).toBe(span);
+			}
+		);
 	});
 });
