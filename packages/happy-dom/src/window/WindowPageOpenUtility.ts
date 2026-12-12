@@ -41,7 +41,8 @@ export default class WindowPageOpenUtility {
 		const features = this.getWindowFeatures(options?.features || '');
 		// An empty target opens a new page.
 		const target = options?.target ? String(options.target) : '_blank';
-		const targetURL = BrowserFrameURL.getRelativeURL(browserFrame, options?.url);
+		const url = options?.url === undefined ? '' : String(options.url);
+		const targetURL = BrowserFrameURL.getRelativeURL(browserFrame, url);
 		const oldWindow = browserFrame.window;
 		let targetFrame = BrowserFrameTargetUtility.getTargetFrame(browserFrame, target);
 
@@ -71,24 +72,28 @@ export default class WindowPageOpenUtility {
 				? targetFrame[PropertySymbol.windowAccess].getWindow(oldWindow)
 				: null;
 
-		BrowserFrameNavigator.navigate({
-			windowClass: BrowserWindow,
-			frame: targetFrame,
-			sourceFrame: browserFrame,
-			url: targetURL.href,
-			goToOptions: {
-				referrer: features.noreferrer
-					? undefined
-					: BrowserFrameURL.getSerializedOrigin(browserFrame),
-				referrerPolicy: features.noreferrer ? 'no-referrer' : undefined
-			}
-		}).catch((error) => {
-			browserFrame.page.console.error(error);
-		});
+		// An existing frame is only navigated if a URL is given.
+		// @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
+		if (isNewPage || url !== '') {
+			BrowserFrameNavigator.navigate({
+				windowClass: BrowserWindow,
+				frame: targetFrame,
+				sourceFrame: browserFrame,
+				url: targetURL.href,
+				goToOptions: {
+					referrer: features.noreferrer
+						? undefined
+						: BrowserFrameURL.getSerializedOrigin(browserFrame),
+					referrerPolicy: features.noreferrer ? 'no-referrer' : undefined
+				}
+			}).catch((error) => {
+				browserFrame.page.console.error(error);
+			});
 
-		// When using a detached Window instance directly and not via the Browser API we will not navigate and the window for the frame will not have changed.
-		if (targetFrame === browserFrame && browserFrame.window === oldWindow) {
-			return null;
+			// When using a detached Window instance directly and not via the Browser API we will not navigate and the window for the frame will not have changed.
+			if (targetFrame === browserFrame && browserFrame.window === oldWindow) {
+				return null;
+			}
 		}
 
 		if (targetFrame.page[PropertySymbol.popup]) {

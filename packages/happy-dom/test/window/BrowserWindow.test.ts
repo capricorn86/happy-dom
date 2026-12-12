@@ -25,7 +25,7 @@ import PackageVersion from '../../src/version.js';
 import type HTMLDialogElement from '../../src/nodes/html-dialog-element/HTMLDialogElement.js';
 import Browser from '../../src/browser/Browser.js';
 import * as PropertySymbol from '../../src/PropertySymbol.js';
-import BrowserWindowProxy from '../../src/window/BrowserWindowProxy.js';
+import type BrowserWindowProxy from '../../src/window/BrowserWindowProxy.js';
 import BrowserFrameFactory from '../../src/browser/utilities/BrowserFrameFactory.js';
 import type IBrowser from '../../src/browser/types/IBrowser.js';
 import type IBrowserFrame from '../../src/browser/types/IBrowserFrame.js';
@@ -42,6 +42,7 @@ import { URLSearchParams } from 'url';
 import Stream from 'stream';
 import { ReadableStream } from 'stream/web';
 import SVGElementConfig from '../../src/config/SVGElementConfig.js';
+import BrowserWindowProxyTestUtility from './BrowserWindowProxyTestUtility.js';
 
 const PLATFORM =
 	'X11; ' +
@@ -2400,6 +2401,88 @@ describe('BrowserWindow', () => {
 		});
 	});
 
+	describe('get frames()', () => {
+		it('Returns the window itself.', () => {
+			expect(window.frames === window).toBe(true);
+		});
+	});
+
+	describe('get length()', () => {
+		it('Returns the number of child frames, and updates when a frame is removed.', () => {
+			const iframe1 = document.createElement('iframe');
+			const iframe2 = document.createElement('iframe');
+			iframe1.srcdoc = 'First';
+			iframe2.srcdoc = 'Second';
+			document.body.append(iframe1, iframe2);
+
+			expect(window.length).toBe(2);
+			expect((<any>window)[0]).toBe(iframe1.contentWindow);
+			expect((<any>window).frames[1]).toBe(iframe2.contentWindow);
+
+			iframe1.remove();
+
+			expect(window.length).toBe(1);
+			expect((<any>window)[0]).toBe(iframe2.contentWindow);
+			expect((<any>window)[1]).toBe(undefined);
+		});
+
+		it('Returns the number of child frames of a cross-origin window, and child windows relative to the accessing window.', () => {
+			browserFrame.url = 'https://parent.example/';
+			const childFrame = BrowserFrameFactory.createChildFrame(browserFrame);
+			const siblingFrame = BrowserFrameFactory.createChildFrame(browserFrame);
+			childFrame.url = 'https://child.example/';
+			siblingFrame.url = 'https://child.example/sibling';
+			const parent = childFrame.window.parent;
+
+			expect(() => parent.location.href).toThrow();
+			expect(parent.length).toBe(2);
+			expect((<any>parent)[0]).toBe(childFrame.window);
+			expect((<any>parent)[1]).toBe(
+				siblingFrame[PropertySymbol.windowAccess].getWindow(childFrame.window)
+			);
+			expect((<any>parent)[1].document).toBe(siblingFrame.document);
+			expect((<any>parent)[2]).toBe(undefined);
+		});
+	});
+
+	describe('structuredClone()', () => {
+		it('Returns a deep clone of the value.', () => {
+			const value = window.eval(`
+				const value = { map: new Map([['date', new Date(0)]]), array: [1, { two: 2 }] };
+				value.self = value;
+				value;
+			`);
+			const clone = window.structuredClone(value);
+
+			expect(clone).not.toBe(value);
+			expect(clone.self).toBe(clone);
+			expect(clone.constructor).toBe(window.Object);
+			expect(clone.array).toEqual([1, { two: 2 }]);
+			expect(clone.array[1]).not.toBe(value.array[1]);
+			expect(clone.map).toBeInstanceOf(window.Map);
+			expect(clone.map.get('date')).toBeInstanceOf(window.Date);
+			expect(clone.map.get('date')).not.toBe(value.map.get('date'));
+			expect(clone.map.get('date').getTime()).toBe(0);
+		});
+
+		it('Throws a DataCloneError if the value contains a function.', () => {
+			expect(() => window.structuredClone({ callback: function test() {} })).toThrow(
+				new window.DOMException(
+					`Failed to execute 'structuredClone' on 'Window': function test() {} could not be cloned.`,
+					DOMExceptionNameEnum.dataCloneError
+				)
+			);
+		});
+
+		it('Throws a TypeError if no value is provided.', () => {
+			expect(() => (<() => void>window.structuredClone)()).toThrow(
+				new window.TypeError(
+					`Failed to execute 'structuredClone' on 'Window': 1 argument required, but only 0 present.`
+				)
+			);
+		});
+	});
+
 	describe('postMessage()', () => {
 		it('Does not pass the sender frame to methods a cross-origin target window can override.', async () => {
 			browserFrame.url = 'https://parent.example/';
@@ -2481,15 +2564,19 @@ describe('BrowserWindow', () => {
 			let triggeredEvent: MessageEvent | null = null;
 			frame.window.addEventListener('message', (event) => (triggeredEvent = <MessageEvent>event));
 
-			expect(frame[PropertySymbol.windowAccess].getWindow(browserFrame.window)).toBeInstanceOf(
-				BrowserWindowProxy
-			);
+			expect(
+				BrowserWindowProxyTestUtility.isCrossOriginWindowProxy(
+					frame[PropertySymbol.windowAccess].getWindow(browserFrame.window)
+				)
+			).toBe(true);
 			frame[PropertySymbol.windowAccess].getWindow(browserFrame.window).postMessage('test');
 			await new Promise((resolve) => setTimeout(resolve, 20));
 
 			expect(triggeredEvent!.data).toBe('test');
 			expect(triggeredEvent!.origin).toBe('https://parent.example');
-			expect(triggeredEvent!.source).toBeInstanceOf(BrowserWindowProxy);
+			expect(BrowserWindowProxyTestUtility.isCrossOriginWindowProxy(triggeredEvent!.source)).toBe(
+				true
+			);
 			expect((<any>triggeredEvent!.source).document).toBe(undefined);
 		});
 
@@ -2507,32 +2594,126 @@ describe('BrowserWindow', () => {
 			expect(triggeredEvent!.source).toBe(frame.window);
 		});
 
-		it('Posts a data object as message.', async () => {
-			await new Promise((resolve) => {
-				const message = {
-					test: 'test'
-				};
-				let triggeredEvent: MessageEvent | null = null;
+		it('Posts a clone of a data object as message.', async () => {
+			const message = { test: 'test' };
+			let triggeredEvent: MessageEvent | null = null;
 
-				window.addEventListener('message', (event) => (triggeredEvent = <MessageEvent>event));
-				window.postMessage(message);
+			window.addEventListener('message', (event) => (triggeredEvent = <MessageEvent>event));
+			window.postMessage(message);
 
-				expect(triggeredEvent).toBe(null);
+			expect(triggeredEvent).toBe(null);
 
-				setTimeout(() => {
-					expect((<MessageEvent>triggeredEvent).data).toBe(message);
-					resolve(null);
-				}, 20);
-			});
+			await new Promise((resolve) => setTimeout(resolve, 20));
+
+			expect(triggeredEvent!.data).toEqual(message);
+			expect(triggeredEvent!.data).not.toBe(message);
 		});
 
-		it("Throws an exception if the provided object can't be serialized.", function () {
-			expect(() => window.postMessage(window)).toThrow(
+		it('Clones the message into the realm of the target window, so that a cross-origin target cannot get hold of objects of the source realm.', async () => {
+			browserFrame.url = 'https://parent.example/';
+			const frame = BrowserFrameFactory.createChildFrame(browserFrame);
+			frame.url = 'https://child.example/';
+			const childWindow = frame[PropertySymbol.windowAccess].getWindow(window);
+			let triggeredEvent: MessageEvent | null = null;
+			frame.window.addEventListener('message', (event) => (triggeredEvent = <MessageEvent>event));
+
+			const message = window.eval(`
+				const message = {
+					object: { value: 1 },
+					array: [1, 'two'],
+					map: new Map([['key', new Date(0)]]),
+					set: new Set([/test/gi]),
+					typedArray: new Uint8Array([1, 2, 3]),
+					error: new TypeError('Error message'),
+					boxed: new String('boxed')
+				};
+				message.self = message;
+				message;
+			`);
+			childWindow.postMessage(message, '*');
+			await new Promise((resolve) => setTimeout(resolve, 20));
+
+			const data: any = triggeredEvent!.data;
+			const realm = <typeof globalThis>(<unknown>frame.window);
+
+			expect(data.constructor).toBe(realm.Object);
+			expect(data.constructor).not.toBe(window.Object);
+			expect(data.self).toBe(data);
+			expect(data.object).toEqual({ value: 1 });
+			expect(data.object.constructor).toBe(realm.Object);
+			expect(data.array).toEqual([1, 'two']);
+			expect(data.array.constructor).toBe(realm.Array);
+			expect(data.map).toBeInstanceOf(realm.Map);
+			expect(data.map.get('key')).toBeInstanceOf(realm.Date);
+			expect(data.map.get('key').getTime()).toBe(0);
+			expect(data.set).toBeInstanceOf(realm.Set);
+			expect([...data.set][0]).toBeInstanceOf(realm.RegExp);
+			expect(String([...data.set][0])).toBe('/test/gi');
+			expect(data.typedArray).toBeInstanceOf(realm.Uint8Array);
+			expect(Array.from(data.typedArray)).toEqual([1, 2, 3]);
+			expect(data.error).toBeInstanceOf(realm.TypeError);
+			expect(data.error.message).toBe('Error message');
+			expect(data.boxed).toBeInstanceOf(realm.String);
+			expect(String(data.boxed)).toBe('boxed');
+		});
+
+		it('Only copies the bytes in the view of a typed array, even if the target has replaced the typed array constructor.', async () => {
+			browserFrame.url = 'https://parent.example/';
+			const frame = BrowserFrameFactory.createChildFrame(browserFrame);
+			frame.url = 'https://child.example/';
+			const childWindow = frame[PropertySymbol.windowAccess].getWindow(window);
+			let receivedBuffer: ArrayBuffer | null = null;
+			frame.window.eval(`
+				window.Uint8Array = function (buffer) {
+					window.receivedBuffer = buffer;
+				};
+				window.Uint8Array.BYTES_PER_ELEMENT = 8;
+			`);
+			frame.window.addEventListener(
+				'message',
+				() => (receivedBuffer = (<any>frame.window).receivedBuffer)
+			);
+
+			const secret = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+			childWindow.postMessage(secret.subarray(0, 1), '*');
+			await new Promise((resolve) => setTimeout(resolve, 20));
+
+			expect(receivedBuffer!.byteLength).toBe(1);
+			expect(Array.from(new Uint8Array(receivedBuffer!))).toEqual([1]);
+		});
+
+		it('Posts a clone of a blob as message.', async () => {
+			const message = new window.Blob(['test'], { type: 'text/plain' });
+			let triggeredEvent: MessageEvent | null = null;
+
+			window.addEventListener('message', (event) => (triggeredEvent = <MessageEvent>event));
+			window.postMessage(message);
+			await new Promise((resolve) => setTimeout(resolve, 20));
+
+			expect(triggeredEvent!.data).not.toBe(message);
+			expect(triggeredEvent!.data).toBeInstanceOf(window.Blob);
+			expect((<any>triggeredEvent!.data).type).toBe('text/plain');
+			expect(await (<any>triggeredEvent!.data).text()).toBe('test');
+		});
+
+		it('Throws a DataCloneError if the message contains a function.', () => {
+			expect(() => window.postMessage({ callback: function test() {} })).toThrow(
 				new window.DOMException(
-					`Failed to execute 'postMessage' on 'Window': The provided message cannot be serialized.`,
-					DOMExceptionNameEnum.invalidStateError
+					`Failed to execute 'postMessage' on 'Window': function test() {} could not be cloned.`,
+					DOMExceptionNameEnum.dataCloneError
 				)
 			);
+		});
+
+		it('Throws a DataCloneError if the message contains a platform object that cannot be cloned.', () => {
+			for (const message of [window, document.body]) {
+				expect(() => window.postMessage(message)).toThrow(
+					new window.DOMException(
+						`Failed to execute 'postMessage' on 'Window': The object could not be cloned.`,
+						DOMExceptionNameEnum.dataCloneError
+					)
+				);
+			}
 		});
 
 		it('Silently drops a message if the target origin differs from the document origin.', async () => {
@@ -3153,6 +3334,25 @@ describe('BrowserWindow', () => {
 				expect(frameWindow?.document.body.textContent).toBe('Navigated');
 			});
 
+			it('Returns a frame with a matching name without navigating it when the URL is empty.', async () => {
+				const send = vi.spyOn(Fetch.prototype, 'send');
+				browserFrame.url = 'https://localhost:8080/';
+				const frame = BrowserFrameFactory.createChildFrame(browserFrame);
+				frame.url = 'https://localhost:8080/frame';
+				frame.window.name = 'frame-name';
+				frame.document.body.textContent = 'Existing';
+				const frameWindow = frame.window;
+
+				const result = window.open('', 'frame-name');
+				await browser.waitUntilComplete();
+
+				expect(result).toBe(frame[PropertySymbol.windowAccess].getWindow(window));
+				expect(frame.window === frameWindow).toBe(true);
+				expect(frame.url).toBe('https://localhost:8080/frame');
+				expect(frame.document.body.textContent).toBe('Existing');
+				expect(send).not.toHaveBeenCalled();
+			});
+
 			it('Reuses a page that was opened with the same name.', () => {
 				const firstWindow = window.open('', 'popup-name');
 				const pageCount = browser.defaultContext.pages.length;
@@ -3483,7 +3683,7 @@ describe('BrowserWindow', () => {
 				page.mainFrame.window.open('https://developer.mozilla.org/en-US/docs/Web/API/Window/open')
 			);
 
-			expect(newWindow instanceof BrowserWindowProxy).toBe(true);
+			expect(BrowserWindowProxyTestUtility.isCrossOriginWindowProxy(newWindow)).toBe(true);
 			expect(browser.defaultContext.pages.length).toBe(2);
 			expect(browser.defaultContext.pages[0]).toBe(page);
 			expect(

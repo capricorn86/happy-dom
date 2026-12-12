@@ -9,6 +9,8 @@ import WindowBrowserContext from './WindowBrowserContext.js';
 import BrowserFrameNavigator from '../browser/utilities/BrowserFrameNavigator.js';
 import WindowPostMessageUtility from './WindowPostMessageUtility.js';
 
+const ARRAY_INDEX_REGEXP = /^(0|[1-9][0-9]*)$/;
+
 // Same-origin access is forwarded to the current window, so the proxy has the same type as a window.
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unsafe-declaration-merging, @typescript-eslint/naming-convention
 interface BrowserWindowProxy extends BrowserWindow {}
@@ -68,6 +70,10 @@ class BrowserWindowProxy {
 				if (property === 'parent' || property === 'top' || property === 'opener') {
 					return Reflect.get(target, property, target);
 				}
+				// Child windows are resolved for the source window, as they would otherwise be given access through the target window.
+				if (typeof property === 'string' && ARRAY_INDEX_REGEXP.test(property)) {
+					return this.#getChildWindow(Number(property));
+				}
 				if (this.#isSameOrigin()) {
 					const value = Reflect.get(targetFrame.window, property);
 					return value === targetFrame.window ? proxy : value;
@@ -77,6 +83,8 @@ class BrowserWindowProxy {
 					case 'self':
 					case 'frames':
 						return proxy;
+					case 'length':
+						return this.#targetFrame.closed ? 0 : this.#targetFrame.childFrames.length;
 					case 'closed':
 						return this.#targetFrame.window.closed;
 					case 'blur':
@@ -138,9 +146,7 @@ class BrowserWindowProxy {
 				return Reflect.deleteProperty(targetFrame.window, property);
 			},
 			getPrototypeOf: () =>
-				this.#isSameOrigin()
-					? Reflect.getPrototypeOf(targetFrame.window)
-					: BrowserWindowProxy.prototype,
+				this.#isSameOrigin() ? Reflect.getPrototypeOf(targetFrame.window) : null,
 			setPrototypeOf: () => {
 				throw this.#createBlockedOriginException();
 			},
@@ -338,6 +344,21 @@ class BrowserWindowProxy {
 		}).catch((error) => {
 			sourceFrame.page.console.error(error);
 		});
+	}
+
+	/**
+	 * Returns the window of a child frame of the target frame.
+	 *
+	 * @param index Index.
+	 * @returns Window, or undefined if there is no child frame at the index.
+	 */
+	#getChildWindow(index: number): BrowserWindow | undefined {
+		if (this.#targetFrame.closed) {
+			return undefined;
+		}
+		return this.#targetFrame.childFrames[index]?.[PropertySymbol.windowAccess].getWindow(
+			this.#sourceWindow
+		);
 	}
 
 	/**

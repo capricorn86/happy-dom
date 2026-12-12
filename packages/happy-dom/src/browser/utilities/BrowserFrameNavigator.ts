@@ -51,6 +51,7 @@ export default class BrowserFrameNavigator {
 			goToOptions?.referrerPolicy === 'no-referrer'
 				? ''
 				: goToOptions?.referrer || BrowserFrameURL.getSerializedOrigin(frame);
+		const referrerPolicy = goToOptions?.referrerPolicy || 'origin';
 		const targetURL = BrowserFrameURL.getRelativeURL(frame, url);
 		const targetURLWithoutHash = new URL(targetURL.href.split('#')[0]);
 		const currentURL = new URL(frame.url);
@@ -194,7 +195,9 @@ export default class BrowserFrameNavigator {
 					name:
 						isNameShared || BrowserFrameURL.isSameOriginURL(frame, targetURL)
 							? history.currentItem.documentState.name
-							: ''
+							: '',
+					referrer,
+					referrerPolicy
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -288,7 +291,7 @@ export default class BrowserFrameNavigator {
 			disableSameOriginPolicy: true,
 			init: {
 				referrer,
-				referrerPolicy: goToOptions?.referrerPolicy || 'origin',
+				referrerPolicy,
 				signal: abortController.signal,
 				method: method || (formData ? 'POST' : 'GET'),
 				headers,
@@ -486,12 +489,15 @@ export default class BrowserFrameNavigator {
 		}
 
 		if (historyItem.documentState !== history.currentItem.documentState) {
+			// The document is loaded with the referrer it was originally loaded with, so that the URL of the current document isn't leaked to it.
+			// @see https://html.spec.whatwg.org/multipage/browsing-the-web.html#populating-a-session-history-entry
 			return BrowserFrameNavigator.navigate({
 				windowClass,
 				frame,
 				goToOptions: {
 					...goToOptions,
-					referrer: frame.url
+					referrer: historyItem.documentState.referrer,
+					referrerPolicy: historyItem.documentState.referrerPolicy || goToOptions?.referrerPolicy
 				},
 				url: historyItem.url,
 				method: historyItem.documentState.method,
@@ -537,7 +543,9 @@ export default class BrowserFrameNavigator {
 			frame,
 			goToOptions: {
 				...goToOptions,
-				referrer: frame.url
+				referrer: history.currentItem.documentState.referrer,
+				referrerPolicy:
+					history.currentItem.documentState.referrerPolicy || goToOptions?.referrerPolicy
 			},
 			url: history.currentItem.url,
 			method: history.currentItem.documentState.method,

@@ -3,6 +3,7 @@ import WindowBrowserContext from './WindowBrowserContext.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import DOMExceptionNameEnum from '../exception/DOMExceptionNameEnum.js';
 import MessageEvent from '../event/events/MessageEvent.js';
+import WindowStructuredClone from './WindowStructuredClone.js';
 import * as PropertySymbol from '../PropertySymbol.js';
 import { URL } from 'url';
 
@@ -58,14 +59,12 @@ export default class WindowPostMessageUtility {
 			}
 		}
 
-		try {
-			JSON.stringify(message);
-		} catch (error) {
-			throw new sourceWindow.DOMException(
-				`Failed to execute 'postMessage' on 'Window': The provided message cannot be serialized.`,
-				DOMExceptionNameEnum.invalidStateError
-			);
-		}
+		// The message is cloned into the realm of the target window, so that the target can't get hold of objects of the source realm.
+		const data = new WindowStructuredClone({
+			sourceWindow,
+			targetWindow,
+			method: 'postMessage'
+		}).clone(message);
 
 		targetWindow.setTimeout(() => {
 			// An opaque target origin from the URL is unique and never matches.
@@ -80,7 +79,7 @@ export default class WindowPostMessageUtility {
 
 			targetWindow.dispatchEvent(
 				new MessageEvent('message', {
-					data: message,
+					data,
 					origin: serializedSourceOrigin,
 					source: sourceFrame[PropertySymbol.windowAccess].getWindow(targetWindow),
 					lastEventId: ''

@@ -21,6 +21,7 @@ export default class BrowserFrameFactory {
 		parentFrame.childFrames.push(frame);
 		frame[PropertySymbol.history].currentItem.documentState.inheritedOrigin =
 			BrowserFrameURL.getOrigin(parentFrame);
+		this.defineChildWindowIndex(parentFrame, parentFrame.childFrames.length - 1);
 		return frame;
 	}
 
@@ -87,6 +88,7 @@ export default class BrowserFrameFactory {
 			const index = frame.parentFrame.childFrames.indexOf(frame);
 			if (index !== -1) {
 				frame.parentFrame.childFrames.splice(index, 1);
+				this.deleteChildWindowIndex(frame.parentFrame, frame.parentFrame.childFrames.length);
 			}
 		}
 	}
@@ -132,5 +134,44 @@ export default class BrowserFrameFactory {
 		frame.childFrames.length = 0;
 		frame[PropertySymbol.openerFrame] = null;
 		frame[PropertySymbol.openedPages].length = 0;
+	}
+
+	/**
+	 * Defines an indexed property on the window of a frame, so that "window[index]" and "window.frames[index]" return the window of the child frame at the index.
+	 *
+	 * The property resolves the child frame when accessed, so that it returns the current window of it and follows when child frames before it are removed.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#windowproxy-getownproperty
+	 * @param frame Frame.
+	 * @param index Index.
+	 */
+	private static defineChildWindowIndex(frame: IBrowserFrame, index: number): void {
+		const window = frame.window;
+
+		if (!window || window.closed) {
+			return;
+		}
+
+		// A script may have made the property non-configurable, in which case it is left as it is.
+		Reflect.defineProperty(window, String(index), {
+			get: () => {
+				const childFrame = frame.window === window ? frame.childFrames[index] : undefined;
+				return childFrame ? childFrame[PropertySymbol.windowAccess].getWindow(window) : undefined;
+			},
+			enumerable: false,
+			configurable: true
+		});
+	}
+
+	/**
+	 * Deletes an indexed property defined by #defineChildWindowIndex().
+	 *
+	 * @param frame Frame.
+	 * @param index Index.
+	 */
+	private static deleteChildWindowIndex(frame: IBrowserFrame, index: number): void {
+		if (frame.window && !frame.window.closed) {
+			Reflect.deleteProperty(frame.window, String(index));
+		}
 	}
 }

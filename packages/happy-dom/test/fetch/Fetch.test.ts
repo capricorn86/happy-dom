@@ -20,6 +20,7 @@ import FetchHTTPSCertificate from '../../src/fetch/certificate/FetchHTTPSCertifi
 import * as PropertySymbol from '../../src/PropertySymbol.js';
 import { fail } from 'assert';
 import Browser from '../../src/browser/Browser.js';
+import BrowserFrameFactory from '../../src/browser/utilities/BrowserFrameFactory.js';
 import CookieSameSiteEnum from '../../src/cookie/enums/CookieSameSiteEnum.js';
 
 const LAST_CHUNK = Buffer.from('0\r\n\r\n');
@@ -1327,6 +1328,34 @@ describe('Fetch', () => {
 					DOMExceptionNameEnum.securityError
 				)
 			);
+		});
+
+		it(`Doesn't allow requests to HTTP from an "about:blank" document that has inherited an HTTPS origin (mixed content).`, async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://localhost:8080/';
+			const iframeWindow = <Window>(
+				(<unknown>BrowserFrameFactory.createChildFrame(page.mainFrame).window)
+			);
+			const url = 'http://localhost:8080/some/path';
+			let error: Error | null = null;
+
+			expect(iframeWindow.location.href).toBe('about:blank');
+
+			try {
+				await iframeWindow.fetch(url);
+			} catch (e) {
+				error = <Error>e;
+			}
+
+			expect(error).toEqual(
+				new iframeWindow.DOMException(
+					`Mixed Content: The page at 'about:blank' was loaded over HTTPS, but requested an insecure XMLHttpRequest endpoint '${url}'. This request has been blocked; the content must be served over HTTPS.`,
+					DOMExceptionNameEnum.securityError
+				)
+			);
+
+			await browser.close();
 		});
 
 		it("Doesn't allow requests to HTTP from HTTPS (mixed content) when the location of the window has been overwritten.", async () => {

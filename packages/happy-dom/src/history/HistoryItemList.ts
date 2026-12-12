@@ -13,7 +13,9 @@ export default class HistoryItemList {
 			method: 'GET',
 			formData: null,
 			inheritedOrigin: null,
-			name: ''
+			name: '',
+			referrer: '',
+			referrerPolicy: ''
 		},
 		state: null,
 		scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -66,7 +68,9 @@ export default class HistoryItemList {
 				method: 'GET',
 				formData: null,
 				inheritedOrigin: null,
-				name: ''
+				name: '',
+				referrer: '',
+				referrerPolicy: ''
 			},
 			state: null,
 			scrollRestoration: HistoryScrollRestorationEnum.auto

@@ -420,7 +420,6 @@ export default class HTMLIFrameElement extends HTMLElement {
 			this.#unloadPage();
 		}
 
-		const originURL = browserFrame.window.location;
 		const targetURL = BrowserFrameURL.getRelativeURL(browserFrame, this.src);
 
 		if (
@@ -451,7 +450,8 @@ export default class HTMLIFrameElement extends HTMLElement {
 			sourceFrame: browserFrame,
 			url: targetURL.href,
 			goToOptions: {
-				referrer: originURL.origin,
+				// The origin is read from the frame instead of from "window.location", as the location can be overridden by scripts.
+				referrer: BrowserFrameURL.getSerializedOrigin(browserFrame),
 				referrerPolicy: <TRequestReferrerPolicy>this.referrerPolicy
 			}
 		})

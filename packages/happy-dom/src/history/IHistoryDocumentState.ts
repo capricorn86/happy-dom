@@ -1,4 +1,5 @@
 import type FormData from '../form-data/FormData.js';
+import type { TRequestReferrerPolicy } from '../fetch/types/TRequestReferrerPolicy.js';
 
 /**
  * State shared by all history items that belong to the same document.
@@ -16,4 +17,8 @@ export default interface IHistoryDocumentState {
 	inheritedOrigin: string | null;
 	// Navigable target name, which is returned by "window.name".
 	name: string;
+	// Request referrer used to load the document, which is reused when reloading it.
+	referrer: string;
+	// Request referrer policy used to load the document, which is reused when reloading it.
+	referrerPolicy: TRequestReferrerPolicy;
 }

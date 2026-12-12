@@ -200,7 +200,8 @@ export default class Fetch {
 		}
 
 		// Security check for "https" to "http" requests.
-		if (this.request[PropertySymbol.url].protocol === 'http:' && originURL.protocol === 'https:') {
+		// The origin is checked instead of the URL, as "about:blank" and "about:srcdoc" documents inherit the origin of their creator.
+		if (this.request[PropertySymbol.url].protocol === 'http:' && origin.startsWith('https:')) {
 			throw new this.#window.DOMException(
 				`Mixed Content: The page at '${
 					originURL.href

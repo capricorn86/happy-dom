@@ -14,7 +14,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -27,7 +29,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -40,7 +44,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -60,7 +66,9 @@ describe('HistoryItemList', () => {
 						method: 'GET',
 						formData: null,
 						inheritedOrigin: null,
-						name: ''
+						name: '',
+						referrer: '',
+						referrerPolicy: ''
 					},
 					state: null,
 					scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -74,7 +82,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -88,7 +98,9 @@ describe('HistoryItemList', () => {
 						method: 'GET',
 						formData: null,
 						inheritedOrigin: null,
-						name: ''
+						name: '',
+						referrer: '',
+						referrerPolicy: ''
 					},
 					state: null,
 					scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -101,7 +113,9 @@ describe('HistoryItemList', () => {
 						method: 'GET',
 						formData: null,
 						inheritedOrigin: null,
-						name: ''
+						name: '',
+						referrer: '',
+						referrerPolicy: ''
 					},
 					state: null,
 					scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -121,7 +135,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -135,7 +151,9 @@ describe('HistoryItemList', () => {
 						method: 'GET',
 						formData: null,
 						inheritedOrigin: null,
-						name: ''
+						name: '',
+						referrer: '',
+						referrerPolicy: ''
 					},
 					state: null,
 					scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -148,7 +166,9 @@ describe('HistoryItemList', () => {
 						method: 'GET',
 						formData: null,
 						inheritedOrigin: null,
-						name: ''
+						name: '',
+						referrer: '',
+						referrerPolicy: ''
 					},
 					state: null,
 					scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -162,7 +182,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -175,7 +197,9 @@ describe('HistoryItemList', () => {
 					method: 'POST',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.manual
@@ -188,7 +212,9 @@ describe('HistoryItemList', () => {
 					method: 'POST',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.manual
@@ -205,7 +231,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -223,7 +251,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -245,7 +275,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -258,7 +290,9 @@ describe('HistoryItemList', () => {
 					method: 'POST',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.manual
@@ -272,7 +306,9 @@ describe('HistoryItemList', () => {
 						method: 'GET',
 						formData: null,
 						inheritedOrigin: null,
-						name: ''
+						name: '',
+						referrer: '',
+						referrerPolicy: ''
 					},
 					state: null,
 					scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -285,7 +321,9 @@ describe('HistoryItemList', () => {
 						method: 'POST',
 						formData: null,
 						inheritedOrigin: null,
-						name: ''
+						name: '',
+						referrer: '',
+						referrerPolicy: ''
 					},
 					state: null,
 					scrollRestoration: HistoryScrollRestorationEnum.manual
@@ -299,7 +337,9 @@ describe('HistoryItemList', () => {
 					method: 'POST',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.manual
@@ -317,7 +357,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -330,7 +372,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -348,7 +392,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -369,7 +415,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -387,7 +435,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -409,7 +459,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -422,7 +474,9 @@ describe('HistoryItemList', () => {
 					method: 'POST',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.manual
@@ -437,7 +491,9 @@ describe('HistoryItemList', () => {
 						method: 'GET',
 						formData: null,
 						inheritedOrigin: null,
-						name: ''
+						name: '',
+						referrer: '',
+						referrerPolicy: ''
 					},
 					state: null,
 					scrollRestoration: HistoryScrollRestorationEnum.auto
@@ -451,7 +507,9 @@ describe('HistoryItemList', () => {
 					method: 'GET',
 					formData: null,
 					inheritedOrigin: null,
-					name: ''
+					name: '',
+					referrer: '',
+					referrerPolicy: ''
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto

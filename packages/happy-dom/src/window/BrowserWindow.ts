@@ -206,6 +206,7 @@ import type INodeJSGlobal from './INodeJSGlobal.js';
 import VMGlobalPropertyScript from './VMGlobalPropertyScript.js';
 import WindowPageOpenUtility from './WindowPageOpenUtility.js';
 import WindowPostMessageUtility from './WindowPostMessageUtility.js';
+import WindowStructuredClone from './WindowStructuredClone.js';
 import type { PerformanceObserverEntryList as IPerformanceObserverEntryList } from 'node:perf_hooks';
 import { PerformanceObserver, PerformanceEntry } from 'node:perf_hooks';
 import EventPhaseEnum from '../event/EventPhaseEnum.js';
@@ -2061,7 +2062,36 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param frames Frames.
 	 */
 	public set frames(frames: BrowserWindow | null) {
-		this[PropertySymbol.parent] = frames;
+		this[PropertySymbol.frames] = frames!;
+	}
+
+	/**
+	 * Returns the number of child frames.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-length
+	 * @returns Length.
+	 */
+	public get length(): number {
+		if (this.closed || this.#browserFrame.window !== this) {
+			return 0;
+		}
+		return this.#browserFrame.childFrames.length;
+	}
+
+	/**
+	 * Sets length.
+	 *
+	 * The property is replaceable, which means that setting it defines an own property with the value.
+	 *
+	 * @param length Length.
+	 */
+	public set length(length: number) {
+		Object.defineProperty(this, 'length', {
+			value: length,
+			writable: true,
+			enumerable: true,
+			configurable: true
+		});
 	}
 
 	/**
@@ -2921,6 +2951,29 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	public postMessage(message: unknown, targetOrigin = '*', _transfer?: unknown[]): void {
 		// TODO: Implement transfer.
 		WindowPostMessageUtility.postMessage(this, this, message, targetOrigin);
+	}
+
+	/**
+	 * Creates a deep clone of a value using the structured clone algorithm.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/structured-data.html#dom-structuredclone
+	 * @param value Value.
+	 * @param [_options] Options.
+	 * @param [_options.transfer] Transfer. Not implemented.
+	 * @returns Clone.
+	 */
+	public structuredClone<T>(value: T, _options?: { transfer?: unknown[] }): T {
+		if (!arguments.length) {
+			throw new this.TypeError(
+				`Failed to execute 'structuredClone' on 'Window': 1 argument required, but only 0 present.`
+			);
+		}
+		// TODO: Implement transfer.
+		return <T>new WindowStructuredClone({
+			sourceWindow: this,
+			targetWindow: this,
+			method: 'structuredClone'
+		}).clone(value);
 	}
 
 	/**
