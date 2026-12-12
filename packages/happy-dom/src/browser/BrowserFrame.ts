@@ -3,7 +3,6 @@ import * as PropertySymbol from '../PropertySymbol.js';
 import AsyncTaskManager from '../async-task-manager/AsyncTaskManager.js';
 import type IBrowserFrame from './types/IBrowserFrame.js';
 import BrowserWindow from '../window/BrowserWindow.js';
-import type CrossOriginBrowserWindow from '../window/CrossOriginBrowserWindow.js';
 import type Response from '../fetch/Response.js';
 import type IGoToOptions from './types/IGoToOptions.js';
 import type { Script } from 'vm';
@@ -13,6 +12,7 @@ import BrowserFrameNavigator from './utilities/BrowserFrameNavigator.js';
 import type IReloadOptions from './types/IReloadOptions.js';
 import type Document from '../nodes/document/Document.js';
 import HistoryItemList from '../history/HistoryItemList.js';
+import BrowserFrameWindowAccess from './utilities/BrowserFrameWindowAccess.js';
 
 /**
  * Browser frame.
@@ -25,10 +25,13 @@ export default class BrowserFrame implements IBrowserFrame {
 	public readonly closed: boolean = false;
 	public [PropertySymbol.asyncTaskManager]: AsyncTaskManager = new AsyncTaskManager(this);
 	public [PropertySymbol.listeners]: { navigation: Array<() => void> } = { navigation: [] };
-	public [PropertySymbol.openerFrame]: IBrowserFrame | null = null;
-	public [PropertySymbol.openerWindow]: BrowserWindow | CrossOriginBrowserWindow | null = null;
-	public [PropertySymbol.popup] = false;
 	public [PropertySymbol.history] = new HistoryItemList();
+	public [PropertySymbol.windowAccess]: BrowserFrameWindowAccess = new BrowserFrameWindowAccess(
+		this
+	);
+	public [PropertySymbol.openerFrame]: BrowserFrame | null = null;
+	public [PropertySymbol.openerReferrer] = false;
+	public [PropertySymbol.openedPages]: BrowserPage[] = [];
 
 	/**
 	 * Constructor.
@@ -72,19 +75,29 @@ export default class BrowserFrame implements IBrowserFrame {
 	 * @returns URL.
 	 */
 	public get url(): string {
-		return this.window.location.href;
+		return BrowserFrameURL.getWindowURL(this, this.window)?.href || 'about:blank';
 	}
 
 	/**
-	 * Sets the content.
+	 * Sets the URL.
 	 *
 	 * @param url URL.
 	 */
 	public set url(url) {
-		this.window[PropertySymbol.location][PropertySymbol.setURL](
-			this,
-			BrowserFrameURL.getRelativeURL(this, url).href
-		);
+		if (!this.window) {
+			throw new Error('The frame has been destroyed, the "window" property is not set.');
+		}
+
+		const relativeURL = BrowserFrameURL.getRelativeURL(this, url);
+		const relativeURLHref = relativeURL.href;
+
+		this.window[PropertySymbol.location][PropertySymbol.setURL](this.window, relativeURLHref);
+		this[PropertySymbol.history].currentItem.url = relativeURLHref;
+		// The window is not reloaded, so the entry is moved to a document state of its own.
+		this[PropertySymbol.history].currentItem.documentState = {
+			...this[PropertySymbol.history].currentItem.documentState,
+			url: relativeURLHref
+		};
 	}
 
 	/**

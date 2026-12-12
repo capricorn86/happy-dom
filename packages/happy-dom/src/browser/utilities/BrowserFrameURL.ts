@@ -1,35 +1,13 @@
 import type IBrowserFrame from '../types/IBrowserFrame.js';
+import type BrowserWindow from '../../window/BrowserWindow.js';
 import { URL } from 'url';
 import * as PropertySymbol from '../../PropertySymbol.js';
+import WindowBrowserContext from '../../window/WindowBrowserContext.js';
 
 /**
  * Browser frame URL utility.
  */
 export default class BrowserFrameURL {
-	/**
-	 * Returns whether a target URL has the same origin as the origin URL.
-	 *
-	 * @param originURL Origin URL.
-	 * @param targetURL Target URL.
-	 * @returns Whether the URLs have the same origin.
-	 */
-	public static isSameOrigin(originURL: Pick<URL, 'origin'>, targetURL: URL): boolean {
-		return (
-			this.hasInheritedOrigin(targetURL) ||
-			(targetURL.origin !== 'null' && originURL.origin === targetURL.origin)
-		);
-	}
-
-	/**
-	 * Returns whether a target URL has an opaque origin instead of an inherited origin.
-	 *
-	 * @param targetURL Target URL.
-	 * @returns Whether the URL has an opaque origin.
-	 */
-	public static hasOpaqueOrigin(targetURL: URL): boolean {
-		return targetURL.origin === 'null' && !this.hasInheritedOrigin(targetURL);
-	}
-
 	/**
 	 * Returns relative URL.
 	 *
@@ -40,29 +18,157 @@ export default class BrowserFrameURL {
 	public static getRelativeURL(frame: IBrowserFrame, url?: string | URL | null): URL {
 		url = url ? String(url) : 'about:blank';
 
-		if (url.startsWith('about:') || url.startsWith('javascript:')) {
-			return new URL(url);
-		}
-
 		try {
-			// Use internal PropertySymbol.location to avoid being affected by mocks on window.location
-			return new URL(url, frame.window[PropertySymbol.location].href);
+			const windowURL = this.getWindowURL(frame, frame.window) || new URL('about:blank');
+			return new URL(url, windowURL);
 		} catch (e) {
 			return new URL('about:blank');
 		}
 	}
 
 	/**
-	 * Returns whether a target URL has an inherited origin.
+	 * Checks if the source frame is same-origin as the target frame.
 	 *
-	 * @param targetURL Target URL.
-	 * @returns Whether the URL has an inherited origin.
+	 * @param sourceFrame Source frame.
+	 * @param targetFrame Target frame.
+	 * @returns True if same-origin.
 	 */
-	private static hasInheritedOrigin(targetURL: URL): boolean {
-		return (
-			targetURL.protocol === 'javascript:' ||
-			(targetURL.protocol === 'about:' &&
-				(targetURL.pathname === 'blank' || targetURL.pathname === 'srcdoc'))
-		);
+	public static isSameOriginFrame(sourceFrame: IBrowserFrame, targetFrame: IBrowserFrame): boolean {
+		if (sourceFrame === targetFrame) {
+			return true;
+		}
+
+		return this.getOrigin(sourceFrame) === this.getOrigin(targetFrame);
+	}
+
+	/**
+	 * Checks if the document in a frame is same-origin with a URL.
+	 *
+	 * Opaque origins are never same-origin with a URL, as the document of the URL will get a unique origin of its own.
+	 *
+	 * @param frame Frame.
+	 * @param url URL.
+	 * @returns True if same-origin.
+	 */
+	public static isSameOriginURL(frame: IBrowserFrame, url: URL): boolean {
+		const origin = this.getSerializedOrigin(frame);
+		return origin !== 'null' && origin === url.origin;
+	}
+
+	/**
+	 * Checks if the documents in all ancestors of a frame are same-origin with a URL.
+	 *
+	 * The frame itself is not checked.
+	 *
+	 * @param frame Frame.
+	 * @param url URL.
+	 * @returns True if all ancestors are same-origin, or if the frame has no ancestors.
+	 */
+	public static isSameOriginAncestors(frame: IBrowserFrame, url: URL): boolean {
+		for (let ancestor = frame.parentFrame; ancestor; ancestor = ancestor.parentFrame) {
+			if (!this.isSameOriginURL(ancestor, url)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Returns the origin of the document in a frame.
+	 *
+	 * "about:blank" and "about:srcdoc" documents use the origin that was inherited from the parent, opener or initiator frame when the navigation started.
+	 * Other URLs with an opaque origin (e.g. "data:" or "file:" URLs) get a unique origin, as they are only same-origin with themselves.
+	 *
+	 * @see https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy#inherited_origins
+	 * @see https://html.spec.whatwg.org/multipage/document-sequences.html#determining-the-origin
+	 * @param frame Frame.
+	 * @returns Origin.
+	 */
+	public static getOrigin(frame: IBrowserFrame): string {
+		const documentState = frame[PropertySymbol.history].currentItem.documentState;
+		const url = new URL(documentState.url);
+
+		if (url.origin !== 'null') {
+			return url.origin;
+		}
+
+		if (documentState.inheritedOrigin !== null && this.isOriginInheritingURL(url)) {
+			return documentState.inheritedOrigin;
+		}
+
+		// A window ID distinguishes each opaque origin, while allowing inheriting "about:blank" frames to share it.
+		return `${url.protocol}${new WindowBrowserContext(frame.window).getWindowID()}`;
+	}
+
+	/**
+	 * Returns the serialized origin of the document in a frame.
+	 *
+	 * @param frame Frame.
+	 * @returns Serialized origin.
+	 */
+	public static getSerializedOrigin(frame: IBrowserFrame): string {
+		const documentState = frame[PropertySymbol.history].currentItem.documentState;
+		const url = new URL(documentState.url);
+
+		if (url.origin !== 'null') {
+			return url.origin;
+		}
+
+		if (documentState.inheritedOrigin !== null && this.isOriginInheritingURL(url)) {
+			return new URL(documentState.inheritedOrigin).origin;
+		}
+
+		return 'null';
+	}
+
+	/**
+	 * Returns the URL of the document in a window.
+	 *
+	 * The URL is read from the history of the frame instead of from the window, as properties of the window can be modified by scripts.
+	 *
+	 * @param frame Frame.
+	 * @param window Window.
+	 * @returns URL, or null if the window has been closed or replaced by a navigation.
+	 */
+	public static getWindowURL(frame: IBrowserFrame, window: BrowserWindow): URL | null {
+		if (window.closed || frame.window !== window) {
+			return null;
+		}
+		return new URL(frame[PropertySymbol.history].currentItem.url);
+	}
+
+	/**
+	 * Returns the serialized origin of the document in a window.
+	 *
+	 * The origin is read from the history of the frame instead of from the window, as properties of the window can be modified by scripts.
+	 *
+	 * Null is returned instead of an opaque origin ("null") for an inactive window, as it should not be able to make requests at all.
+	 *
+	 * @param frame Frame.
+	 * @param window Window.
+	 * @returns Serialized origin, or null if the window has been closed or replaced by a navigation.
+	 */
+	public static getWindowOrigin(frame: IBrowserFrame, window: BrowserWindow): string | null {
+		if (window.closed || frame.window !== window) {
+			return null;
+		}
+		return this.getSerializedOrigin(frame);
+	}
+
+	/**
+	 * Checks if a document loaded from a URL inherits the origin of the frame that created or navigated it.
+	 *
+	 * Only URLs matching "about:blank" or "about:srcdoc" inherit an origin.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/urls-and-fetching.html#matches-about:blank
+	 * @see https://html.spec.whatwg.org/multipage/urls-and-fetching.html#matches-about:srcdoc
+	 * @param url URL.
+	 * @returns True if the URL inherits an origin.
+	 */
+	private static isOriginInheritingURL(url: URL): boolean {
+		if (url.protocol !== 'about:' || url.username || url.password || url.host) {
+			return false;
+		}
+		return url.pathname === 'blank' || (url.pathname === 'srcdoc' && !url.search);
 	}
 }

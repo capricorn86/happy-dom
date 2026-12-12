@@ -12,6 +12,7 @@ import type IReloadOptions from './types/IReloadOptions.js';
 import type IBrowserPageViewport from './types/IBrowserPageViewport.js';
 import type IOptionalBrowserPageViewport from './types/IOptionalBrowserPageViewport.js';
 import Event from '../event/Event.js';
+import * as PropertySymbol from '../PropertySymbol.js';
 
 /**
  * Browser page.
@@ -23,6 +24,7 @@ export default class BrowserPage implements IBrowserPage {
 	public readonly console: IConsole;
 	public readonly viewport: IBrowserPageViewport;
 	public readonly closed: boolean = false;
+	public readonly [PropertySymbol.popup] = false;
 
 	/**
 	 * Constructor.
@@ -36,7 +38,9 @@ export default class BrowserPage implements IBrowserPage {
 		this.viewport = {
 			width: context.browser.settings.viewport.width,
 			height: context.browser.settings.viewport.height,
-			devicePixelRatio: context.browser.settings.viewport.devicePixelRatio
+			devicePixelRatio: context.browser.settings.viewport.devicePixelRatio,
+			screenX: context.browser.settings.viewport.screenX,
+			screenY: context.browser.settings.viewport.screenY
 		};
 	}
 

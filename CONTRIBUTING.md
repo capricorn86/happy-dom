@@ -129,6 +129,27 @@ The code is documented with JSDoc comments. The comments should be clear and con
 
 When making a contribution, try to follow the existing coding style and conventions as much as possible. This will make it easier for the maintainers to review your code and will increase the chances of your pull request being merged.
 
+## Exceptions
+
+Exceptions thrown inside a window instance should use the error class from the window instance (e.g. `new window.TypeError()` or `new this[PropertySymbol.window].DOMException()`), and not the global `Error` or an imported `DOMException`.
+
+This is required for errors to be caught on process level when the setting `errorCapture` is set to `"processLevel"`. The `BrowserExceptionObserver` finds out which window an error came from by testing it with `instanceof` against the error classes of each window (`window.Error` and `window.DOMException`). An error that is not an instance of a window's error class can't be matched to that window, and will not be dispatched as an error event on it.
+
+We should also aim to throw the same type of exceptions and messages as the browser. Trying to simulate the behavior in a browser and see what it throws is usually a good idea.
+
+## Security
+
+Happy DOM may be used to load untrusted HTML. A script is free to modify its own window (including overriding methods and properties), but it must never get access to anything it could not access in a browser.
+
+A script may hold a reference to a window of another origin (e.g. `parent`, `opener` or `frames[0]`), but only as a restricted proxy that exposes the same limited members as a browser, such as `postMessage()`, `close()` and setting `location`. It must never get access to the actual window, document or data of another origin, to other pages, or to internal browser context (e.g. `IBrowserFrame`, `IBrowserPage`, `IBrowserContext` or `Browser`).
+
+- Never pass internal browser context, or the actual window of another frame, as an argument to a method that a script can override. Methods keyed by a symbol (e.g. `[PropertySymbol.*]`) are overridable, as a script can get hold of the symbol by using `Object.getOwnPropertySymbols()`. Pass the window instead and resolve the frame with `new WindowBrowserContext(window).getBrowserFrame()`.
+- Store internal browser context in private fields (`#field`), WeakMaps or static utility classes.
+- Return windows of other frames through `[PropertySymbol.windowAccess].getWindow()`. It returns the window for same-origin access and a `BrowserWindowProxy` for cross-origin access. Check the origin at the time of access, as a frame may navigate to another origin.
+- Logic that involves multiple frames or pages (e.g. finding a target frame by name) should rely on internal state, not on values that a script can override.
+
+Note that a Node.js VM context is not a security sandbox (see [SECURITY.md](./SECURITY.md)), so this is defence in depth.
+
 # Dependencies
 
 Happy DOM aims at being lightweight and fast, so we try to minimize the number of dependencies. We only use dependencies that are necessary for the functionality of the library. If you want to add a dependency, please make sure to justify why it is necessary and how it will benefit the library.

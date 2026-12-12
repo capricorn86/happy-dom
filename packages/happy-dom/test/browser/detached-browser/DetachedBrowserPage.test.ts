@@ -61,22 +61,44 @@ describe('DetachedBrowserPage', () => {
 		it('Returns a default viewport.', () => {
 			const browser = new DetachedBrowser(BrowserWindow);
 			const page = browser.defaultContext.newPage();
-			expect(page.viewport).toEqual({ width: 1024, height: 768, devicePixelRatio: 1 });
+			expect(page.viewport).toEqual({
+				width: 1024,
+				height: 768,
+				devicePixelRatio: 1,
+				screenX: 0,
+				screenY: 0
+			});
 		});
 
 		it('Returns viewport set in browser settings.', () => {
 			const browser = new DetachedBrowser(BrowserWindow, {
-				settings: { viewport: { width: 100, height: 100, devicePixelRatio: 2 } }
+				settings: {
+					viewport: { width: 100, height: 100, devicePixelRatio: 2, screenX: 50, screenY: -20 }
+				}
 			});
 			const page = browser.defaultContext.newPage();
-			expect(page.viewport).toEqual({ width: 100, height: 100, devicePixelRatio: 2 });
+			expect(page.viewport).toEqual({
+				width: 100,
+				height: 100,
+				devicePixelRatio: 2,
+				screenX: 50,
+				screenY: -20
+			});
+			expect(page.mainFrame.window.screenX).toBe(50);
+			expect(page.mainFrame.window.screenY).toBe(-20);
 		});
 
 		it('Returns defined viewport.', () => {
 			const browser = new DetachedBrowser(BrowserWindow);
 			const page = browser.defaultContext.newPage();
 			page.setViewport({ width: 100, height: 100, devicePixelRatio: 2 });
-			expect(page.viewport).toEqual({ width: 100, height: 100, devicePixelRatio: 2 });
+			expect(page.viewport).toEqual({
+				width: 100,
+				height: 100,
+				devicePixelRatio: 2,
+				screenX: 0,
+				screenY: 0
+			});
 		});
 	});
 
@@ -249,6 +271,28 @@ describe('DetachedBrowserPage', () => {
 	});
 
 	describe('setViewport()', () => {
+		it('Updates screen position without resizing the window.', async () => {
+			const browser = new DetachedBrowser(BrowserWindow);
+			const page = browser.newPage();
+			const onResize = vi.fn();
+			page.mainFrame.window.addEventListener('resize', onResize);
+
+			page.setViewport({ screenX: -100, screenY: 200 });
+			expect(page.mainFrame.window.screenX).toBe(-100);
+			expect(page.mainFrame.window.screenLeft).toBe(-100);
+			expect(page.mainFrame.window.screenY).toBe(200);
+			expect(page.mainFrame.window.screenTop).toBe(200);
+
+			page.setViewport({ screenX: 0, screenY: 0 });
+			expect(page.mainFrame.window.screenLeft).toBe(0);
+			expect(page.mainFrame.window.screenTop).toBe(0);
+			expect(page.mainFrame.window.innerWidth).toBe(1024);
+			expect(page.mainFrame.window.innerHeight).toBe(768);
+			expect(onResize).not.toHaveBeenCalled();
+
+			await browser.close();
+		});
+
 		it('Sets the viewport width.', () => {
 			const browser = new DetachedBrowser(BrowserWindow);
 			const page = browser.newPage();

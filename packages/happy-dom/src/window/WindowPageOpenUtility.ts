@@ -1,10 +1,21 @@
-import type BrowserWindow from './BrowserWindow.js';
-import CrossOriginBrowserWindow from './CrossOriginBrowserWindow.js';
+import BrowserWindow from './BrowserWindow.js';
 import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
-import FetchCORSUtility from '../fetch/utilities/FetchCORSUtility.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
-import { URL } from 'url';
 import * as PropertySymbol from '../PropertySymbol.js';
+import BrowserPageFactory from '../browser/utilities/BrowserPageFactory.js';
+import BrowserFrameNavigator from '../browser/utilities/BrowserFrameNavigator.js';
+import BrowserFrameTargetUtility from '../browser/utilities/BrowserFrameTargetUtility.js';
+import type IOptionalBrowserPageViewport from '../browser/types/IOptionalBrowserPageViewport.js';
+
+interface IWindowFeatures {
+	popup: boolean;
+	width: number | null;
+	height: number | null;
+	left: number | null;
+	top: number | null;
+	noopener: boolean;
+	noreferrer: boolean;
+}
 
 /**
  * Window page open handler.
@@ -26,108 +37,94 @@ export default class WindowPageOpenUtility {
 			target?: string;
 			features?: string;
 		}
-	): BrowserWindow | CrossOriginBrowserWindow | null {
+	): BrowserWindow | null {
 		const features = this.getWindowFeatures(options?.features || '');
-		const target = options?.target !== undefined ? String(options.target) : null;
-		const originURL = new URL(browserFrame.window.location.href);
+		// An empty target opens a new page.
+		const target = options?.target ? String(options.target) : '_blank';
 		const targetURL = BrowserFrameURL.getRelativeURL(browserFrame, options?.url);
 		const oldWindow = browserFrame.window;
-		let targetFrame: IBrowserFrame;
+		let targetFrame = BrowserFrameTargetUtility.getTargetFrame(browserFrame, target);
 
-		if (browserFrame.window !== oldWindow) {
+		// Targets that aren't an existing frame open a new top-level page.
+		if (
+			targetURL.protocol === 'data:' &&
+			(!targetFrame || targetFrame === targetFrame.page.mainFrame)
+		) {
+			browserFrame.window.console.error(
+				'Not allowed to navigate top frame to data URL: ' + targetURL.href
+			);
 			return null;
 		}
 
-		switch (target) {
-			case '_self':
-				targetFrame = browserFrame;
-				break;
-			case '_top':
-				targetFrame = browserFrame.page.mainFrame;
-				break;
-			case '_parent':
-				targetFrame = browserFrame.parentFrame ?? browserFrame;
-				break;
-			case '_blank':
-			default:
-				const newPage = browserFrame.page.context.newPage();
-				targetFrame = newPage.mainFrame;
-				targetFrame[PropertySymbol.openerFrame] = browserFrame;
-				break;
+		const isNewPage = !targetFrame;
+
+		if (!targetFrame) {
+			targetFrame = BrowserPageFactory.createBlankPage(browserFrame, {
+				popup: features.popup,
+				noreferrer: features.noopener || features.noreferrer
+			}).mainFrame;
 		}
 
-		targetFrame
-			.goto(targetURL.href, {
-				referrer: features.noreferrer ? undefined : browserFrame.window.location.origin,
+		// The reference is created before navigating, as the navigation may replace or close the opening window.
+		const windowReference =
+			targetFrame !== browserFrame
+				? targetFrame[PropertySymbol.windowAccess].getWindow(oldWindow)
+				: null;
+
+		BrowserFrameNavigator.navigate({
+			windowClass: BrowserWindow,
+			frame: targetFrame,
+			sourceFrame: browserFrame,
+			url: targetURL.href,
+			goToOptions: {
+				referrer: features.noreferrer
+					? undefined
+					: BrowserFrameURL.getSerializedOrigin(browserFrame),
 				referrerPolicy: features.noreferrer ? 'no-referrer' : undefined
-			})
-			.catch((error) => {
-				targetFrame.page.console.error(error);
-			});
-
-		if (targetURL.protocol === 'javascript:') {
-			return targetFrame.window;
-		}
+			}
+		}).catch((error) => {
+			browserFrame.page.console.error(error);
+		});
 
 		// When using a detached Window instance directly and not via the Browser API we will not navigate and the window for the frame will not have changed.
 		if (targetFrame === browserFrame && browserFrame.window === oldWindow) {
 			return null;
 		}
 
-		if (features.popup && target !== '_self' && target !== '_top' && target !== '_parent') {
-			targetFrame[PropertySymbol.popup] = true;
+		if (targetFrame.page[PropertySymbol.popup]) {
+			const viewport: IOptionalBrowserPageViewport = {};
 
-			if (features?.width || features?.height) {
-				targetFrame.page.setViewport({
-					width: features?.width,
-					height: features?.height
-				});
+			if (features.width !== null) {
+				viewport.width = features.width;
 			}
 
-			if (features?.left) {
-				(<number>targetFrame.window.screenLeft) = features.left;
-				(<number>targetFrame.window.screenX) = features.left;
+			if (features.height !== null) {
+				viewport.height = features.height;
 			}
 
-			if (features?.top) {
-				(<number>targetFrame.window.screenTop) = features.top;
-				(<number>targetFrame.window.screenY) = features.top;
+			if (features.left !== null) {
+				viewport.screenX = features.left;
 			}
+
+			if (features.top !== null) {
+				viewport.screenY = features.top;
+			}
+
+			targetFrame.page.setViewport(viewport);
 		}
 
-		if (
-			target &&
-			target !== '_self' &&
-			target !== '_top' &&
-			target !== '_parent' &&
-			target !== '_blank'
-		) {
+		// A new page gets the name of the target, so that it can be found by it later.
+		if (isNewPage && target.toLowerCase() !== '_blank') {
 			(<string>targetFrame.window.name) = target;
 		}
 
-		const isCORS = FetchCORSUtility.isCORS(originURL, targetFrame.url);
-
-		if (
-			!features.noopener &&
-			!features.noreferrer &&
-			browserFrame.window &&
-			targetFrame[PropertySymbol.openerFrame] &&
-			targetFrame.window !== browserFrame.window
-		) {
-			targetFrame[PropertySymbol.openerWindow] = isCORS
-				? new CrossOriginBrowserWindow(browserFrame.window)
-				: browserFrame.window;
-		}
-
+		// The window of the chosen frame is returned, unless the opener relationship has been disabled.
+		// @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
 		if (features.noopener || features.noreferrer) {
 			return null;
 		}
 
-		if (isCORS) {
-			return new CrossOriginBrowserWindow(targetFrame.window, browserFrame.window);
-		}
-
-		return targetFrame.window;
+		return windowReference || targetFrame[PropertySymbol.windowAccess].getWindow(oldWindow);
 	}
 
 	/**
@@ -136,30 +133,14 @@ export default class WindowPageOpenUtility {
 	 * @param features Window features string.
 	 * @returns Window features.
 	 */
-	private static getWindowFeatures(features: string): {
-		popup: boolean;
-		width: number;
-		height: number;
-		left: number;
-		top: number;
-		noopener: boolean;
-		noreferrer: boolean;
-	} {
+	private static getWindowFeatures(features: string): IWindowFeatures {
 		const parts = features.split(',');
-		const result: {
-			popup: boolean;
-			width: number;
-			height: number;
-			left: number;
-			top: number;
-			noopener: boolean;
-			noreferrer: boolean;
-		} = {
+		const result: IWindowFeatures = {
 			popup: false,
-			width: 0,
-			height: 0,
-			left: 0,
-			top: 0,
+			width: null,
+			height: null,
+			left: null,
+			top: null,
 			noopener: false,
 			noreferrer: false
 		};
@@ -172,19 +153,31 @@ export default class WindowPageOpenUtility {
 					break;
 				case 'width':
 				case 'innerWidth':
-					result.width = parseInt(value, 10);
+					const width = parseInt(value, 10);
+					if (Number.isFinite(width)) {
+						result.width = width;
+					}
 					break;
 				case 'height':
 				case 'innerHeight':
-					result.height = parseInt(value, 10);
+					const height = parseInt(value, 10);
+					if (Number.isFinite(height)) {
+						result.height = height;
+					}
 					break;
 				case 'left':
 				case 'screenX':
-					result.left = parseInt(value, 10);
+					const left = parseInt(value, 10);
+					if (Number.isFinite(left)) {
+						result.left = left;
+					}
 					break;
 				case 'top':
 				case 'screenY':
-					result.top = parseInt(value, 10);
+					const top = parseInt(value, 10);
+					if (Number.isFinite(top)) {
+						result.top = top;
+					}
 					break;
 				case 'noopener':
 					result.noopener = true;

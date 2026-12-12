@@ -47,14 +47,14 @@ describe('HTMLAreaElement', () => {
 			it(`Returns the "${property}" attribute.`, () => {
 				const element = document.createElement('area');
 				element.setAttribute(property, 'test');
-				expect(element[property]).toBe('test');
+				expect((<any>element)[property]).toBe('test');
 			});
 		});
 
 		describe(`set ${property}()`, () => {
 			it(`Sets the attribute "${property}".`, () => {
 				const element = document.createElement('area');
-				element[property] = 'test';
+				(<any>element)[property] = 'test';
 				expect(element.getAttribute(property)).toBe('test');
 			});
 		});
@@ -468,6 +468,46 @@ describe('HTMLAreaElement', () => {
 			expect(newWindow.closed).toBe(true);
 		});
 
+		it(`Opens target "_blank" without an opener.`, () => {
+			const browser = new Browser();
+			const window = browser.newPage().mainFrame.window;
+			const open = vi.spyOn(window, 'open').mockReturnValue(null);
+			const element = <HTMLAreaElement>window.document.createElement('area');
+			element.href = 'https://www.example.com';
+			element.target = '_blank';
+
+			element.dispatchEvent(new PointerEvent('click'));
+
+			expect(open).toHaveBeenCalledWith('https://www.example.com/', '_blank', 'noopener');
+		});
+
+		it(`Opens target "_blank" with an opener when "rel" contains "opener".`, () => {
+			const browser = new Browser();
+			const window = browser.newPage().mainFrame.window;
+			const open = vi.spyOn(window, 'open').mockReturnValue(null);
+			const element = <HTMLAreaElement>window.document.createElement('area');
+			element.href = 'https://www.example.com';
+			element.target = '_blank';
+			element.rel = 'opener';
+
+			element.dispatchEvent(new PointerEvent('click'));
+
+			expect(open).toHaveBeenCalledWith('https://www.example.com/', '_blank', '');
+		});
+
+		it('Handles "noreferrer" set in the "rel" attribute.', () => {
+			const browser = new Browser();
+			const window = browser.newPage().mainFrame.window;
+			const open = vi.spyOn(window, 'open').mockReturnValue(null);
+			const element = <HTMLAreaElement>window.document.createElement('area');
+			element.href = 'https://www.example.com';
+			element.rel = 'noreferrer';
+
+			element.dispatchEvent(new PointerEvent('click'));
+
+			expect(open).toHaveBeenCalledWith('https://www.example.com/', '_self', 'noreferrer,noopener');
+		});
+
 		it('Navigates the browser when a "click" event is dispatched on an element, even if the element is not connected to DOM.', async () => {
 			const browser = new Browser();
 			const page = browser.newPage();
@@ -514,7 +554,7 @@ describe('HTMLAreaElement', () => {
 			expect(window.location.href).toBe('about:blank');
 		});
 
-		it(`Doesn't navigate, but changes the location of a new window when a "click" event is dispatched inside the main frame of a detached browser when the Happy DOM setting "navigation.disableFallbackToSetURL" is set to "false" and "navigation.disableChildPageNavigation" is set to "true".`, () => {
+		it(`Doesn't navigate or change the location of a new window when a "click" event is dispatched inside the main frame of a detached browser when the Happy DOM setting "navigation.disableFallbackToSetURL" is set to "false" and "navigation.disableChildPageNavigation" is set to "true".`, () => {
 			const window = new Window({
 				settings: {
 					navigation: {
@@ -536,7 +576,7 @@ describe('HTMLAreaElement', () => {
 			newWindow.document.body.appendChild(element);
 			element.dispatchEvent(new PointerEvent('click'));
 			expect(newWindow.closed).toBe(false);
-			expect(newWindow.location.href).toBe('https://www.example.com/');
+			expect(newWindow.location.href).toBe('about:blank');
 		});
 
 		it('Changes the location when a "click" event is dispatched inside the main frame of a detached browser when the Happy DOM setting "navigation.disableFallbackToSetURL" is set to "false".', () => {
@@ -563,7 +603,7 @@ describe('HTMLAreaElement', () => {
 		it('Opens a window when a "click" event is dispatched on an element with target set to "_blank" inside the main frame of a detached browser.', () => {
 			let request: Request | null = null;
 
-			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
 				request = <Request>this.request;
 				return Promise.resolve(<Response>{
 					text: () => Promise.resolve('Test')
@@ -581,7 +621,7 @@ describe('HTMLAreaElement', () => {
 		it('Navigates the browser when a "click" event is dispatched on an element inside a non-main frame of a detached browser.', () => {
 			let request: Request | null = null;
 
-			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
 				request = <Request>this.request;
 				return Promise.resolve(<Response>{
 					text: () => Promise.resolve('Test')
@@ -595,7 +635,7 @@ describe('HTMLAreaElement', () => {
 			newWindow.document.body.appendChild(element);
 			element.dispatchEvent(new PointerEvent('click'));
 			expect((<Request>(<unknown>request)).url).toBe('https://www.example.com/');
-			expect(newWindow.closed).toBe(true);
+			expect(newWindow.closed).toBe(false);
 		});
 	});
 });

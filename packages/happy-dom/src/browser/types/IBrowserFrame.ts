@@ -7,8 +7,8 @@ import type Response from '../../fetch/Response.js';
 import type IGoToOptions from './IGoToOptions.js';
 import type { Script } from 'vm';
 import type IReloadOptions from './IReloadOptions.js';
-import type CrossOriginBrowserWindow from '../../window/CrossOriginBrowserWindow.js';
 import type HistoryItemList from '../../history/HistoryItemList.js';
+import type BrowserFrameWindowAccess from '../utilities/BrowserFrameWindowAccess.js';
 
 /**
  * Browser frame.
@@ -25,9 +25,12 @@ export default interface IBrowserFrame {
 	[PropertySymbol.history]: HistoryItemList;
 	[PropertySymbol.asyncTaskManager]: AsyncTaskManager;
 	[PropertySymbol.listeners]: { navigation: Array<() => void> };
+	[PropertySymbol.windowAccess]: BrowserFrameWindowAccess;
+	// The frame that opened this page. It is kept when the page shouldn't have access to it (e.g. "noopener"), so that navigation restrictions and close() still apply.
 	[PropertySymbol.openerFrame]: IBrowserFrame | null;
-	[PropertySymbol.openerWindow]: BrowserWindow | CrossOriginBrowserWindow | null;
-	[PropertySymbol.popup]: boolean;
+	// True if the page should have access to "openerFrame" (e.g. "window.opener" and named targets).
+	[PropertySymbol.openerReferrer]: boolean;
+	[PropertySymbol.openedPages]: IBrowserPage[];
 
 	/**
 	 * Returns a promise that is resolved when all resources has been loaded, fetch has completed, and all async tasks such as timers are complete.
@@ -108,5 +111,5 @@ export default interface IBrowserFrame {
 	 *
 	 * @param [options] Options.
 	 */
-	reload(options: IReloadOptions): Promise<Response | null>;
+	reload(options?: IReloadOptions): Promise<Response | null>;
 }

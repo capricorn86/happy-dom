@@ -1,9 +1,8 @@
 import Event from '../../event/Event.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
-import type BrowserWindow from '../../window/BrowserWindow.js';
+import BrowserWindow from '../../window/BrowserWindow.js';
 import type Document from '../document/Document.js';
 import HTMLElement from '../html-element/HTMLElement.js';
-import CrossOriginBrowserWindow from '../../window/CrossOriginBrowserWindow.js';
 import type IBrowserFrame from '../../browser/types/IBrowserFrame.js';
 import DOMTokenList from '../../dom/DOMTokenList.js';
 import type Attr from '../attr/Attr.js';
@@ -13,6 +12,7 @@ import DOMExceptionNameEnum from '../../exception/DOMExceptionNameEnum.js';
 import type { TRequestReferrerPolicy } from '../../fetch/types/TRequestReferrerPolicy.js';
 import WindowBrowserContext from '../../window/WindowBrowserContext.js';
 import ElementEventAttributeUtility from '../element/ElementEventAttributeUtility.js';
+import BrowserFrameNavigator from '../../browser/utilities/BrowserFrameNavigator.js';
 
 const SANDBOX_FLAGS = [
 	'allow-downloads',
@@ -44,9 +44,6 @@ export default class HTMLIFrameElement extends HTMLElement {
 	public [PropertySymbol.sandbox]: DOMTokenList | null = null;
 
 	// Private properties
-	#contentWindowContainer: { window: BrowserWindow | CrossOriginBrowserWindow | null } = {
-		window: null
-	};
 	#iframe: IBrowserFrame | null = null;
 	#loadedSrcdoc: string | null = null;
 
@@ -234,7 +231,7 @@ export default class HTMLIFrameElement extends HTMLElement {
 	 * @returns Content document.
 	 */
 	public get contentDocument(): Document | null {
-		return (<BrowserWindow>this.#contentWindowContainer.window)?.document ?? null;
+		return this.contentWindow?.document ?? null;
 	}
 
 	/**
@@ -242,8 +239,11 @@ export default class HTMLIFrameElement extends HTMLElement {
 	 *
 	 * @returns Content window.
 	 */
-	public get contentWindow(): BrowserWindow | CrossOriginBrowserWindow | null {
-		return this.#contentWindowContainer.window;
+	public get contentWindow(): BrowserWindow | null {
+		if (!this.#iframe || !this.#iframe.parentFrame) {
+			return null;
+		}
+		return this.#iframe[PropertySymbol.windowAccess].getWindow(this.#iframe.parentFrame.window);
 	}
 
 	/**
@@ -313,6 +313,10 @@ export default class HTMLIFrameElement extends HTMLElement {
 		if (attribute[PropertySymbol.name] === 'sandbox') {
 			this.#validateSandboxFlags();
 		}
+
+		if (attribute[PropertySymbol.name] === 'name' && this.#iframe) {
+			this.#iframe.window.name = attribute[PropertySymbol.value] ?? '';
+		}
 	}
 
 	/**
@@ -326,6 +330,10 @@ export default class HTMLIFrameElement extends HTMLElement {
 			removedAttribute[PropertySymbol.name] === 'src'
 		) {
 			this.#loadPage();
+		}
+
+		if (removedAttribute[PropertySymbol.name] === 'name' && this.#iframe) {
+			this.#iframe.window.name = '';
 		}
 	}
 
@@ -358,6 +366,21 @@ export default class HTMLIFrameElement extends HTMLElement {
 	}
 
 	/**
+	 * Creates the frame of the iframe.
+	 *
+	 * The frame gets the name of the "name" attribute, so that it can be targeted by links, forms and window.open().
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/document-sequences.html#create-a-new-child-navigable
+	 * @param parentFrame Parent frame.
+	 * @returns Frame.
+	 */
+	#createFrame(parentFrame: IBrowserFrame): IBrowserFrame {
+		const frame = BrowserFrameFactory.createChildFrame(parentFrame);
+		frame.window.name = this.getAttribute('name') ?? '';
+		return frame;
+	}
+
+	/**
 	 * Loads an iframe page.
 	 */
 	#loadPage(): void {
@@ -381,16 +404,9 @@ export default class HTMLIFrameElement extends HTMLElement {
 
 			this.#unloadPage();
 
-			this.#iframe = BrowserFrameFactory.createChildFrame(browserFrame);
+			this.#iframe = this.#createFrame(browserFrame);
 			this.#iframe.url = 'about:srcdoc';
-
-			this.#contentWindowContainer.window = this.#iframe.window;
-
-			this.#iframe.window[PropertySymbol.top] = browserFrame.window.top;
-			this.#iframe.window[PropertySymbol.parent] = browserFrame.window;
-
-			this.#iframe.window.document.open();
-			this.#iframe.window.document.write(srcdoc);
+			this.#iframe.content = srcdoc;
 
 			this.#loadedSrcdoc = srcdoc;
 
@@ -407,7 +423,10 @@ export default class HTMLIFrameElement extends HTMLElement {
 		const originURL = browserFrame.window.location;
 		const targetURL = BrowserFrameURL.getRelativeURL(browserFrame, this.src);
 
-		if (this.#iframe && this.#iframe.window.location.href === targetURL.href) {
+		if (
+			this.#iframe &&
+			BrowserFrameURL.getWindowURL(this.#iframe, this.#iframe.window)?.href === targetURL.href
+		) {
 			return;
 		}
 
@@ -424,29 +443,23 @@ export default class HTMLIFrameElement extends HTMLElement {
 			return;
 		}
 
-		// Iframes has a special rule for CORS and doesn't allow access between frames when the origin is different.
-		const isSameOrigin = BrowserFrameURL.isSameOrigin(originURL, targetURL);
-		const parentWindow = isSameOrigin ? window : new CrossOriginBrowserWindow(window);
+		this.#iframe = this.#iframe ?? this.#createFrame(browserFrame);
 
-		this.#iframe = this.#iframe ?? BrowserFrameFactory.createChildFrame(browserFrame);
-
-		this.#iframe.window[PropertySymbol.top] = <BrowserWindow>parentWindow;
-		this.#iframe.window[PropertySymbol.parent] = <BrowserWindow>parentWindow;
-
-		this.#iframe
-			.goto(targetURL.href, {
+		BrowserFrameNavigator.navigate({
+			windowClass: BrowserWindow,
+			frame: this.#iframe,
+			sourceFrame: browserFrame,
+			url: targetURL.href,
+			goToOptions: {
 				referrer: originURL.origin,
 				referrerPolicy: <TRequestReferrerPolicy>this.referrerPolicy
-			})
+			}
+		})
 			.then(() => this.dispatchEvent(new Event('load')))
 			.catch((error) => {
 				browserFrame.page.console.error(error);
 				this.dispatchEvent(new Event('error'));
 			});
-
-		this.#contentWindowContainer.window = isSameOrigin
-			? this.#iframe.window
-			: new CrossOriginBrowserWindow(this.#iframe.window, window);
 	}
 
 	/**
@@ -457,7 +470,6 @@ export default class HTMLIFrameElement extends HTMLElement {
 			BrowserFrameFactory.destroyFrame(this.#iframe);
 			this.#iframe = null;
 		}
-		this.#contentWindowContainer.window = null;
 		this.#loadedSrcdoc = null;
 	}
 }

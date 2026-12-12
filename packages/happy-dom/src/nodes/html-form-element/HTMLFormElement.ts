@@ -6,9 +6,8 @@ import HTMLFormControlsCollection from './HTMLFormControlsCollection.js';
 import type HTMLInputElement from '../html-input-element/HTMLInputElement.js';
 import type HTMLSelectElement from '../html-select-element/HTMLSelectElement.js';
 import type HTMLButtonElement from '../html-button-element/HTMLButtonElement.js';
-import type IBrowserFrame from '../../browser/types/IBrowserFrame.js';
 import BrowserFrameNavigator from '../../browser/utilities/BrowserFrameNavigator.js';
-import type BrowserWindow from '../../window/BrowserWindow.js';
+import BrowserWindow from '../../window/BrowserWindow.js';
 import type { THTMLFormControlElement } from './THTMLFormControlElement.js';
 import QuerySelector from '../../query-selector/QuerySelector.js';
 import RadioNodeList from './RadioNodeList.js';
@@ -21,6 +20,10 @@ import type HTMLDialogElement from '../html-dialog-element/HTMLDialogElement.js'
 import ElementEventAttributeUtility from '../element/ElementEventAttributeUtility.js';
 import type HTMLTextAreaElement from '../html-text-area-element/HTMLTextAreaElement.js';
 import type HTMLOutputElement from '../html-output-element/HTMLOutputElement.js';
+import BrowserFrameURL from '../../browser/utilities/BrowserFrameURL.js';
+import DOMTokenList from '../../dom/DOMTokenList.js';
+import BrowserPageFactory from '../../browser/utilities/BrowserPageFactory.js';
+import BrowserFrameTargetUtility from '../../browser/utilities/BrowserFrameTargetUtility.js';
 
 /**
  * HTML Form Element.
@@ -35,6 +38,7 @@ export default class HTMLFormElement extends HTMLElement {
 	// Internal properties.
 	public [PropertySymbol.elements]: HTMLFormControlsCollection | null = null;
 	public [PropertySymbol.proxy]: HTMLFormElement;
+	public [PropertySymbol.relList]: DOMTokenList | null = null;
 
 	/* eslint-enable jsdoc/require-jsdoc */
 
@@ -403,6 +407,49 @@ export default class HTMLFormElement extends HTMLElement {
 	}
 
 	/**
+	 * Returns rel.
+	 *
+	 * @returns Rel.
+	 */
+	public get rel(): string {
+		return this.getAttribute('rel') || '';
+	}
+
+	/**
+	 * Sets rel.
+	 *
+	 * @param rel Rel.
+	 */
+	public set rel(rel: string) {
+		this.setAttribute('rel', rel);
+	}
+
+	/**
+	 * Returns rel list.
+	 *
+	 * @returns Rel list.
+	 */
+	public get relList(): DOMTokenList {
+		if (!this[PropertySymbol.relList]) {
+			this[PropertySymbol.relList] = new DOMTokenList(
+				PropertySymbol.illegalConstructor,
+				this,
+				'rel'
+			);
+		}
+		return <DOMTokenList>this[PropertySymbol.relList];
+	}
+
+	/**
+	 * Sets rel list.
+	 *
+	 * @param value Value.
+	 */
+	public set relList(value: string) {
+		this.setAttribute('rel', value);
+	}
+
+	/**
 	 * Submits form. No submit event is raised. In particular, the form's "submit" event handler is not run.
 	 */
 	public submit(): void {
@@ -615,28 +662,29 @@ export default class HTMLFormElement extends HTMLElement {
 		}
 
 		const formData = new this[PropertySymbol.window].FormData(this, submitter);
-		let targetFrame: IBrowserFrame;
+		const target = submitter?.formTarget || this.target;
+		let targetFrame = BrowserFrameTargetUtility.getTargetFrame(browserFrame, target);
+		const url = BrowserFrameURL.getRelativeURL(browserFrame, action);
 
-		switch (submitter?.formTarget || this.target) {
-			default:
-			case '_self':
-				targetFrame = browserFrame;
-				break;
-			case '_top':
-				targetFrame = browserFrame.page.mainFrame;
-				break;
-			case '_parent':
-				targetFrame = browserFrame.parentFrame ?? browserFrame;
-				break;
-			case '_blank':
-				const newPage = browserFrame.page.context.newPage();
-				targetFrame = newPage.mainFrame;
-				targetFrame[PropertySymbol.openerFrame] = browserFrame;
-				break;
+		// Targets that aren't an existing frame open a new top-level page.
+		if (url.protocol === 'data:' && (!targetFrame || targetFrame.page.mainFrame === targetFrame)) {
+			browserFrame.window.console.error('Not allowed to navigate top frame to data URL: ' + url);
+			return;
+		}
+
+		const isNewPage = !targetFrame;
+		const { noopener, noreferrer } = BrowserFrameTargetUtility.getLinkFeatures(
+			this.relList,
+			target
+		);
+
+		if (!targetFrame) {
+			targetFrame = BrowserPageFactory.createBlankPage(browserFrame, {
+				noreferrer: noopener
+			}).mainFrame;
 		}
 
 		if (method === 'get') {
-			const url = new URL(action);
 			url.search = '';
 
 			for (const [key, value] of formData) {
@@ -644,32 +692,24 @@ export default class HTMLFormElement extends HTMLElement {
 					url.searchParams.append(key, value);
 				}
 			}
-
-			BrowserFrameNavigator.navigate({
-				windowClass: <typeof BrowserWindow>(
-					this[PropertySymbol.ownerDocument][PropertySymbol.defaultView]?.constructor
-				),
-				frame: targetFrame,
-				url: url.href,
-				goToOptions: {
-					referrer: browserFrame.page.mainFrame.window.location.origin
-				}
-			});
-
-			return;
 		}
 
 		BrowserFrameNavigator.navigate({
-			windowClass: <typeof BrowserWindow>(
-				this[PropertySymbol.ownerDocument][PropertySymbol.defaultView]?.constructor
-			),
+			windowClass: BrowserWindow,
 			frame: targetFrame,
-			method: method,
-			url: action,
-			formData,
+			sourceFrame: browserFrame,
+			method: method === 'get' ? undefined : method,
+			url: url.href,
+			formData: method === 'get' ? undefined : formData,
 			goToOptions: {
-				referrer: browserFrame.page.mainFrame.window.location.origin
+				referrer: noreferrer ? undefined : BrowserFrameURL.getSerializedOrigin(browserFrame),
+				referrerPolicy: noreferrer ? 'no-referrer' : undefined
 			}
-		});
+		}).catch((error) => browserFrame.page.console.error(error));
+
+		// A new page gets the name of the target, so that it can be found by it later.
+		if (isNewPage && target.toLowerCase() !== '_blank') {
+			targetFrame.window.name = target;
+		}
 	}
 }

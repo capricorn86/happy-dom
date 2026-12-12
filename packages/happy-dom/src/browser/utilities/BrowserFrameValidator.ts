@@ -1,5 +1,6 @@
 import type IBrowserFrame from '../types/IBrowserFrame.js';
-import type { URL } from 'url';
+import { URL } from 'url';
+import BrowserFrameURL from './BrowserFrameURL.js';
 import BrowserNavigationCrossOriginPolicyEnum from '../enums/BrowserNavigationCrossOriginPolicyEnum.js';
 import type DetachedBrowserFrame from '../detached-browser/DetachedBrowserFrame.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
@@ -17,20 +18,24 @@ export default class BrowserFrameValidator {
 	 */
 	public static validateCrossOriginPolicy(frame: IBrowserFrame, toURL: URL): boolean {
 		const settings = frame.page.context.browser.settings;
-		let fromURL = frame.page.mainFrame.window.location;
-
-		if (frame[PropertySymbol.openerFrame]) {
-			fromURL = frame[PropertySymbol.openerFrame].window.location;
-		} else if (frame.parentFrame) {
-			fromURL = frame.parentFrame.window.location;
-		}
+		const fromFrame =
+			frame[PropertySymbol.openerFrame] ??
+			frame.parentFrame ??
+			frame.page.mainFrame[PropertySymbol.openerFrame] ??
+			frame.page.mainFrame;
+		const fromOrigin = BrowserFrameURL.getSerializedOrigin(fromFrame);
+		// The origin of "about:blank" and "about:srcdoc" documents is inherited when navigating, so they are only unrestricted when they haven't inherited one.
+		const isUnrestrictedFromOrigin =
+			fromOrigin === 'null' &&
+			new URL(fromFrame[PropertySymbol.history].currentItem.documentState.url).protocol ===
+				'about:';
 
 		if (
 			settings.navigation.crossOriginPolicy === BrowserNavigationCrossOriginPolicyEnum.sameOrigin &&
-			fromURL.protocol !== 'about:' &&
+			!isUnrestrictedFromOrigin &&
 			toURL.protocol !== 'about:' &&
 			toURL.protocol !== 'javascript:' &&
-			fromURL.origin !== toURL.origin
+			!BrowserFrameURL.isSameOriginURL(fromFrame, toURL)
 		) {
 			return false;
 		}
@@ -38,7 +43,7 @@ export default class BrowserFrameValidator {
 		if (
 			settings.navigation.crossOriginPolicy ===
 				BrowserNavigationCrossOriginPolicyEnum.strictOrigin &&
-			fromURL.protocol === 'https:' &&
+			fromOrigin.startsWith('https:') &&
 			toURL.protocol === 'http:'
 		) {
 			return false;
@@ -58,12 +63,7 @@ export default class BrowserFrameValidator {
 
 		// When using the Window instance directly and not via the Browser API we should not navigate the browser frame.
 		// Only a detached browser has a windowClass property and we want to avoid a circular dependency.
-		if (
-			(<DetachedBrowserFrame>frame).page.context.browser.windowClass &&
-			frame.page.context === frame.page.context.browser.defaultContext &&
-			frame.page.context.pages[0] === frame.page &&
-			frame.page.mainFrame === frame
-		) {
+		if (this.isDetachedBrowserFrame(frame)) {
 			return false;
 		}
 
@@ -75,10 +75,29 @@ export default class BrowserFrameValidator {
 			return false;
 		}
 
-		if (settings.navigation.disableChildPageNavigation && !!frame[PropertySymbol.openerFrame]) {
+		if (
+			settings.navigation.disableChildPageNavigation &&
+			frame.page.mainFrame === frame &&
+			!!frame[PropertySymbol.openerFrame]
+		) {
 			return false;
 		}
 
 		return true;
+	}
+
+	/**
+	 * Returns true if the frame is a detached browser frame.
+	 *
+	 * @param frame Frame.
+	 * @returns True if the frame is a detached browser frame.
+	 */
+	public static isDetachedBrowserFrame(frame: IBrowserFrame): boolean {
+		return (
+			(<DetachedBrowserFrame>frame).page.context.browser.windowClass &&
+			frame.page.context === frame.page.context.browser.defaultContext &&
+			frame.page.context.pages[0] === frame.page &&
+			frame.page.mainFrame === frame
+		);
 	}
 }

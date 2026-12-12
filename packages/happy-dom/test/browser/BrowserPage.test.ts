@@ -9,6 +9,7 @@ import type IGoToOptions from '../../src/browser/types/IGoToOptions';
 import BrowserFrameFactory from '../../src/browser/utilities/BrowserFrameFactory';
 import Event from '../../src/event/Event';
 import * as PropertySymbol from '../../src/PropertySymbol';
+import Fetch from '../../src/fetch/Fetch';
 
 describe('BrowserPage', () => {
 	afterEach(() => {
@@ -60,22 +61,44 @@ describe('BrowserPage', () => {
 		it('Returns a default viewport.', () => {
 			const browser = new Browser();
 			const page = browser.defaultContext.newPage();
-			expect(page.viewport).toEqual({ width: 1024, height: 768, devicePixelRatio: 1 });
+			expect(page.viewport).toEqual({
+				width: 1024,
+				height: 768,
+				devicePixelRatio: 1,
+				screenX: 0,
+				screenY: 0
+			});
 		});
 
 		it('Returns viewport set in browser settings.', () => {
 			const browser = new Browser({
-				settings: { viewport: { width: 100, height: 100, devicePixelRatio: 2 } }
+				settings: {
+					viewport: { width: 100, height: 100, devicePixelRatio: 2, screenX: 50, screenY: -20 }
+				}
 			});
 			const page = browser.defaultContext.newPage();
-			expect(page.viewport).toEqual({ width: 100, height: 100, devicePixelRatio: 2 });
+			expect(page.viewport).toEqual({
+				width: 100,
+				height: 100,
+				devicePixelRatio: 2,
+				screenX: 50,
+				screenY: -20
+			});
+			expect(page.mainFrame.window.screenX).toBe(50);
+			expect(page.mainFrame.window.screenY).toBe(-20);
 		});
 
 		it('Returns defined viewport.', () => {
 			const browser = new Browser();
 			const page = browser.defaultContext.newPage();
 			page.setViewport({ width: 100, height: 100, devicePixelRatio: 2 });
-			expect(page.viewport).toEqual({ width: 100, height: 100, devicePixelRatio: 2 });
+			expect(page.viewport).toEqual({
+				width: 100,
+				height: 100,
+				devicePixelRatio: 2,
+				screenX: 0,
+				screenY: 0
+			});
 		});
 	});
 
@@ -347,6 +370,37 @@ describe('BrowserPage', () => {
 	});
 
 	describe('setViewport()', () => {
+		it('Updates screen position for all frames without resizing or moving other pages.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			const otherPage = browser.newPage();
+			BrowserFrameFactory.createChildFrame(page.mainFrame);
+			const onResize = vi.fn();
+			page.mainFrame.window.addEventListener('resize', onResize);
+
+			page.setViewport({ screenX: -100, screenY: 200 });
+
+			for (const frame of page.frames) {
+				expect(frame.window.screenX).toBe(-100);
+				expect(frame.window.screenLeft).toBe(-100);
+				expect(frame.window.screenY).toBe(200);
+				expect(frame.window.screenTop).toBe(200);
+			}
+			expect(otherPage.mainFrame.window.screenX).toBe(0);
+			expect(otherPage.mainFrame.window.screenY).toBe(0);
+
+			page.setViewport({ screenX: 0 });
+			expect(page.mainFrame.window.screenLeft).toBe(0);
+			expect(page.mainFrame.window.screenTop).toBe(200);
+			page.setViewport({ screenY: 0 });
+			expect(page.mainFrame.window.screenTop).toBe(0);
+			expect(page.mainFrame.window.innerWidth).toBe(1024);
+			expect(page.mainFrame.window.innerHeight).toBe(768);
+			expect(onResize).not.toHaveBeenCalled();
+
+			await browser.close();
+		});
+
 		it('Sets the viewport width.', () => {
 			const browser = new Browser();
 			const page = browser.newPage();
@@ -399,6 +453,30 @@ describe('BrowserPage', () => {
 	});
 
 	describe('goto()', () => {
+		it('Preserves screen position across same-origin and cross-origin navigations.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://example.com/';
+			page.setViewport({ screenX: 120, screenY: -30 });
+			vi.spyOn(Fetch.prototype, 'send').mockResolvedValue(
+				new page.mainFrame.window.Response('<body>Test</body>')
+			);
+
+			const initialWindow = page.mainFrame.window;
+			await page.goto('https://example.com/next');
+			expect(page.mainFrame.window).not.toBe(initialWindow);
+			expect(page.mainFrame.window.screenX).toBe(120);
+			expect(page.mainFrame.window.screenY).toBe(-30);
+
+			await page.goto('https://other.example/');
+			expect(page.mainFrame.window.screenX).toBe(120);
+			expect(page.mainFrame.window.screenLeft).toBe(120);
+			expect(page.mainFrame.window.screenY).toBe(-30);
+			expect(page.mainFrame.window.screenTop).toBe(-30);
+
+			await browser.close();
+		});
+
 		it('Goes to a page.', async () => {
 			const browser = new Browser();
 			const page = browser.newPage();
