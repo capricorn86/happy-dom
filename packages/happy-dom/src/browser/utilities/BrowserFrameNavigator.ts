@@ -175,7 +175,7 @@ export default class BrowserFrameNavigator {
 		// The name of a top-level frame is only kept for documents of the same origin, unless it is a popup with an opener.
 		// This prevents sites from sharing data through the name.
 		// @see https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
-		const isNameShared = !!frame.parentFrame || frame[PropertySymbol.opener];
+		const isNameShared = !!frame.parentFrame || frame[PropertySymbol.openerReferrer];
 
 		if (historyItem) {
 			// The new document is shared by all items of the entry's document state.
@@ -323,10 +323,6 @@ export default class BrowserFrameNavigator {
 			throw error;
 		}
 
-		// The position set when opening a popup is kept if a redirect replaces the window.
-		// It's read before the check below and before the history is changed, as scripts may have overridden the properties and could navigate the frame.
-		const { screenLeft, screenX, screenTop, screenY } = window;
-
 		// A newer navigation, history traversal or the destruction of the frame has replaced the window of this navigation.
 		// The response should then not modify the history or be written to a document this navigation doesn't own.
 		if (frame.closed || frame.window !== window) {
@@ -350,10 +346,6 @@ export default class BrowserFrameNavigator {
 				const redirectedWindow = frame.window;
 				window = new windowClass(frame, { url: response.url });
 				(<BrowserWindow>frame.window) = window;
-				(<number>window.screenLeft) = screenLeft;
-				(<number>window.screenX) = screenX;
-				(<number>window.screenTop) = screenTop;
-				(<number>window.screenY) = screenY;
 				window.document[PropertySymbol.referrer] = referrer;
 				if (!isNameShared) {
 					history.currentItem.documentState.name = '';

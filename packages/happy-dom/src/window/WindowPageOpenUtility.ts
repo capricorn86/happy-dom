@@ -5,6 +5,17 @@ import * as PropertySymbol from '../PropertySymbol.js';
 import BrowserPageFactory from '../browser/utilities/BrowserPageFactory.js';
 import BrowserFrameNavigator from '../browser/utilities/BrowserFrameNavigator.js';
 import BrowserFrameTargetUtility from '../browser/utilities/BrowserFrameTargetUtility.js';
+import type IOptionalBrowserPageViewport from '../browser/types/IOptionalBrowserPageViewport.js';
+
+interface IWindowFeatures {
+	popup: boolean;
+	width: number | null;
+	height: number | null;
+	left: number | null;
+	top: number | null;
+	noopener: boolean;
+	noreferrer: boolean;
+}
 
 /**
  * Window page open handler.
@@ -81,22 +92,25 @@ export default class WindowPageOpenUtility {
 		}
 
 		if (targetFrame.page[PropertySymbol.popup]) {
-			if (features?.width || features?.height) {
-				targetFrame.page.setViewport({
-					width: features?.width,
-					height: features?.height
-				});
+			const viewport: IOptionalBrowserPageViewport = {};
+
+			if (features.width !== null) {
+				viewport.width = features.width;
 			}
 
-			if (features?.left) {
-				(<number>targetFrame.window.screenLeft) = features.left;
-				(<number>targetFrame.window.screenX) = features.left;
+			if (features.height !== null) {
+				viewport.height = features.height;
 			}
 
-			if (features?.top) {
-				(<number>targetFrame.window.screenTop) = features.top;
-				(<number>targetFrame.window.screenY) = features.top;
+			if (features.left !== null) {
+				viewport.screenX = features.left;
 			}
+
+			if (features.top !== null) {
+				viewport.screenY = features.top;
+			}
+
+			targetFrame.page.setViewport(viewport);
 		}
 
 		// A new page gets the name of the target, so that it can be found by it later.
@@ -119,30 +133,14 @@ export default class WindowPageOpenUtility {
 	 * @param features Window features string.
 	 * @returns Window features.
 	 */
-	private static getWindowFeatures(features: string): {
-		popup: boolean;
-		width: number;
-		height: number;
-		left: number;
-		top: number;
-		noopener: boolean;
-		noreferrer: boolean;
-	} {
+	private static getWindowFeatures(features: string): IWindowFeatures {
 		const parts = features.split(',');
-		const result: {
-			popup: boolean;
-			width: number;
-			height: number;
-			left: number;
-			top: number;
-			noopener: boolean;
-			noreferrer: boolean;
-		} = {
+		const result: IWindowFeatures = {
 			popup: false,
-			width: 0,
-			height: 0,
-			left: 0,
-			top: 0,
+			width: null,
+			height: null,
+			left: null,
+			top: null,
 			noopener: false,
 			noreferrer: false
 		};
@@ -155,19 +153,31 @@ export default class WindowPageOpenUtility {
 					break;
 				case 'width':
 				case 'innerWidth':
-					result.width = parseInt(value, 10);
+					const width = parseInt(value, 10);
+					if (Number.isFinite(width)) {
+						result.width = width;
+					}
 					break;
 				case 'height':
 				case 'innerHeight':
-					result.height = parseInt(value, 10);
+					const height = parseInt(value, 10);
+					if (Number.isFinite(height)) {
+						result.height = height;
+					}
 					break;
 				case 'left':
 				case 'screenX':
-					result.left = parseInt(value, 10);
+					const left = parseInt(value, 10);
+					if (Number.isFinite(left)) {
+						result.left = left;
+					}
 					break;
 				case 'top':
 				case 'screenY':
-					result.top = parseInt(value, 10);
+					const top = parseInt(value, 10);
+					if (Number.isFinite(top)) {
+						result.top = top;
+					}
 					break;
 				case 'noopener':
 					result.noopener = true;

@@ -35,7 +35,7 @@ export default class BrowserFrameTargetUtility {
 		// A closed opener no longer has any opened pages, so the search starts below it.
 		let rootFrame = sourceFrame.page.mainFrame;
 		while (
-			rootFrame[PropertySymbol.opener] &&
+			rootFrame[PropertySymbol.openerReferrer] &&
 			rootFrame[PropertySymbol.openerFrame] &&
 			!rootFrame[PropertySymbol.openerFrame].closed
 		) {
@@ -177,7 +177,7 @@ export default class BrowserFrameTargetUtility {
 
 		const opener =
 			targetFrame.page.mainFrame === targetFrame &&
-			targetFrame[PropertySymbol.opener] &&
+			targetFrame[PropertySymbol.openerReferrer] &&
 			targetFrame[PropertySymbol.openerFrame];
 		return !!opener && !opener.closed && this.isFamiliar(sourceFrame, opener);
 	}

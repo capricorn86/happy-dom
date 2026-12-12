@@ -38,7 +38,9 @@ export default class DetachedBrowserPage implements IBrowserPage {
 		this.viewport = {
 			width: context.browser.settings.viewport.width,
 			height: context.browser.settings.viewport.height,
-			devicePixelRatio: context.browser.settings.viewport.devicePixelRatio
+			devicePixelRatio: context.browser.settings.viewport.devicePixelRatio,
+			screenX: context.browser.settings.viewport.screenX,
+			screenY: context.browser.settings.viewport.screenY
 		};
 	}
 

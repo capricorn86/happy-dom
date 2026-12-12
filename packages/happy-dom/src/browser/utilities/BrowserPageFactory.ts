@@ -29,9 +29,9 @@ export default class BrowserPageFactory {
 
 		frame.page[PropertySymbol.popup] = options?.popup ?? false;
 		frame[PropertySymbol.openerFrame] = openerFrame;
-		frame[PropertySymbol.opener] = !options?.noreferrer;
+		frame[PropertySymbol.openerReferrer] = !options?.noreferrer;
 
-		if (frame[PropertySymbol.opener]) {
+		if (frame[PropertySymbol.openerReferrer]) {
 			frame[PropertySymbol.history].currentItem.documentState.inheritedOrigin =
 				BrowserFrameURL.getOrigin(openerFrame);
 			openerFrame[PropertySymbol.openedPages].push(page);

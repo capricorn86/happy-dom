@@ -192,7 +192,7 @@ describe('BrowserFrameFactory', () => {
 			const popupWindow = popupPage.mainFrame.window;
 
 			popupPage.mainFrame[PropertySymbol.openerFrame] = openerPage.mainFrame;
-			popupPage.mainFrame[PropertySymbol.opener] = true;
+			popupPage.mainFrame[PropertySymbol.openerReferrer] = true;
 			openerPage.mainFrame[PropertySymbol.openedPages].push(popupPage);
 
 			await BrowserFrameFactory.destroyFrame(openerPage.mainFrame);

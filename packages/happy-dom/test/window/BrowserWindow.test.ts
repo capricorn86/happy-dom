@@ -518,6 +518,33 @@ describe('BrowserWindow', () => {
 		});
 	});
 
+	for (const [property, coordinate, alias] of <const>[
+		['screenX', 'screenX', 'screenLeft'],
+		['screenLeft', 'screenX', 'screenX'],
+		['screenY', 'screenY', 'screenTop'],
+		['screenTop', 'screenY', 'screenY']
+	]) {
+		describe(`get ${property}()`, () => {
+			it('Returns the screen position from the page viewport.', () => {
+				browserPage.setViewport({ [coordinate]: -100 });
+				expect(window[property]).toBe(-100);
+				browserPage.setViewport({ [coordinate]: 0 });
+				expect(window[property]).toBe(0);
+			});
+		});
+
+		describe(`set ${property}()`, () => {
+			it('Overrides the property without moving the window or changing its alias.', () => {
+				browserPage.setViewport({ [coordinate]: 100 });
+				window[property] = 200;
+				browserPage.setViewport({ [coordinate]: 300 });
+				expect(window[property]).toBe(200);
+				expect(window[alias]).toBe(300);
+				expect(browserPage.viewport[coordinate]).toBe(300);
+			});
+		});
+	}
+
 	describe('get innerWidth()', () => {
 		it('Returns the viewport width.', () => {
 			browserPage.setViewport({ width: 100 });
@@ -2612,7 +2639,7 @@ describe('BrowserWindow', () => {
 			vi.spyOn(Fetch.prototype, 'send').mockResolvedValue(response);
 
 			const popup = <BrowserWindow>(
-				page.mainFrame.window.open('/redirect', 'redirected', 'popup,width=320,left=42')
+				page.mainFrame.window.open('/redirect', 'redirected', 'popup,width=320,left=42,top=24')
 			);
 			const popupFrame = browser.defaultContext.pages[1].mainFrame;
 
@@ -2621,6 +2648,11 @@ describe('BrowserWindow', () => {
 			expect(popup.self).toBe(popup);
 			const documentDescriptor = Object.getOwnPropertyDescriptor(popup, 'document');
 			const initialWindow = popup.document.defaultView!;
+			Object.defineProperty(initialWindow, 'screenX', {
+				get() {
+					throw new Error('Navigation must not read overridden screen coordinates.');
+				}
+			});
 
 			await browser.waitUntilComplete();
 
@@ -2636,7 +2668,11 @@ describe('BrowserWindow', () => {
 			expect(popup.closed).toBe(false);
 			expect(popupFrame.window.name).toBe('redirected');
 			expect(popupFrame.window.innerWidth).toBe(320);
+			expect(popupFrame.window.innerHeight).toBe(768);
 			expect(popupFrame.window.screenX).toBe(42);
+			expect(popupFrame.window.screenLeft).toBe(42);
+			expect(popupFrame.window.screenY).toBe(24);
+			expect(popupFrame.window.screenTop).toBe(24);
 			expect(documentDescriptor?.get?.()).toBeUndefined();
 			expect(() => popup.location.href).toThrowError(
 				expect.objectContaining({
@@ -3060,7 +3096,7 @@ describe('BrowserWindow', () => {
 
 			const opener = popup.opener!;
 
-			expect(popupFrame[PropertySymbol.opener]).toBe(true);
+			expect(popupFrame[PropertySymbol.openerReferrer]).toBe(true);
 			// The proxy is compared with "===", as "expect()" would access properties that are blocked on a closed window.
 			expect(opener === null).toBe(false);
 			expect(popup.opener === opener).toBe(true);
@@ -3304,6 +3340,37 @@ describe('BrowserWindow', () => {
 			expect(newWindow.screenX).toBe(400);
 			expect(newWindow.screenTop).toBe(300);
 			expect(newWindow.screenY).toBe(300);
+		});
+
+		it('Sets zero and negative popup positions using screenX and screenY features.', async () => {
+			const browser = new Browser({
+				settings: { viewport: { screenX: 100, screenY: 200 } }
+			});
+			const page = browser.newPage();
+			const popup = page.mainFrame.window.open('', '', 'popup,screenX=0,screenY=-50')!;
+			const popupPage = browser.defaultContext.pages[1];
+
+			expect(popup.screenX).toBe(0);
+			expect(popup.screenLeft).toBe(0);
+			expect(popup.screenY).toBe(-50);
+			expect(popup.screenTop).toBe(-50);
+			expect(popupPage.viewport.screenX).toBe(0);
+			expect(popupPage.viewport.screenY).toBe(-50);
+
+			await browser.close();
+		});
+
+		it('Preserves unspecified popup coordinates from browser settings.', async () => {
+			const browser = new Browser({
+				settings: { viewport: { screenX: 100, screenY: 200 } }
+			});
+			const page = browser.newPage();
+			const popup = page.mainFrame.window.open('', '', 'popup,left=0')!;
+
+			expect(popup.screenLeft).toBe(0);
+			expect(popup.screenTop).toBe(200);
+
+			await browser.close();
 		});
 
 		it(`Doesn't Sets width, height, top and left when popup is set as a feature.`, () => {

@@ -768,10 +768,6 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	public readonly window: BrowserWindow = this;
 	public readonly globalThis: BrowserWindow = this;
 	public readonly performance: typeof performance = performance;
-	public readonly screenLeft: number = 0;
-	public readonly screenTop: number = 0;
-	public readonly screenX: number = 0;
-	public readonly screenY: number = 0;
 	public readonly crypto: typeof webcrypto = webcrypto;
 	public readonly TextEncoder: typeof TextEncoder = TextEncoder;
 	public readonly TextDecoder: typeof TextDecoder = TextDecoder;
@@ -882,6 +878,10 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	#outerWidth: number | null = null;
 	#outerHeight: number | null = null;
 	#devicePixelRatio: number | null = null;
+	#screenX: number | null = null;
+	#screenY: number | null = null;
+	#screenLeft: number | null = null;
+	#screenTop: number | null = null;
 	#zeroDelayTimeout: { timeouts: Array<Timeout> | null } = { timeouts: null };
 	#timerLoopStacks: string[] = [];
 	#timerLoopLimits: ITimerLoopsLimit[] = [];
@@ -2130,7 +2130,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Opener.
 	 */
 	public get opener(): BrowserWindow | null {
-		if (this.closed || !this.#browserFrame[PropertySymbol.opener]) {
+		if (this.closed || !this.#browserFrame[PropertySymbol.openerReferrer]) {
 			return null;
 		}
 		return (
@@ -2183,6 +2183,78 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 */
 	public get CSS(): CSS {
 		return new CSS();
+	}
+
+	/**
+	 * Returns the window's horizontal screen position.
+	 *
+	 * @returns Horizontal screen position.
+	 */
+	public get screenX(): number {
+		return this.#screenX ?? this.#browserFrame.page.viewport.screenX;
+	}
+
+	/**
+	 * Overrides the reported horizontal screen position without moving the window.
+	 *
+	 * @param value Reported position.
+	 */
+	public set screenX(value: number) {
+		this.#screenX = value;
+	}
+
+	/**
+	 * Returns the window's vertical screen position.
+	 *
+	 * @returns Vertical screen position.
+	 */
+	public get screenY(): number {
+		return this.#screenY ?? this.#browserFrame.page.viewport.screenY;
+	}
+
+	/**
+	 * Overrides the reported vertical screen position without moving the window.
+	 *
+	 * @param value Reported position.
+	 */
+	public set screenY(value: number) {
+		this.#screenY = value;
+	}
+
+	/**
+	 * Returns the window's horizontal screen position.
+	 *
+	 * @returns Horizontal screen position.
+	 */
+	public get screenLeft(): number {
+		return this.#screenLeft ?? this.#browserFrame.page.viewport.screenX;
+	}
+
+	/**
+	 * Overrides the reported horizontal screen position without moving the window.
+	 *
+	 * @param value Reported position.
+	 */
+	public set screenLeft(value: number) {
+		this.#screenLeft = value;
+	}
+
+	/**
+	 * Returns the window's vertical screen position.
+	 *
+	 * @returns Vertical screen position.
+	 */
+	public get screenTop(): number {
+		return this.#screenTop ?? this.#browserFrame.page.viewport.screenY;
+	}
+
+	/**
+	 * Overrides the reported vertical screen position without moving the window.
+	 *
+	 * @param value Reported position.
+	 */
+	public set screenTop(value: number) {
+		this.#screenTop = value;
 	}
 
 	/**

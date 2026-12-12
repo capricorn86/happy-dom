@@ -30,7 +30,7 @@ export default class BrowserFrame implements IBrowserFrame {
 		this
 	);
 	public [PropertySymbol.openerFrame]: BrowserFrame | null = null;
-	public [PropertySymbol.opener] = false;
+	public [PropertySymbol.openerReferrer] = false;
 	public [PropertySymbol.openedPages]: BrowserPage[] = [];
 
 	/**
