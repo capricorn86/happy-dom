@@ -22,6 +22,14 @@ import NodeFactory from '../nodes/NodeFactory.js';
 const MARKUP_REGEXP = /<([^\s/!>?]+)|<\/([^\s/!>?]+)\s*>|(<!--)|(-->)|(<!)|(<\?)|(\/>)|(>)/gm;
 
 /**
+ * Name characters (NameChar in XML 1.0, fifth edition).
+ *
+ * @see https://www.w3.org/TR/xml/#NT-NameChar
+ */
+const NAME_REGEXP =
+	'[A-Za-z_:\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\uD800-\\uDFFF][A-Za-z0-9_:.\\-\\u00B7\\u0300-\\u036F\\u203F-\\u2040\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\uD800-\\uDFFF]*';
+
+/**
  * Attribute RegExp.
  *
  * Group 1: Attribute name when the attribute has a value using double apostrophe (e.g. "name" in "<div name="value">").
@@ -30,15 +38,18 @@ const MARKUP_REGEXP = /<([^\s/!>?]+)|<\/([^\s/!>?]+)\s*>|(<!--)|(-->)|(<!)|(<\?)
  * Group 4: Attribute name when the attribute has a value using single apostrophe (e.g. "name" in "<div name='value'>").
  * Group 5: Attribute value when the attribute has a value using single apostrophe (e.g. "value" in "<div name='value'>").
  * Group 6: Attribute end apostrophe when the attribute has a value using single apostrophe (e.g. "'" in "<div name='value'>").
- * Group 7: Attribute name when the attribute has no value (e.g. "disabled" in "<div disabled>").
  */
-const ATTRIBUTE_REGEXP =
-	/\s*([a-zA-Z0-9-_:]+)\s*=\s*"([^"]*)("{0,1})|\s*([a-zA-Z0-9-_:]+)\s*=\s*'([^']*)('{0,1})/gm;
+const ATTRIBUTE_REGEXP = new RegExp(
+	`\\s*(${NAME_REGEXP})\\s*=\\s*"([^"]*)("{0,1})|\\s*(${NAME_REGEXP})\\s*=\\s*'([^']*)('{0,1})`,
+	'gm'
+);
 
 /**
  * Attribute without value RegExp.
+ *
+ * Group 1: Attribute name (e.g. "disabled" in "<div disabled>").
  */
-const ATTRIBUTE_WITHOUT_VALUE_REGEXP = /^\s*([a-zA-Z0-9-_:]+)$/;
+const ATTRIBUTE_WITHOUT_VALUE_REGEXP = new RegExp(`^\\s*(${NAME_REGEXP})$`);
 
 /**
  * XML processing instruction version RegExp.
