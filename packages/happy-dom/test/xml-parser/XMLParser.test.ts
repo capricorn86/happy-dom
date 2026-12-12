@@ -556,6 +556,25 @@ part2" data-testid="button"
 			);
 		});
 
+		it('Parses XML with attribute names containing "." and non-ASCII letters.', () => {
+			const result = new XMLParser(window).parse(
+				'<root><component data-x="1" data.x="2" data-é="3" data-中文="4"/></root>'
+			);
+
+			expect(new XMLSerializer().serializeToString(result)).toBe(
+				'<root><component data-x="1" data.x="2" data-é="3" data-中文="4"/></root>'
+			);
+		});
+
+		it('Outputs error for attribute names starting with a digit.', () => {
+			const result = new XMLParser(window).parse('<root><component 1abc="1"/></root>');
+
+			expect(new XMLSerializer().serializeToString(result)).toBe(
+				`<root><parsererror xmlns="http://www.w3.org/1999/xhtml" style="display: block; white-space: pre; border: 2px solid #c77; padding: 0 1em 0 1em; margin: 1em; background-color: #fdd; color: black"><h3>This page contains the following errors:</h3><div style="font-family:monospace;font-size:12px">error on line 1 at column 17: attributes construct error
+</div><h3>Below is a rendering of the page up to the first error.</h3></parsererror></root>`
+			);
+		});
+
 		it('Outputs error for attributes names containing invalid characters (like ":").', () => {
 			const result = new XMLParser(window).parse(
 				'<root><component :is="type" data-testid="button"/></root>'
