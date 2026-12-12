@@ -986,6 +986,31 @@ describe('HTMLParser', () => {
 			expect(new HTMLSerializer().serializeToString(result)).toBe(`<span>1 &gt; 0</span>`);
 		});
 
+		it('Creates a single text node for text containing ">", "/>" and "-->".', () => {
+			const result = new HTMLParser(window).parse(`<div>a > b /> c --> d</div>`);
+			const div = <HTMLElement>result.childNodes[0];
+
+			expect(div.childNodes.length).toBe(1);
+			expect(div.childNodes[0].textContent).toBe('a > b /> c --> d');
+		});
+
+		it('Decodes entities in text containing ">" directly in the body of an HTML document.', () => {
+			const result = <Document>new HTMLParser(window).parse(`a > b &amp; c`, document);
+
+			expect(result.body.childNodes.length).toBe(1);
+			expect(result.body.textContent).toBe('a > b & c');
+		});
+
+		it('Appends text to an existing text node in the body of an HTML document and decodes entities once.', () => {
+			// The unmatched end tag splits the text into two parsePlainText() calls.
+			const result = <Document>(
+				new HTMLParser(window).parse(`a &amp;amp; </x>b &amp;amp; c`, document)
+			);
+
+			expect(result.body.childNodes.length).toBe(1);
+			expect(result.body.textContent).toBe('a &amp; b &amp; c');
+		});
+
 		it('Parses malformed attributes.', () => {
 			const result = new HTMLParser(window).parse(
 				`

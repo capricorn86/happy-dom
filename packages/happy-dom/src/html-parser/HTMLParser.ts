@@ -234,7 +234,7 @@ export default class HTMLParser {
 					// Plain text between tags.
 					if (
 						match.index !== lastIndex &&
-						(match[1] || match[2] || match[3] || match[4] || match[5] !== undefined || match[6])
+						(match[1] || match[2] || match[3] || match[5] !== undefined || match[6])
 					) {
 						this.parsePlainText(html.substring(lastIndex, match.index));
 					}
@@ -261,8 +261,9 @@ export default class HTMLParser {
 						this.startTagIndex = this.markupRegExp.lastIndex;
 						this.readState = MarkupReadStateEnum.processingInstruction;
 					} else {
-						// Plain text between tags, including the matched tag as it is not a valid start or end tag.
-						this.parsePlainText(html.substring(lastIndex, this.markupRegExp.lastIndex));
+						// "-->", "--!>", "/>" or ">" outside of a tag is plain text.
+						// It is not flushed here, so that it ends up in the same text node as the surrounding text.
+						continue;
 					}
 
 					break;
@@ -375,7 +376,7 @@ export default class HTMLParser {
 						documentElement[PropertySymbol.insertBefore](textNode, body, true);
 					} else if (body.lastChild?.[PropertySymbol.nodeType] === NodeTypeEnum.textNode) {
 						// If the last child of the body is a text node, we should append the text to it.
-						(<Text>body.lastChild)[PropertySymbol.data] += text;
+						(<Text>body.lastChild)[PropertySymbol.data] += textNode[PropertySymbol.data];
 					} else {
 						// Nodes outside <html>, <head> and <body> should be appended to the body
 						body[PropertySymbol.appendChild](textNode, true);
