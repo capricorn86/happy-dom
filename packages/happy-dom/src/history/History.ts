@@ -38,7 +38,7 @@ export default class History {
 	 * @returns History length.
 	 */
 	public get length(): number {
-		return this.#browserFrame?.[PropertySymbol.history].items.length || 0;
+		return this.#getActiveBrowserFrame()?.[PropertySymbol.history].items.length || 0;
 	}
 
 	/**
@@ -47,7 +47,7 @@ export default class History {
 	 * @returns State.
 	 */
 	public get state(): object | null {
-		return this.#browserFrame?.[PropertySymbol.history].currentItem.state || null;
+		return this.#getActiveBrowserFrame()?.[PropertySymbol.history].currentItem.state || null;
 	}
 
 	/**
@@ -57,7 +57,7 @@ export default class History {
 	 */
 	public get scrollRestoration(): HistoryScrollRestorationEnum {
 		return (
-			this.#browserFrame?.[PropertySymbol.history].currentItem.scrollRestoration ||
+			this.#getActiveBrowserFrame()?.[PropertySymbol.history].currentItem.scrollRestoration ||
 			HistoryScrollRestorationEnum.auto
 		);
 	}
@@ -71,7 +71,7 @@ export default class History {
 		switch (scrollRestoration) {
 			case HistoryScrollRestorationEnum.auto:
 			case HistoryScrollRestorationEnum.manual:
-				const currentItem = this.#browserFrame?.[PropertySymbol.history].currentItem;
+				const currentItem = this.#getActiveBrowserFrame()?.[PropertySymbol.history].currentItem;
 				if (currentItem) {
 					currentItem.scrollRestoration = scrollRestoration;
 				}
@@ -83,18 +83,14 @@ export default class History {
 	 * Goes to the previous page in session history.
 	 */
 	public back(): void {
-		if (!this.#window.closed) {
-			this.#browserFrame?.goBack();
-		}
+		this.#getActiveBrowserFrame()?.goBack();
 	}
 
 	/**
 	 * Goes to the next page in session history.
 	 */
 	public forward(): void {
-		if (!this.#window.closed) {
-			this.#browserFrame?.goForward();
-		}
+		this.#getActiveBrowserFrame()?.goForward();
 	}
 
 	/**
@@ -104,9 +100,7 @@ export default class History {
 	 * @param _delta
 	 */
 	public go(delta: number): void {
-		if (!this.#window.closed) {
-			this.#browserFrame?.goSteps(delta);
-		}
+		this.#getActiveBrowserFrame()?.goSteps(delta);
 	}
 
 	/**
@@ -117,15 +111,13 @@ export default class History {
 	 * @param [url] URL.
 	 */
 	public pushState(state: any, _unused: any, url?: string | URL): void {
-		if (!this.#browserFrame || this.#window.closed) {
+		const browserFrame = this.#getActiveBrowserFrame();
+
+		if (!browserFrame) {
 			return;
 		}
 
-		const history = this.#browserFrame?.[PropertySymbol.history];
-
-		if (!history) {
-			return;
-		}
+		const history = browserFrame[PropertySymbol.history];
 
 		if (arguments.length < 2) {
 			throw new this.#window.TypeError(
@@ -155,15 +147,13 @@ export default class History {
 	 * @param [url] URL.
 	 */
 	public replaceState(state: any, _unused: any, url?: string | URL): void {
-		if (!this.#browserFrame || this.#window.closed) {
+		const browserFrame = this.#getActiveBrowserFrame();
+
+		if (!browserFrame) {
 			return;
 		}
 
-		const history = this.#browserFrame?.[PropertySymbol.history];
-
-		if (!history) {
-			return;
-		}
+		const history = browserFrame[PropertySymbol.history];
 
 		if (arguments.length < 2) {
 			throw new this.#window.TypeError(
@@ -205,7 +195,7 @@ export default class History {
 	 * @returns Validated URL.
 	 */
 	#getURL(url: string | URL | undefined, method: 'pushState' | 'replaceState'): URL {
-		const browserFrame = this.#browserFrame;
+		const browserFrame = this.#getActiveBrowserFrame();
 		const documentURL = browserFrame && BrowserFrameURL.getWindowURL(browserFrame, this.#window);
 		const origin = browserFrame && BrowserFrameURL.getWindowOrigin(browserFrame, this.#window);
 		if (!documentURL || !origin) {
@@ -251,6 +241,18 @@ export default class History {
 		}
 
 		return newURL;
+	}
+
+	/**
+	 * Returns the browser frame if the window of the history is the active window of it.
+	 *
+	 * @returns Browser frame, or null if the window has been closed or replaced by a navigation.
+	 */
+	#getActiveBrowserFrame(): IBrowserFrame | null {
+		if (!this.#browserFrame || this.#browserFrame.window !== this.#window) {
+			return null;
+		}
+		return this.#browserFrame;
 	}
 
 	/**

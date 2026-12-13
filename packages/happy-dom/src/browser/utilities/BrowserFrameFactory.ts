@@ -2,6 +2,7 @@ import type IBrowserFrame from '../types/IBrowserFrame.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
 import type IBrowserPage from '../types/IBrowserPage.js';
 import BrowserFrameURL from './BrowserFrameURL.js';
+import BrowserWindowDestroyUtility from '../../window/BrowserWindowDestroyUtility.js';
 
 /**
  * Browser frame factory.
@@ -56,7 +57,7 @@ export default class BrowserFrameFactory {
 					})
 					.catch((error) => reject(error));
 				if (frame.window) {
-					frame.window[PropertySymbol.destroy]();
+					BrowserWindowDestroyUtility.destroyWindow(frame.window);
 				}
 				return;
 			}
@@ -71,7 +72,7 @@ export default class BrowserFrameFactory {
 						})
 						.catch((error) => reject(error));
 					if (frame.window) {
-						frame.window[PropertySymbol.destroy]();
+						BrowserWindowDestroyUtility.destroyWindow(frame.window);
 					}
 				})
 				.catch((error) => reject(error));

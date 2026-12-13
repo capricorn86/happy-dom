@@ -1,7 +1,8 @@
 import type IBrowserFrame from '../../src/browser/types/IBrowserFrame.js';
 import Browser from '../../src/browser/Browser.js';
 import HistoryScrollRestorationEnum from '../../src/history/HistoryScrollRestorationEnum.js';
-import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import BrowserWindowDestroyUtility from '../../src/window/BrowserWindowDestroyUtility.js';
 import * as PropertySymbol from '../../src/PropertySymbol.js';
 import Fetch from '../../src/fetch/Fetch.js';
 import type Request from '../../src/fetch/Request';
@@ -13,6 +14,10 @@ describe('History', () => {
 
 	beforeEach(() => {
 		browserFrame = new Browser().newPage().mainFrame;
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
 	});
 
 	describe('get length()', () => {
@@ -873,4 +878,31 @@ describe('History', () => {
 			});
 		});
 	}
+
+	describe('Replaced window', () => {
+		it("Doesn't access the history of the frame when the window has been replaced by a navigation, even if the window hasn't been destroyed.", async () => {
+			browserFrame.url = 'https://example.com/';
+			browserFrame.window.history.pushState({ secret: true }, '', '/secret');
+			const history = browserFrame.window.history;
+
+			vi.spyOn(BrowserWindowDestroyUtility, 'destroyWindow').mockImplementation(() => {});
+			await browserFrame.goto('about:blank');
+
+			const goSteps = vi.spyOn(browserFrame, 'goSteps');
+			const goBack = vi.spyOn(browserFrame, 'goBack');
+
+			expect(history.length).toBe(0);
+			expect(history.state).toBe(null);
+
+			history.back();
+			history.go(-1);
+			history.pushState(null, '', '/test');
+			history.replaceState(null, '', '/test');
+
+			expect(goBack).not.toHaveBeenCalled();
+			expect(goSteps).not.toHaveBeenCalled();
+			expect(browserFrame.url).toBe('about:blank');
+			expect(browserFrame[PropertySymbol.history].items.length).toBe(3);
+		});
+	});
 });

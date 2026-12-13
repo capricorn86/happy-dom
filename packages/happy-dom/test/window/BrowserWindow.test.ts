@@ -27,6 +27,8 @@ import Browser from '../../src/browser/Browser.js';
 import * as PropertySymbol from '../../src/PropertySymbol.js';
 import type BrowserWindowProxy from '../../src/window/BrowserWindowProxy.js';
 import BrowserFrameFactory from '../../src/browser/utilities/BrowserFrameFactory.js';
+import BrowserFrameNavigator from '../../src/browser/utilities/BrowserFrameNavigator.js';
+import BrowserWindowDestroyUtility from '../../src/window/BrowserWindowDestroyUtility.js';
 import type IBrowser from '../../src/browser/types/IBrowser.js';
 import type IBrowserFrame from '../../src/browser/types/IBrowserFrame.js';
 import type IBrowserPage from '../../src/browser/types/IBrowserPage.js';
@@ -2808,6 +2810,22 @@ describe('BrowserWindow', () => {
 	});
 
 	describe('open()', () => {
+		it("Returns null when the window has been replaced by a navigation, even if the window hasn't been destroyed.", async () => {
+			const browser = new Browser();
+			const frame = browser.newPage().mainFrame;
+			const previousWindow = frame.window;
+
+			vi.spyOn(BrowserWindowDestroyUtility, 'destroyWindow').mockImplementation(() => {});
+			await frame.goto('about:blank');
+
+			const navigate = vi.spyOn(BrowserFrameNavigator, 'navigate');
+
+			expect(previousWindow.open('javascript:void 0', '_self')).toBe(null);
+			expect(navigate).not.toHaveBeenCalled();
+
+			await browser.close();
+		});
+
 		it('Restricts a retained window reference when a same-origin URL redirects to another origin.', async () => {
 			const browser = new Browser();
 			const page = browser.newPage();

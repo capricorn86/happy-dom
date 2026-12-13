@@ -12,6 +12,7 @@ import HistoryScrollRestorationEnum from '../../history/HistoryScrollRestoration
 import type IHistoryItem from '../../history/IHistoryItem.js';
 import DOMExceptionNameEnum from '../../exception/DOMExceptionNameEnum.js';
 import Fetch from '../../fetch/Fetch.js';
+import BrowserWindowDestroyUtility from '../../window/BrowserWindowDestroyUtility.js';
 
 /**
  * Browser frame navigation utility.
@@ -229,7 +230,7 @@ export default class BrowserFrameNavigator {
 		const childFrames = frame.childFrames.slice();
 		const destroyAsyncTaskManager = previousAsyncTaskManager.destroy();
 
-		previousWindow[PropertySymbol.destroy]();
+		BrowserWindowDestroyUtility.destroyWindow(previousWindow);
 
 		Promise.all([
 			destroyAsyncTaskManager,
@@ -358,7 +359,7 @@ export default class BrowserFrameNavigator {
 					exceptionObserver.observe(window);
 				}
 				readyStateManager.endTask(taskID);
-				redirectedWindow[PropertySymbol.destroy]();
+				BrowserWindowDestroyUtility.destroyWindow(redirectedWindow);
 				readyStateManager = window[PropertySymbol.readyStateManager];
 				taskID = readyStateManager.startTask();
 			} else {

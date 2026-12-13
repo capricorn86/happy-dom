@@ -3,6 +3,7 @@ import Browser from '../../../src/browser/Browser';
 import BrowserFrameFactory from '../../../src/browser/utilities/BrowserFrameFactory';
 import BrowserErrorCaptureEnum from '../../../src/browser/enums/BrowserErrorCaptureEnum';
 import * as PropertySymbol from '../../../src/PropertySymbol';
+import BrowserWindowDestroyUtility from '../../../src/window/BrowserWindowDestroyUtility';
 
 describe('BrowserFrameFactory', () => {
 	describe('createChildFrame()', () => {
@@ -72,12 +73,12 @@ describe('BrowserFrameFactory', () => {
 			const frame = page.mainFrame;
 			const window = frame.window;
 			const asyncTaskManager = frame[PropertySymbol.asyncTaskManager];
-			const windowDestroy = vi.spyOn(window, PropertySymbol.destroy);
+			const windowDestroy = vi.spyOn(BrowserWindowDestroyUtility, 'destroyWindow');
 			const asyncTaskManagerDestroy = vi.spyOn(asyncTaskManager, 'destroy');
 
 			await BrowserFrameFactory.destroyFrame(frame);
 
-			expect(windowDestroy).toHaveBeenCalledTimes(1);
+			expect(windowDestroy).toHaveBeenCalledExactlyOnceWith(window);
 			expect(asyncTaskManagerDestroy).toHaveBeenCalledTimes(1);
 
 			await browser.close();

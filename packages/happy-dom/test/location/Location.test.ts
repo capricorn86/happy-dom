@@ -1,9 +1,11 @@
 import Browser from '../../src/browser/Browser.js';
 import BrowserFrame from '../../src/browser/BrowserFrame.js';
 import type IBrowserFrame from '../../src/browser/types/IBrowserFrame.js';
-import type IGoToOptions from '../../src/browser/types/IGoToOptions.js';
 import type Response from '../../src/fetch/Response.js';
 import Location from '../../src/location/Location.js';
+import BrowserFrameNavigator from '../../src/browser/utilities/BrowserFrameNavigator.js';
+import BrowserFrameURL from '../../src/browser/utilities/BrowserFrameURL.js';
+import BrowserWindowDestroyUtility from '../../src/window/BrowserWindowDestroyUtility.js';
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import type HashChangeEvent from '../../src/event/events/HashChangeEvent.js';
 import * as PropertySymbol from '../../src/PropertySymbol.js';
@@ -209,7 +211,7 @@ describe('Location', () => {
 		it('Sets the host of the URL.', () => {
 			let newURL: string | null = null;
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation(async (url: string) => {
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(async ({ url }) => {
 				newURL = url;
 				return null;
 			});
@@ -244,7 +246,7 @@ describe('Location', () => {
 		it('Sets the hostname of the URL.', () => {
 			let newURL: string | null = null;
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation(async (url: string) => {
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(async ({ url }) => {
 				newURL = url;
 				return null;
 			});
@@ -273,15 +275,17 @@ describe('Location', () => {
 	});
 
 	describe('set href()', () => {
-		it('Calls browserFrame.goto() to navigate to the URL.', () => {
+		it('Navigates the frame to the URL with the frame as source frame.', () => {
 			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 			let calledURL: string | null = null;
-			let calledOptions: IGoToOptions | undefined = undefined;
+			let calledFrame: IBrowserFrame | null = null;
+			let calledSourceFrame: IBrowserFrame | undefined = undefined;
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation(
-				async (url, options?: IGoToOptions): Promise<Response | null> => {
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(
+				async ({ url, frame, sourceFrame }): Promise<Response | null> => {
 					calledURL = url;
-					calledOptions = options;
+					calledFrame = frame;
+					calledSourceFrame = sourceFrame;
 					return null;
 				}
 			);
@@ -289,15 +293,18 @@ describe('Location', () => {
 			location.href = HREF;
 
 			expect(calledURL).toBe(HREF);
-			expect(calledOptions).toBeUndefined();
+			expect(calledFrame).toBe(browserFrame);
+			expect(calledSourceFrame).toBe(browserFrame);
 		});
 
 		it('Handles promise rejections.', async () => {
 			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation((): Promise<Response | null> => {
-				return Promise.reject(new Error('Test error'));
-			});
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(
+				(): Promise<Response | null> => {
+					return Promise.reject(new Error('Test error'));
+				}
+			);
 
 			location.href = HREF;
 
@@ -306,6 +313,33 @@ describe('Location', () => {
 			expect(
 				browserFrame.page.virtualConsolePrinter.readAsString().startsWith('Error: Test error\n')
 			).toBe(true);
+		});
+
+		it('Navigates to "about:blank" with the origin of the frame.', async () => {
+			browserFrame.url = 'https://example.com/';
+
+			browserFrame.window.location.href = 'about:blank';
+			await browserFrame.waitUntilComplete();
+
+			expect(browserFrame.url).toBe('about:blank');
+			expect(BrowserFrameURL.getSerializedOrigin(browserFrame)).toBe('https://example.com');
+		});
+
+		it("Doesn't navigate the frame when the window has been replaced by a navigation, even if the window hasn't been destroyed.", async () => {
+			const location = browserFrame.window.location;
+
+			vi.spyOn(BrowserWindowDestroyUtility, 'destroyWindow').mockImplementation(() => {});
+			await browserFrame.goto('about:blank');
+
+			const navigate = vi.spyOn(BrowserFrameNavigator, 'navigate');
+
+			location.href = 'javascript:void 0';
+			location.hash = 'test';
+			location.reload();
+
+			expect(navigate).not.toHaveBeenCalled();
+			expect(browserFrame.url).toBe('about:blank');
+			expect(browserFrame[PropertySymbol.history].items.length).toBe(2);
 		});
 	});
 
@@ -335,7 +369,7 @@ describe('Location', () => {
 		it('Sets the pathname of the URL.', () => {
 			let newURL: string | null = null;
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation(async (url: string) => {
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(async ({ url }) => {
 				newURL = url;
 				return null;
 			});
@@ -369,7 +403,7 @@ describe('Location', () => {
 		it('Sets the port of the URL.', () => {
 			let newURL: string | null = null;
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation(async (url: string) => {
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(async ({ url }) => {
 				newURL = url;
 				return null;
 			});
@@ -403,7 +437,7 @@ describe('Location', () => {
 		it('Sets the protocol of the URL.', () => {
 			let newURL: string | null = null;
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation(async (url: string) => {
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(async ({ url }) => {
 				newURL = url;
 				return null;
 			});
@@ -437,7 +471,7 @@ describe('Location', () => {
 		it('Sets the search of the URL.', () => {
 			let newURL: string | null = null;
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation(async (url: string) => {
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(async ({ url }) => {
 				newURL = url;
 				return null;
 			});
@@ -455,15 +489,17 @@ describe('Location', () => {
 	});
 
 	describe('replace()', () => {
-		it('Calls browserFrame.goto() to navigate to the URL.', () => {
+		it('Navigates the frame to the URL with the frame as source frame.', () => {
 			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 			let calledURL: string | null = null;
-			let calledOptions: IGoToOptions | undefined = undefined;
+			let calledFrame: IBrowserFrame | null = null;
+			let calledSourceFrame: IBrowserFrame | undefined = undefined;
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation(
-				async (url, options?: IGoToOptions): Promise<Response | null> => {
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(
+				async ({ url, frame, sourceFrame }): Promise<Response | null> => {
 					calledURL = url;
-					calledOptions = options;
+					calledFrame = frame;
+					calledSourceFrame = sourceFrame;
 					return null;
 				}
 			);
@@ -471,15 +507,18 @@ describe('Location', () => {
 			location.replace(HREF);
 
 			expect(calledURL).toBe(HREF);
-			expect(calledOptions).toBeUndefined();
+			expect(calledFrame).toBe(browserFrame);
+			expect(calledSourceFrame).toBe(browserFrame);
 		});
 
 		it('Handles promise rejections.', async () => {
 			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation((): Promise<Response | null> => {
-				return Promise.reject(new Error('Test error'));
-			});
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(
+				(): Promise<Response | null> => {
+					return Promise.reject(new Error('Test error'));
+				}
+			);
 
 			location.replace(HREF);
 
@@ -492,15 +531,17 @@ describe('Location', () => {
 	});
 
 	describe('assign()', () => {
-		it('Calls browserFrame.goto() to navigate to the URL.', () => {
+		it('Navigates the frame to the URL with the frame as source frame.', () => {
 			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 			let calledURL: string | null = null;
-			let calledOptions: IGoToOptions | undefined = undefined;
+			let calledFrame: IBrowserFrame | null = null;
+			let calledSourceFrame: IBrowserFrame | undefined = undefined;
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation(
-				async (url, options?: IGoToOptions): Promise<Response | null> => {
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(
+				async ({ url, frame, sourceFrame }): Promise<Response | null> => {
 					calledURL = url;
-					calledOptions = options;
+					calledFrame = frame;
+					calledSourceFrame = sourceFrame;
 					return null;
 				}
 			);
@@ -508,15 +549,18 @@ describe('Location', () => {
 			location.assign(HREF);
 
 			expect(calledURL).toBe(HREF);
-			expect(calledOptions).toBeUndefined();
+			expect(calledFrame).toBe(browserFrame);
+			expect(calledSourceFrame).toBe(browserFrame);
 		});
 
 		it('Handles promise rejections.', async () => {
 			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation((): Promise<Response | null> => {
-				return Promise.reject(new Error('Test error'));
-			});
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(
+				(): Promise<Response | null> => {
+					return Promise.reject(new Error('Test error'));
+				}
+			);
 
 			location.assign(HREF);
 
@@ -531,8 +575,8 @@ describe('Location', () => {
 			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 			let calledURL: string | null = null;
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation(
-				async (url: string): Promise<Response | null> => {
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(
+				async ({ url }): Promise<Response | null> => {
 					calledURL = url;
 					return null;
 				}
@@ -544,15 +588,17 @@ describe('Location', () => {
 	});
 
 	describe('reload()', () => {
-		it('Reloads the page by calling browserFrame.goto() with the same URL.', () => {
+		it('Reloads the page by navigating the frame to the same URL with the frame as source frame.', () => {
 			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 			let calledURL: string | null = null;
-			let calledOptions: IGoToOptions | undefined = undefined;
+			let calledFrame: IBrowserFrame | null = null;
+			let calledSourceFrame: IBrowserFrame | undefined = undefined;
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation(
-				async (url, options?: IGoToOptions): Promise<Response | null> => {
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(
+				async ({ url, frame, sourceFrame }): Promise<Response | null> => {
 					calledURL = url;
-					calledOptions = options;
+					calledFrame = frame;
+					calledSourceFrame = sourceFrame;
 					return null;
 				}
 			);
@@ -560,15 +606,18 @@ describe('Location', () => {
 			location.reload();
 
 			expect(calledURL).toBe('about:blank');
-			expect(calledOptions).toBeUndefined();
+			expect(calledFrame).toBe(browserFrame);
+			expect(calledSourceFrame).toBe(browserFrame);
 		});
 
 		it('Handles promise rejections.', async () => {
 			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 
-			vi.spyOn(browserFrame, 'goto').mockImplementation((): Promise<Response | null> => {
-				return Promise.reject(new Error('Test error'));
-			});
+			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(
+				(): Promise<Response | null> => {
+					return Promise.reject(new Error('Test error'));
+				}
+			);
 
 			location.reload();
 

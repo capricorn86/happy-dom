@@ -68,13 +68,19 @@ export default class WindowBrowserContext {
 	/**
 	 * Returns the browser frame of the window.
 	 *
+	 * Null is returned if the window is no longer the active window of the frame (e.g. after a navigation), as references to it must not be able to act on the frame.
+	 *
 	 * @returns Browser frame.
 	 */
 	public getBrowserFrame(): IBrowserFrame | null {
 		if (!this.#window) {
 			return null;
 		}
-		return WindowBrowserContext.#browserFrames.get(this.#window) || null;
+		const browserFrame = WindowBrowserContext.#browserFrames.get(this.#window);
+		if (!browserFrame || browserFrame.window !== this.#window) {
+			return null;
+		}
+		return browserFrame;
 	}
 
 	/**
@@ -114,12 +120,17 @@ export default class WindowBrowserContext {
 	}
 
 	/**
-	 * Assigns the window to a browser frame.
+	 * Removes the relation between a window and its browser frame.
 	 *
 	 * @param window Window.
-	 * @param browserFrame Browser frame.
+	 * @returns Browser frame the window was related to, or null if there was no relation.
 	 */
-	public static removeWindowBrowserFrameRelation(window: BrowserWindow): void {
+	public static removeWindowBrowserFrameRelation(window: BrowserWindow): IBrowserFrame | null {
+		const browserFrame = WindowBrowserContext.#browserFrames.get(window);
+		if (!browserFrame) {
+			return null;
+		}
 		WindowBrowserContext.#browserFrames.delete(window);
+		return browserFrame;
 	}
 }

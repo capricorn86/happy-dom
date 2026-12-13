@@ -1,9 +1,10 @@
 import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
+import BrowserFrameNavigator from '../browser/utilities/BrowserFrameNavigator.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import HashChangeEvent from '../event/events/HashChangeEvent.js';
 import HistoryScrollRestorationEnum from '../history/HistoryScrollRestorationEnum.js';
 import * as PropertySymbol from '../PropertySymbol.js';
-import type BrowserWindow from '../window/BrowserWindow.js';
+import BrowserWindow from '../window/BrowserWindow.js';
 
 /**
  * Location.
@@ -50,11 +51,13 @@ export default class Location {
 	 * @param hash Value.
 	 */
 	public set hash(hash: string) {
-		const history = this.#browserFrame?.[PropertySymbol.history];
+		const browserFrame = this.#getActiveBrowserFrame();
 
-		if (!history || !this.#window) {
+		if (!browserFrame || !this.#window) {
 			return;
 		}
+
+		const history = browserFrame[PropertySymbol.history];
 
 		const url = new URL(this.#url.href);
 		const oldHash = this.#url.hash;
@@ -125,27 +128,21 @@ export default class Location {
 	 * Override set href.
 	 */
 	public set href(url: string) {
-		if (!this.#browserFrame) {
+		const browserFrame = this.#getActiveBrowserFrame();
+
+		if (!browserFrame) {
 			return;
 		}
 
 		if (
-			this.#browserFrame.page.mainFrame === this.#browserFrame &&
-			BrowserFrameURL.getRelativeURL(this.#browserFrame, url).protocol === 'data:'
+			browserFrame.page.mainFrame === browserFrame &&
+			BrowserFrameURL.getRelativeURL(browserFrame, url).protocol === 'data:'
 		) {
-			this.#browserFrame.window.console.error(
-				'Not allowed to navigate top frame to data URL: ' + url
-			);
+			browserFrame.page.console.error('Not allowed to navigate top frame to data URL: ' + url);
 			return;
 		}
 
-		this.#browserFrame.goto(url).catch((error) => {
-			if (this.#browserFrame?.page?.console) {
-				this.#browserFrame.page.console.error(error);
-			} else {
-				throw error;
-			}
-		});
+		this.#navigate(browserFrame, url);
 	}
 
 	/**
@@ -259,17 +256,13 @@ export default class Location {
 	 * Reloads the resource from the current URL.
 	 */
 	public reload(): void {
-		if (!this.#browserFrame) {
+		const browserFrame = this.#getActiveBrowserFrame();
+
+		if (!browserFrame) {
 			return;
 		}
 
-		this.#browserFrame.goto(this.href).catch((error) => {
-			if (this.#browserFrame?.page.console) {
-				this.#browserFrame.page.console.error(error);
-			} else {
-				throw error;
-			}
-		});
+		this.#navigate(browserFrame, this.href);
 	}
 
 	/**
@@ -329,5 +322,34 @@ export default class Location {
 	 */
 	public toString(): string {
 		return this.#url.toString();
+	}
+
+	/**
+	 * Returns the browser frame if the window of the location is the active window of it.
+	 *
+	 * @returns Browser frame, or null if the window has been closed or replaced by a navigation.
+	 */
+	#getActiveBrowserFrame(): IBrowserFrame | null {
+		if (!this.#browserFrame || !this.#window || this.#browserFrame.window !== this.#window) {
+			return null;
+		}
+		return this.#browserFrame;
+	}
+
+	/**
+	 * Navigates the frame.
+	 *
+	 * The frame is also the source frame of the navigation, as a Location can only be accessed directly from the same origin (cross-origin access goes through BrowserWindowProxy).
+	 *
+	 * @param browserFrame Browser frame.
+	 * @param url URL.
+	 */
+	#navigate(browserFrame: IBrowserFrame, url: string): void {
+		BrowserFrameNavigator.navigate({
+			windowClass: BrowserWindow,
+			frame: browserFrame,
+			sourceFrame: browserFrame,
+			url
+		}).catch((error) => browserFrame.page.console.error(error));
 	}
 }

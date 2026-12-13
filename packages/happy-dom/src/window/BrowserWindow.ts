@@ -213,6 +213,7 @@ import EventPhaseEnum from '../event/EventPhaseEnum.js';
 import HTMLOptionsCollection from '../nodes/html-select-element/HTMLOptionsCollection.js';
 import WindowContextClassExtender from './WindowContextClassExtender.js';
 import WindowBrowserContext from './WindowBrowserContext.js';
+import BrowserWindowDestroyUtility from './BrowserWindowDestroyUtility.js';
 import type CanvasCaptureMediaStreamTrack from '../nodes/html-canvas-element/CanvasCaptureMediaStreamTrack.js';
 import SVGSVGElement from '../nodes/svg-svg-element/SVGSVGElement.js';
 import SVGGraphicsElement from '../nodes/svg-graphics-element/SVGGraphicsElement.js';
@@ -1993,7 +1994,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Name.
 	 */
 	public get name(): string {
-		if (this.closed || this.#browserFrame.window !== this) {
+		if (!this.#isActive()) {
 			return '';
 		}
 		return this.#browserFrame[PropertySymbol.history].currentItem.documentState.name;
@@ -2005,7 +2006,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param name Name.
 	 */
 	public set name(name: string) {
-		if (this.closed || this.#browserFrame.window !== this) {
+		if (!this.#isActive()) {
 			return;
 		}
 		this.#browserFrame[PropertySymbol.history].currentItem.documentState.name = String(name);
@@ -2017,7 +2018,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Top.
 	 */
 	public get top(): BrowserWindow {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return this;
 		}
 		return this.#browserFrame.page.mainFrame[PropertySymbol.windowAccess].getWindow(this);
@@ -2032,7 +2033,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 		if (this[PropertySymbol.parent]) {
 			return this[PropertySymbol.parent];
 		}
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return this;
 		}
 		return this.#browserFrame.parentFrame?.[PropertySymbol.windowAccess].getWindow(this) || this;
@@ -2072,7 +2073,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Length.
 	 */
 	public get length(): number {
-		if (this.closed || this.#browserFrame.window !== this) {
+		if (!this.#isActive()) {
 			return 0;
 		}
 		return this.#browserFrame.childFrames.length;
@@ -2160,7 +2161,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Opener.
 	 */
 	public get opener(): BrowserWindow | null {
-		if (this.closed || !this.#browserFrame[PropertySymbol.openerReferrer]) {
+		if (!this.#isActive() || !this.#browserFrame[PropertySymbol.openerReferrer]) {
 			return null;
 		}
 		return (
@@ -2518,7 +2519,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Window.
 	 */
 	public open(url?: string, target?: string, features?: string): BrowserWindow | null {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return null;
 		}
 		return WindowPageOpenUtility.openPage(this.#browserFrame, {
@@ -2534,7 +2535,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @see https://developer.mozilla.org/en-US/docs/Web/API/Window/close
 	 */
 	public close(): void {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return;
 		}
 		// Users can only close the main frame of a page (not child frames such as iframes).
@@ -2543,7 +2544,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 		// - Windows opened via web content, such as links (<a target="_blank">) or forms (<form target="_blank">), without user modifier actions
 		const isOpenedByScript = !!this.#browserFrame[PropertySymbol.openerFrame];
 		if (this.#browserFrame.page.mainFrame === this.#browserFrame && isOpenedByScript) {
-			this[PropertySymbol.destroy]();
+			BrowserWindowDestroyUtility.destroyWindow(this);
 			this.#browserFrame.page.close();
 		} else if (!isOpenedByScript) {
 			this.console.warn('Scripts may close only the windows that were opened by them.');
@@ -2579,7 +2580,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Timeout ID.
 	 */
 	public setTimeout(callback: Function, delay = 0, ...args: unknown[]): NodeJS.Timeout {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return <NodeJS.Timeout>{};
 		}
 
@@ -2720,7 +2721,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Interval ID.
 	 */
 	public setInterval(callback: Function, delay = 0, ...args: unknown[]): NodeJS.Timeout {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return <NodeJS.Timeout>{};
 		}
 		const settings = this.#browserFrame.page.context.browser.settings;
@@ -2785,7 +2786,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns ID.
 	 */
 	public requestAnimationFrame(callback: (timestamp: number) => void): NodeJS.Immediate {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return <NodeJS.Immediate>{};
 		}
 		const settings = this.#browserFrame.page.context.browser.settings;
@@ -2860,7 +2861,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param callback Function to be executed.
 	 */
 	public queueMicrotask(callback: Function): void {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return;
 		}
 		let isAborted = false;
@@ -2901,7 +2902,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Promise.
 	 */
 	public async fetch(url: TRequestInfo, init?: IRequestInit): Promise<Response> {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return Promise.reject(
 				new this.DOMException(
 					"Failed to execute 'fetch' on 'Window': The window is closed.",
@@ -2983,7 +2984,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param height Height.
 	 */
 	public resizeTo(width: number, height: number): void {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return;
 		}
 
@@ -3006,7 +3007,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param height Height.
 	 */
 	public resizeBy(width: number, height: number): void {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return;
 		}
 
@@ -3114,74 +3115,14 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	}
 
 	/**
-	 * @override
+	 * Returns true if the window is the active window of its frame.
+	 *
+	 * "closed" is not used for this check, as it can be modified by scripts.
+	 *
+	 * @returns True if active.
 	 */
-	public override [PropertySymbol.destroy](): void {
-		if (this.closed) {
-			return;
-		}
-
-		super[PropertySymbol.destroy]();
-
-		(<boolean>this.closed) = true;
-
-		const mutationObservers = this[PropertySymbol.mutationObservers];
-
-		for (const mutationObserver of mutationObservers) {
-			if (mutationObserver[PropertySymbol.destroy]) {
-				mutationObserver[PropertySymbol.destroy]();
-			}
-		}
-
-		this[PropertySymbol.mutationObservers] = [];
-
-		for (const webSocket of this[PropertySymbol.openWebSockets]) {
-			webSocket[PropertySymbol.destroy]();
-		}
-
-		this[PropertySymbol.openWebSockets] = [];
-
-		this.document[PropertySymbol.destroy]();
-
-		// Create some empty elements for scripts that are still running.
-		const htmlElement = this.document.createElement('html');
-		const headElement = this.document.createElement('head');
-		const bodyElement = this.document.createElement('body');
-
-		htmlElement.appendChild(headElement);
-		htmlElement.appendChild(bodyElement);
-
-		this.document[PropertySymbol.appendChild](htmlElement);
-
-		if (this.location[PropertySymbol.destroy]) {
-			this.location[PropertySymbol.destroy]();
-		}
-
-		if (this.customElements[PropertySymbol.destroy]) {
-			this.customElements[PropertySymbol.destroy]();
-		}
-
-		if (this.history[PropertySymbol.destroy]) {
-			this.history[PropertySymbol.destroy]();
-		}
-
-		this[PropertySymbol.querySelectorCache].clear();
-
-		this[PropertySymbol.modules].json.clear();
-		this[PropertySymbol.modules].css.clear();
-		this[PropertySymbol.modules].esm.clear();
-
-		this.document[PropertySymbol.preloads].clear();
-
-		this.document[PropertySymbol.activeElement] = null;
-		this.document[PropertySymbol.nextActiveElement] = null;
-		this.document[PropertySymbol.currentScript] = null;
-		this.document[PropertySymbol.selection] = null;
-
-		// Clear parent/top references to break circular references
-		this[PropertySymbol.parent] = null;
-
-		WindowBrowserContext.removeWindowBrowserFrameRelation(this);
+	#isActive(): boolean {
+		return this.#browserFrame.window === this;
 	}
 
 	/**
