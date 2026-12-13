@@ -486,6 +486,22 @@ describe('History', () => {
 			});
 		}
 
+		for (const method of <Array<'pushState' | 'replaceState'>>['pushState', 'replaceState']) {
+			it(`Doesn't fire "hashchange" or "popstate" when calling ${method}() with another fragment.`, async () => {
+				browserFrame.url = 'https://www.example.com/#first';
+				const window = browserFrame.window;
+				const listener = vi.fn();
+				window.addEventListener('hashchange', listener);
+				window.addEventListener('popstate', listener);
+
+				window.history[method](null, '', '#second');
+				await new Promise((resolve) => setTimeout(resolve, 10));
+
+				expect(window.location.href).toBe('https://www.example.com/#second');
+				expect(listener).not.toHaveBeenCalled();
+			});
+		}
+
 		it('Shares document navigation metadata with the new history item.', () => {
 			const documentState = browserFrame[PropertySymbol.history].currentItem.documentState;
 			const formData = new browserFrame.window.FormData();

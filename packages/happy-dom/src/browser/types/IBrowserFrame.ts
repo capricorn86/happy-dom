@@ -1,5 +1,6 @@
 import type AsyncTaskManager from '../../async-task-manager/AsyncTaskManager.js';
 import type * as PropertySymbol from '../../PropertySymbol.js';
+import type BrowserFrameNavigator from '../utilities/BrowserFrameNavigator.js';
 import type BrowserWindow from '../../window/BrowserWindow.js';
 import type Document from '../../nodes/document/Document.js';
 import type IBrowserPage from './IBrowserPage.js';
@@ -23,6 +24,7 @@ export default interface IBrowserFrame {
 	content: string;
 	url: string;
 	[PropertySymbol.history]: HistoryItemList;
+	[PropertySymbol.navigator]: BrowserFrameNavigator;
 	[PropertySymbol.asyncTaskManager]: AsyncTaskManager;
 	[PropertySymbol.listeners]: { navigation: Array<() => void> };
 	[PropertySymbol.windowAccess]: BrowserFrameWindowAccess;

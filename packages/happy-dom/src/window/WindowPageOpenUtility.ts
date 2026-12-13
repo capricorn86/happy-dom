@@ -1,9 +1,8 @@
-import BrowserWindow from './BrowserWindow.js';
+import type BrowserWindow from './BrowserWindow.js';
 import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import * as PropertySymbol from '../PropertySymbol.js';
 import BrowserPageFactory from '../browser/utilities/BrowserPageFactory.js';
-import BrowserFrameNavigator from '../browser/utilities/BrowserFrameNavigator.js';
 import BrowserFrameTargetUtility from '../browser/utilities/BrowserFrameTargetUtility.js';
 import type IOptionalBrowserPageViewport from '../browser/types/IOptionalBrowserPageViewport.js';
 
@@ -75,20 +74,20 @@ export default class WindowPageOpenUtility {
 		// An existing frame is only navigated if a URL is given.
 		// @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
 		if (isNewPage || url !== '') {
-			BrowserFrameNavigator.navigate({
-				windowClass: BrowserWindow,
-				frame: targetFrame,
-				sourceFrame: browserFrame,
-				url: targetURL.href,
-				goToOptions: {
-					referrer: features.noreferrer
-						? undefined
-						: BrowserFrameURL.getSerializedOrigin(browserFrame),
-					referrerPolicy: features.noreferrer ? 'no-referrer' : undefined
-				}
-			}).catch((error) => {
-				browserFrame.page.console.error(error);
-			});
+			targetFrame[PropertySymbol.navigator]
+				.goto({
+					sourceFrame: browserFrame,
+					url: targetURL.href,
+					goToOptions: {
+						referrer: features.noreferrer
+							? undefined
+							: BrowserFrameURL.getSerializedOrigin(browserFrame),
+						referrerPolicy: features.noreferrer ? 'no-referrer' : undefined
+					}
+				})
+				.catch((error) => {
+					browserFrame.page.console.error(error);
+				});
 
 			// When using a detached Window instance directly and not via the Browser API we will not navigate and the window for the frame will not have changed.
 			if (targetFrame === browserFrame && browserFrame.window === oldWindow) {

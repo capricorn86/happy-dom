@@ -26,6 +26,10 @@ export default class BrowserFrame implements IBrowserFrame {
 	public [PropertySymbol.asyncTaskManager]: AsyncTaskManager = new AsyncTaskManager(this);
 	public [PropertySymbol.listeners]: { navigation: Array<() => void> } = { navigation: [] };
 	public [PropertySymbol.history] = new HistoryItemList();
+	public [PropertySymbol.navigator]: BrowserFrameNavigator = new BrowserFrameNavigator({
+		windowClass: BrowserWindow,
+		frame: this
+	});
 	public [PropertySymbol.windowAccess]: BrowserFrameWindowAccess = new BrowserFrameWindowAccess(
 		this
 	);
@@ -180,10 +184,8 @@ export default class BrowserFrame implements IBrowserFrame {
 	 * @returns Response.
 	 */
 	public goto(url: string, options?: IGoToOptions): Promise<Response | null> {
-		return BrowserFrameNavigator.navigate({
-			windowClass: BrowserWindow,
-			frame: this,
-			url: url,
+		return this[PropertySymbol.navigator].goto({
+			url,
 			goToOptions: options
 		});
 	}
@@ -194,11 +196,7 @@ export default class BrowserFrame implements IBrowserFrame {
 	 * @param [options] Options.
 	 */
 	public goBack(options?: IGoToOptions): Promise<Response | null> {
-		return BrowserFrameNavigator.navigateBack({
-			windowClass: BrowserWindow,
-			frame: this,
-			goToOptions: options
-		});
+		return this[PropertySymbol.navigator].goBack(options);
 	}
 
 	/**
@@ -207,11 +205,7 @@ export default class BrowserFrame implements IBrowserFrame {
 	 * @param [options] Options.
 	 */
 	public goForward(options?: IGoToOptions): Promise<Response | null> {
-		return BrowserFrameNavigator.navigateForward({
-			windowClass: BrowserWindow,
-			frame: this,
-			goToOptions: options
-		});
+		return this[PropertySymbol.navigator].goForward(options);
 	}
 
 	/**
@@ -221,12 +215,7 @@ export default class BrowserFrame implements IBrowserFrame {
 	 * @param [options] Options.
 	 */
 	public goSteps(steps?: number, options?: IGoToOptions): Promise<Response | null> {
-		return BrowserFrameNavigator.navigateSteps({
-			windowClass: BrowserWindow,
-			frame: this,
-			steps: steps,
-			goToOptions: options
-		});
+		return this[PropertySymbol.navigator].goSteps(steps, options);
 	}
 
 	/**
@@ -236,10 +225,6 @@ export default class BrowserFrame implements IBrowserFrame {
 	 * @returns Response.
 	 */
 	public reload(options?: IReloadOptions): Promise<Response | null> {
-		return BrowserFrameNavigator.reload({
-			windowClass: BrowserWindow,
-			frame: this,
-			goToOptions: options
-		});
+		return this[PropertySymbol.navigator].reload(options);
 	}
 }

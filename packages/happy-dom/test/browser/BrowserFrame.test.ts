@@ -414,9 +414,7 @@ Task #1
 				const frame = BrowserFrameFactory.createChildFrame(parentFrame);
 				mockFetch(page.mainFrame.window);
 
-				await BrowserFrameNavigator.navigate({
-					windowClass: BrowserWindow,
-					frame: frame,
+				await frame[PropertySymbol.navigator].goto({
 					sourceFrame: frame.parentFrame!,
 					url: childURL
 				});
@@ -637,9 +635,7 @@ Task #1
 
 				await frame.goto('https://child.example/');
 
-				await BrowserFrameNavigator.navigate({
-					windowClass: BrowserWindow,
-					frame: frame,
+				await frame[PropertySymbol.navigator].goto({
 					sourceFrame: frame.parentFrame!,
 					url: 'about:blank'
 				});
@@ -662,9 +658,7 @@ Task #1
 				const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
 				mockFetch(page.mainFrame.window);
 
-				await BrowserFrameNavigator.navigate({
-					windowClass: BrowserWindow,
-					frame: frame,
+				await frame[PropertySymbol.navigator].goto({
 					sourceFrame: frame.parentFrame!,
 					url: 'about:blank'
 				});
@@ -892,6 +886,70 @@ Task #1
 			expect(oldWindow.location.href).toBe('about:blank');
 			expect(page.mainFrame.window.location.href).toBe('http://localhost:3000/');
 			expect(page.mainFrame.window.document.body.innerHTML).toBe('Test');
+		});
+
+		it('Fires "hashchange" without "popstate" when navigating to another fragment.', async () => {
+			const browser = new Browser();
+			const frame = browser.newPage().mainFrame;
+			frame.url = 'https://example.com/';
+			const events: string[] = [];
+			frame.window.addEventListener('popstate', () => events.push('popstate'));
+			frame.window.addEventListener('hashchange', (event) =>
+				events.push(`hashchange ${(<HashChangeEvent>event).newURL}`)
+			);
+
+			await frame.goto('#first');
+			await frame.goto('#second');
+			expect(events).toEqual([]);
+
+			await new Promise((resolve) => setTimeout(resolve, 10));
+			expect(events).toEqual([
+				'hashchange https://example.com/#first',
+				'hashchange https://example.com/#second'
+			]);
+
+			await browser.close();
+		});
+
+		it('Fires "popstate" and then "hashchange" when traversing to another fragment in the same document.', async () => {
+			const browser = new Browser();
+			const frame = browser.newPage().mainFrame;
+			frame.url = 'https://example.com/';
+			await frame.goto('#first');
+			await new Promise((resolve) => setTimeout(resolve, 10));
+			const window = frame.window;
+			const events: string[] = [];
+			window.addEventListener('popstate', () => events.push('popstate'));
+			window.addEventListener('hashchange', (event) =>
+				events.push(`hashchange ${(<HashChangeEvent>event).newURL}`)
+			);
+
+			await frame.goBack();
+			expect(events).toEqual(['popstate']);
+
+			await new Promise((resolve) => setTimeout(resolve, 10));
+			expect(events).toEqual(['popstate', 'hashchange https://example.com/']);
+			expect(frame.window).toBe(window);
+
+			await browser.close();
+		});
+
+		it('Doesn\'t fire "hashchange" when navigating to the current fragment.', async () => {
+			const browser = new Browser();
+			const frame = browser.newPage().mainFrame;
+			frame.url = 'https://example.com/#first';
+			const window = frame.window;
+			const hashChange = vi.fn();
+			window.addEventListener('hashchange', hashChange);
+
+			await frame.goto('#first');
+			await new Promise((resolve) => setTimeout(resolve, 10));
+
+			expect(hashChange).not.toHaveBeenCalled();
+			expect(window.history.length).toBe(2);
+			expect(frame.window).toBe(window);
+
+			await browser.close();
 		});
 
 		it('Triggers "beforeContentCallback" before content is loaded into the document', async () => {
@@ -1151,9 +1209,7 @@ Task #1
 				BrowserFrameFactory.createChildFrame(frame);
 				const previousLocation = frame.window.location;
 
-				const promise = BrowserFrameNavigator.navigate({
-					windowClass: BrowserWindow,
-					frame,
+				const promise = frame[PropertySymbol.navigator].goto({
 					sourceFrame: page.mainFrame,
 					url: 'https://victim.example/'
 				});

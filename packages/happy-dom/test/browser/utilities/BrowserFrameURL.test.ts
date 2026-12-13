@@ -74,9 +74,7 @@ describe('BrowserFrameURL', () => {
 
 			page.mainFrame[PropertySymbol.openedPages].push(popupPage);
 
-			await BrowserFrameNavigator.navigate({
-				windowClass: BrowserWindow,
-				frame: popupFrame,
+			await popupFrame[PropertySymbol.navigator].goto({
 				sourceFrame: page.mainFrame,
 				url: 'about:blank'
 			});

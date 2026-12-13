@@ -6,8 +6,6 @@ import HTMLFormControlsCollection from './HTMLFormControlsCollection.js';
 import type HTMLInputElement from '../html-input-element/HTMLInputElement.js';
 import type HTMLSelectElement from '../html-select-element/HTMLSelectElement.js';
 import type HTMLButtonElement from '../html-button-element/HTMLButtonElement.js';
-import BrowserFrameNavigator from '../../browser/utilities/BrowserFrameNavigator.js';
-import BrowserWindow from '../../window/BrowserWindow.js';
 import type { THTMLFormControlElement } from './THTMLFormControlElement.js';
 import QuerySelector from '../../query-selector/QuerySelector.js';
 import RadioNodeList from './RadioNodeList.js';
@@ -694,18 +692,18 @@ export default class HTMLFormElement extends HTMLElement {
 			}
 		}
 
-		BrowserFrameNavigator.navigate({
-			windowClass: BrowserWindow,
-			frame: targetFrame,
-			sourceFrame: browserFrame,
-			method: method === 'get' ? undefined : method,
-			url: url.href,
-			formData: method === 'get' ? undefined : formData,
-			goToOptions: {
-				referrer: noreferrer ? undefined : BrowserFrameURL.getSerializedOrigin(browserFrame),
-				referrerPolicy: noreferrer ? 'no-referrer' : undefined
-			}
-		}).catch((error) => browserFrame.page.console.error(error));
+		targetFrame[PropertySymbol.navigator]
+			.goto({
+				sourceFrame: browserFrame,
+				method: method === 'get' ? undefined : method,
+				url: url.href,
+				formData: method === 'get' ? undefined : formData,
+				goToOptions: {
+					referrer: noreferrer ? undefined : BrowserFrameURL.getSerializedOrigin(browserFrame),
+					referrerPolicy: noreferrer ? 'no-referrer' : undefined
+				}
+			})
+			.catch((error) => browserFrame.page.console.error(error));
 
 		// A new page gets the name of the target, so that it can be found by it later.
 		if (isNewPage && target.toLowerCase() !== '_blank') {

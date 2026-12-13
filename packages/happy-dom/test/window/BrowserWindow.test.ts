@@ -2818,7 +2818,7 @@ describe('BrowserWindow', () => {
 			vi.spyOn(BrowserWindowDestroyUtility, 'destroyWindow').mockImplementation(() => {});
 			await frame.goto('about:blank');
 
-			const navigate = vi.spyOn(BrowserFrameNavigator, 'navigate');
+			const navigate = vi.spyOn(BrowserFrameNavigator.prototype, 'goto');
 
 			expect(previousWindow.open('javascript:void 0', '_self')).toBe(null);
 			expect(navigate).not.toHaveBeenCalled();

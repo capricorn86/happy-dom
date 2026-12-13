@@ -20,7 +20,7 @@ describe('BrowserWindowDestroyUtility', () => {
 
 			BrowserWindowDestroyUtility.destroyWindow(window);
 
-			const navigate = vi.spyOn(BrowserFrameNavigator, 'navigate');
+			const navigate = vi.spyOn(BrowserFrameNavigator.prototype, 'goto');
 
 			location.href = 'https://example.com/';
 

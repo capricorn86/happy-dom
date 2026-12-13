@@ -1,6 +1,6 @@
 import Event from '../../event/Event.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
-import BrowserWindow from '../../window/BrowserWindow.js';
+import type BrowserWindow from '../../window/BrowserWindow.js';
 import type Document from '../document/Document.js';
 import HTMLElement from '../html-element/HTMLElement.js';
 import type IBrowserFrame from '../../browser/types/IBrowserFrame.js';
@@ -12,7 +12,6 @@ import DOMExceptionNameEnum from '../../exception/DOMExceptionNameEnum.js';
 import type { TRequestReferrerPolicy } from '../../fetch/types/TRequestReferrerPolicy.js';
 import WindowBrowserContext from '../../window/WindowBrowserContext.js';
 import ElementEventAttributeUtility from '../element/ElementEventAttributeUtility.js';
-import BrowserFrameNavigator from '../../browser/utilities/BrowserFrameNavigator.js';
 
 const SANDBOX_FLAGS = [
 	'allow-downloads',
@@ -437,17 +436,16 @@ export default class HTMLIFrameElement extends HTMLElement {
 
 		this.#iframe = this.#iframe ?? this.#createFrame(browserFrame);
 
-		BrowserFrameNavigator.navigate({
-			windowClass: BrowserWindow,
-			frame: this.#iframe,
-			sourceFrame: browserFrame,
-			url: targetURL.href,
-			goToOptions: {
-				// The origin is read from the frame instead of from "window.location", as the location can be overridden by scripts.
-				referrer: BrowserFrameURL.getSerializedOrigin(browserFrame),
-				referrerPolicy: <TRequestReferrerPolicy>this.referrerPolicy
-			}
-		})
+		this.#iframe[PropertySymbol.navigator]
+			.goto({
+				sourceFrame: browserFrame,
+				url: targetURL.href,
+				goToOptions: {
+					// The origin is read from the frame instead of from "window.location", as the location can be overridden by scripts.
+					referrer: BrowserFrameURL.getSerializedOrigin(browserFrame),
+					referrerPolicy: <TRequestReferrerPolicy>this.referrerPolicy
+				}
+			})
 			.then(() => this.dispatchEvent(new Event('load')))
 			.catch((error) => {
 				browserFrame.page.console.error(error);

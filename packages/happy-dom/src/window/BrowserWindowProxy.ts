@@ -1,4 +1,4 @@
-import BrowserWindow from './BrowserWindow.js';
+import type BrowserWindow from './BrowserWindow.js';
 import DOMExceptionNameEnum from '../exception/DOMExceptionNameEnum.js';
 import type DOMException from '../exception/DOMException.js';
 import type Location from '../location/Location.js';
@@ -6,7 +6,6 @@ import * as PropertySymbol from '../PropertySymbol.js';
 import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import WindowBrowserContext from './WindowBrowserContext.js';
-import BrowserFrameNavigator from '../browser/utilities/BrowserFrameNavigator.js';
 import WindowPostMessageUtility from './WindowPostMessageUtility.js';
 
 const ARRAY_INDEX_REGEXP = /^(0|[1-9][0-9]*)$/;
@@ -333,17 +332,17 @@ class BrowserWindowProxy {
 			return;
 		}
 
-		BrowserFrameNavigator.navigate({
-			windowClass: BrowserWindow,
-			frame: targetFrame,
-			sourceFrame,
-			url: targetURL.href,
-			goToOptions: {
-				referrer: BrowserFrameURL.getSerializedOrigin(sourceFrame)
-			}
-		}).catch((error) => {
-			sourceFrame.page.console.error(error);
-		});
+		targetFrame[PropertySymbol.navigator]
+			.goto({
+				sourceFrame: sourceFrame,
+				url: targetURL.href,
+				goToOptions: {
+					referrer: BrowserFrameURL.getSerializedOrigin(sourceFrame)
+				}
+			})
+			.catch((error) => {
+				sourceFrame.page.console.error(error);
+			});
 	}
 
 	/**

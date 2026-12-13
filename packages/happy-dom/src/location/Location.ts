@@ -1,9 +1,7 @@
 import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
-import BrowserFrameNavigator from '../browser/utilities/BrowserFrameNavigator.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
-import HashChangeEvent from '../event/events/HashChangeEvent.js';
 import * as PropertySymbol from '../PropertySymbol.js';
-import BrowserWindow from '../window/BrowserWindow.js';
+import type BrowserWindow from '../window/BrowserWindow.js';
 
 /**
  * Location.
@@ -16,8 +14,6 @@ export default class Location {
 	#browserFrame: IBrowserFrame | null;
 	#window: BrowserWindow | null;
 	#url: URL;
-	#hashChangeTimeout: NodeJS.Timeout | null = null;
-	#hashChangeEvents: HashChangeEvent[] = [];
 
 	/**
 	 * Constructor.
@@ -255,9 +251,9 @@ export default class Location {
 			return;
 		}
 
-		BrowserFrameNavigator.reload({ windowClass: BrowserWindow, frame: browserFrame }).catch(
-			(error) => browserFrame.page.console.error(error)
-		);
+		browserFrame[PropertySymbol.navigator]
+			.reload()
+			.catch((error) => browserFrame.page.console.error(error));
 	}
 
 	/**
@@ -277,25 +273,12 @@ export default class Location {
 			throw new ownWindow.Error('Failed to set URL. Window mismatch.');
 		}
 
-		const oldURL = this.#url.href;
 		const oldHash = this.#url.hash;
 
 		this.#url.href = url;
 
 		if (this.#url.hash !== oldHash) {
-			const newURL = this.#url.href;
-			this.#hashChangeEvents.push(new HashChangeEvent('hashchange', { oldURL, newURL }));
 			ownWindow.document?.[PropertySymbol.clearCache]();
-			if (this.#hashChangeTimeout) {
-				ownWindow.clearTimeout(this.#hashChangeTimeout);
-			}
-			this.#hashChangeTimeout = ownWindow.setTimeout(() => {
-				const hashChangeEvents = this.#hashChangeEvents;
-				this.#hashChangeEvents = [];
-				for (const event of hashChangeEvents) {
-					ownWindow.dispatchEvent(event);
-				}
-			});
 		}
 	}
 
@@ -303,9 +286,6 @@ export default class Location {
 	 * Destroys the location.
 	 */
 	public [PropertySymbol.destroy](): void {
-		if (this.#hashChangeTimeout) {
-			this.#window?.clearTimeout(this.#hashChangeTimeout);
-		}
 		this.#browserFrame = null;
 		this.#window = null;
 	}
@@ -366,12 +346,11 @@ export default class Location {
 			return;
 		}
 
-		BrowserFrameNavigator.navigate({
-			windowClass: BrowserWindow,
-			frame: browserFrame,
-			sourceFrame: browserFrame,
-			url,
-			historyHandling
-		}).catch((error) => browserFrame.page.console.error(error));
+		const navigator = browserFrame[PropertySymbol.navigator];
+		const navigation =
+			historyHandling === 'replace'
+				? navigator.replace({ url, sourceFrame: browserFrame })
+				: navigator.goto({ url, sourceFrame: browserFrame });
+		navigation.catch((error) => browserFrame.page.console.error(error));
 	}
 }
