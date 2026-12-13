@@ -31,6 +31,7 @@ export default class BrowserFrameNavigator {
 	 * @param [options.method] Method.
 	 * @param [options.formData] Form data.
 	 * @param [options.historyItem] Existing history item to load (reload or traversal) instead of pushing a new one. It becomes the current item only if the navigation is allowed.
+	 * @param [options.historyHandling] History handling. "auto" (default) pushes a new history item, unless the URL is the same as the current URL and the navigation is started by a same-origin frame.
 	 * @returns Response.
 	 */
 	public static async navigate(options: {
@@ -45,6 +46,7 @@ export default class BrowserFrameNavigator {
 		method?: string;
 		formData?: FormData | null;
 		historyItem?: IHistoryItem;
+		historyHandling?: 'auto' | 'push' | 'replace';
 	}): Promise<Response | null> {
 		const { windowClass, frame, url, formData, method, goToOptions, historyItem } = options;
 		const exceptionObserver = frame.page.context.browser[PropertySymbol.exceptionObserver];
@@ -67,6 +69,15 @@ export default class BrowserFrameNavigator {
 				listener();
 			}
 		};
+		// @see https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
+		const historyHandling =
+			options.historyHandling === 'replace' ||
+			(options.historyHandling !== 'push' &&
+				options.sourceFrame &&
+				targetURL.href === currentURL.href &&
+				BrowserFrameURL.isSameOriginFrame(options.sourceFrame, frame))
+				? 'replace'
+				: 'push';
 		let window = frame.window;
 
 		if (!window) {
@@ -78,22 +89,28 @@ export default class BrowserFrameNavigator {
 			return null;
 		}
 
-		// Hash navigation
+		// Fragment navigation
+		// @see https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate-fragid
 		if (
 			targetURLWithoutHash.href === currentURLWithoutHash.href &&
-			targetURL.hash &&
-			targetURL.hash !== currentURL.hash &&
+			targetURL.href.includes('#') &&
+			!formData &&
 			!historyItem
 		) {
 			const history = frame[PropertySymbol.history];
-
-			history.push({
+			const fragmentHistoryItem: IHistoryItem = {
 				title: '',
 				url: targetURL.href,
 				documentState: history.currentItem.documentState,
 				state: null,
-				scrollRestoration: HistoryScrollRestorationEnum.manual
-			});
+				scrollRestoration: history.currentItem.scrollRestoration
+			};
+
+			if (historyHandling === 'replace') {
+				history.replace(fragmentHistoryItem);
+			} else {
+				history.push(fragmentHistoryItem);
+			}
 
 			window.location[PropertySymbol.setURL](window, targetURL.href);
 
@@ -185,7 +202,7 @@ export default class BrowserFrameNavigator {
 			historyItem.documentState.url = targetURL.href;
 		} else {
 			const navigationMethod = method || (formData ? 'POST' : 'GET');
-			history.push({
+			const newHistoryItem: IHistoryItem = {
 				title: '',
 				url: targetURL.href,
 				documentState: {
@@ -202,7 +219,12 @@ export default class BrowserFrameNavigator {
 				},
 				state: null,
 				scrollRestoration: HistoryScrollRestorationEnum.auto
-			});
+			};
+			if (historyHandling === 'replace') {
+				history.replace(newHistoryItem);
+			} else {
+				history.push(newHistoryItem);
+			}
 		}
 
 		// Store current Window state
@@ -512,7 +534,7 @@ export default class BrowserFrameNavigator {
 
 		frame.window.dispatchEvent(
 			new frame.window.PopStateEvent('popstate', {
-				state: historyItem.state,
+				state: frame.window[PropertySymbol.history].state,
 				hasUAVisualTransition: false
 			})
 		);

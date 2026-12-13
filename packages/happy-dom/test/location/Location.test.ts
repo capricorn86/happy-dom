@@ -159,11 +159,8 @@ describe('Location', () => {
 				events.push(<HashChangeEvent>event);
 			});
 
-			const location = new Location(
-				browserFrame,
-				browserFrame.window,
-				'https://localhost:8080/some-path/?key=value&key2=value2'
-			);
+			browserFrame.url = 'https://localhost:8080/some-path/?key=value&key2=value2';
+			const location = browserFrame.window.location;
 
 			location.hash = '#new-hash';
 
@@ -192,6 +189,66 @@ describe('Location', () => {
 			expect(events[1].newURL).toBe(
 				'https://localhost:8080/some-path/?key=value&key2=value2#new-hash2'
 			);
+		});
+
+		it("Doesn't navigate when the fragment is unchanged.", () => {
+			browserFrame.url = 'https://example.com/#hash';
+			const navigate = vi.spyOn(BrowserFrameNavigator, 'navigate');
+
+			browserFrame.window.location.hash = 'hash';
+
+			expect(navigate).not.toHaveBeenCalled();
+		});
+
+		it('Sets an empty fragment when set to an empty string.', () => {
+			browserFrame.url = 'https://example.com/#hash';
+
+			browserFrame.window.location.hash = '';
+
+			expect(browserFrame.window.location.href).toBe('https://example.com/#');
+		});
+	});
+
+	describe('Setters for changes that URL ignores', () => {
+		for (const property of ['host', 'hostname', 'pathname']) {
+			it(`Navigates to the "#blocked" fragment when setting "${property}" on a URL with an opaque path.`, () => {
+				const window = browserFrame.window;
+
+				expect(window.location.href).toBe('about:blank');
+
+				(<any>window.location)[property] = 'example';
+
+				expect(window.location.href).toBe('about:blank#blocked');
+				expect(window.history.length).toBe(2);
+				expect(browserFrame.window).toBe(window);
+			});
+		}
+
+		it('Doesn\'t navigate when setting "port" on a URL without a host.', () => {
+			const navigate = vi.spyOn(BrowserFrameNavigator, 'navigate');
+			const location = new Location(browserFrame, browserFrame.window, 'mailto:user@example.com');
+
+			location.port = '8080';
+
+			expect(navigate).not.toHaveBeenCalled();
+		});
+
+		it('Doesn\'t navigate when setting "port" on a "file:" URL.', () => {
+			const navigate = vi.spyOn(BrowserFrameNavigator, 'navigate');
+			const location = new Location(browserFrame, browserFrame.window, 'file:///path/');
+
+			location.port = '8080';
+
+			expect(navigate).not.toHaveBeenCalled();
+		});
+
+		it('Doesn\'t navigate when setting "protocol" to a protocol that isn\'t HTTP(S).', () => {
+			const navigate = vi.spyOn(BrowserFrameNavigator, 'navigate');
+			const location = new Location(browserFrame, browserFrame.window, 'https://example.com/');
+
+			location.protocol = 'ftp';
+
+			expect(navigate).not.toHaveBeenCalled();
 		});
 	});
 
@@ -295,6 +352,15 @@ describe('Location', () => {
 			expect(calledURL).toBe(HREF);
 			expect(calledFrame).toBe(browserFrame);
 			expect(calledSourceFrame).toBe(browserFrame);
+		});
+
+		it('Replaces the current history entry when navigating to the current URL.', async () => {
+			browserFrame.url = 'https://example.com/#hash';
+
+			browserFrame.window.location.href = 'https://example.com/#hash';
+
+			expect(browserFrame.window.history.length).toBe(1);
+			expect(browserFrame.url).toBe('https://example.com/#hash');
 		});
 
 		it('Handles promise rejections.', async () => {
@@ -489,6 +555,15 @@ describe('Location', () => {
 	});
 
 	describe('replace()', () => {
+		it('Replaces the current history entry.', async () => {
+			browserFrame.url = 'https://example.com/';
+
+			browserFrame.window.location.replace('#replaced');
+
+			expect(browserFrame.window.history.length).toBe(1);
+			expect(browserFrame.url).toBe('https://example.com/#replaced');
+		});
+
 		it('Navigates the frame to the URL with the frame as source frame.', () => {
 			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
 			let calledURL: string | null = null;
@@ -588,26 +663,16 @@ describe('Location', () => {
 	});
 
 	describe('reload()', () => {
-		it('Reloads the page by navigating the frame to the same URL with the frame as source frame.', () => {
+		it('Reloads the current history item of the frame.', () => {
 			const location = new Location(browserFrame, browserFrame.window, 'about:blank');
-			let calledURL: string | null = null;
-			let calledFrame: IBrowserFrame | null = null;
-			let calledSourceFrame: IBrowserFrame | undefined = undefined;
-
-			vi.spyOn(BrowserFrameNavigator, 'navigate').mockImplementation(
-				async ({ url, frame, sourceFrame }): Promise<Response | null> => {
-					calledURL = url;
-					calledFrame = frame;
-					calledSourceFrame = sourceFrame;
-					return null;
-				}
-			);
+			const reload = vi
+				.spyOn(BrowserFrameNavigator, 'reload')
+				.mockImplementation(async (): Promise<Response | null> => null);
 
 			location.reload();
 
-			expect(calledURL).toBe('about:blank');
-			expect(calledFrame).toBe(browserFrame);
-			expect(calledSourceFrame).toBe(browserFrame);
+			expect(reload).toHaveBeenCalledOnce();
+			expect(reload.mock.calls[0][0].frame).toBe(browserFrame);
 		});
 
 		it('Handles promise rejections.', async () => {

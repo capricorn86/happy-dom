@@ -73,6 +73,23 @@ describe('History', () => {
 			browserFrame.window.history.replaceState({ key: 'value' }, '', '');
 			expect(browserFrame.window.history.state).toEqual({ key: 'value' });
 		});
+
+		it('Returns a copy of the state, which is the same object until the history entry changes.', () => {
+			const state = { key: 'value', list: [1, 2] };
+			const history = browserFrame.window.history;
+
+			history.pushState(state, '', '');
+			state.key = 'changed';
+
+			const clone = history.state;
+			expect(clone).not.toBe(state);
+			expect(clone).toEqual({ key: 'value', list: [1, 2] });
+			expect(history.state).toBe(clone);
+
+			history.replaceState(clone, '', '');
+			expect(history.state).not.toBe(clone);
+			expect(history.state).toEqual(clone);
+		});
 	});
 
 	describe('get scrollRestoration()', () => {
@@ -444,6 +461,31 @@ describe('History', () => {
 	});
 
 	describe('pushState()', () => {
+		for (const method of <Array<'pushState' | 'replaceState'>>['pushState', 'replaceState']) {
+			it(`Throws a DataCloneError without changing the history when calling ${method}() with a state that can't be cloned.`, () => {
+				const window = browserFrame.window;
+				const currentItem = browserFrame[PropertySymbol.history].currentItem;
+				const state: { self?: object } = {};
+				let error: Error | null = null;
+
+				state.self = state;
+
+				try {
+					window.history[method](state, '', '');
+				} catch (e) {
+					error = <Error>e;
+				}
+
+				expect(error).toBeInstanceOf(window.DOMException);
+				expect(error?.name).toBe('DataCloneError');
+				expect(error?.message.startsWith(`Failed to execute '${method}' on 'History': `)).toBe(
+					true
+				);
+				expect(browserFrame[PropertySymbol.history].currentItem).toBe(currentItem);
+				expect(window.history.length).toBe(1);
+			});
+		}
+
 		it('Shares document navigation metadata with the new history item.', () => {
 			const documentState = browserFrame[PropertySymbol.history].currentItem.documentState;
 			const formData = new browserFrame.window.FormData();

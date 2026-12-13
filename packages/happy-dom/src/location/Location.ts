@@ -2,7 +2,6 @@ import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
 import BrowserFrameNavigator from '../browser/utilities/BrowserFrameNavigator.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import HashChangeEvent from '../event/events/HashChangeEvent.js';
-import HistoryScrollRestorationEnum from '../history/HistoryScrollRestorationEnum.js';
 import * as PropertySymbol from '../PropertySymbol.js';
 import BrowserWindow from '../window/BrowserWindow.js';
 
@@ -51,29 +50,14 @@ export default class Location {
 	 * @param hash Value.
 	 */
 	public set hash(hash: string) {
-		const browserFrame = this.#getActiveBrowserFrame();
-
-		if (!browserFrame || !this.#window) {
-			return;
-		}
-
-		const history = browserFrame[PropertySymbol.history];
-
 		const url = new URL(this.#url.href);
-		const oldHash = this.#url.hash;
-
 		url.hash = hash;
 
-		if (url.hash !== oldHash) {
-			history.push({
-				title: '',
-				url: url.href,
-				documentState: history.currentItem.documentState,
-				state: history.currentItem.state,
-				scrollRestoration: HistoryScrollRestorationEnum.manual
-			});
+		// Unlike URL.hash, an empty value gives the URL an empty fragment instead of removing it, so that the document isn't reloaded.
+		const href = url.hash ? url.href : url.href.split('#')[0] + '#';
 
-			this[PropertySymbol.setURL](this.#window, url.href);
+		if (href !== this.#url.href) {
+			this.href = href;
 		}
 	}
 
@@ -92,6 +76,11 @@ export default class Location {
 	 * @param host Value.
 	 */
 	public set host(host: string) {
+		if (this.#hasOpaquePath()) {
+			// This is what Chrome does when the URL can't be changed.
+			this.hash = 'blocked';
+			return;
+		}
 		const url = new URL(this.#url.href);
 		url.host = host;
 		this.href = url.href;
@@ -112,6 +101,11 @@ export default class Location {
 	 * @param hostname Value.
 	 */
 	public set hostname(hostname: string) {
+		if (this.#hasOpaquePath()) {
+			// This is what Chrome does when the URL can't be changed.
+			this.hash = 'blocked';
+			return;
+		}
 		const url = new URL(this.#url.href);
 		url.hostname = hostname;
 		this.href = url.href;
@@ -128,21 +122,7 @@ export default class Location {
 	 * Override set href.
 	 */
 	public set href(url: string) {
-		const browserFrame = this.#getActiveBrowserFrame();
-
-		if (!browserFrame) {
-			return;
-		}
-
-		if (
-			browserFrame.page.mainFrame === browserFrame &&
-			BrowserFrameURL.getRelativeURL(browserFrame, url).protocol === 'data:'
-		) {
-			browserFrame.page.console.error('Not allowed to navigate top frame to data URL: ' + url);
-			return;
-		}
-
-		this.#navigate(browserFrame, url);
+		this.#navigate(url);
 	}
 
 	/**
@@ -169,6 +149,11 @@ export default class Location {
 	 * @param pathname Value.
 	 */
 	public set pathname(pathname: string) {
+		if (this.#hasOpaquePath()) {
+			// This is what Chrome does when the URL can't be changed.
+			this.hash = 'blocked';
+			return;
+		}
 		const url = new URL(this.#url.href);
 		url.pathname = pathname;
 		this.href = url.href;
@@ -189,6 +174,10 @@ export default class Location {
 	 * @param port Value.
 	 */
 	public set port(port: string) {
+		// URLs without a host and "file:" URLs can't have a port.
+		if (!this.#url.host || this.#url.protocol === 'file:') {
+			return;
+		}
 		const url = new URL(this.#url.href);
 		url.port = port;
 		this.href = url.href;
@@ -211,6 +200,10 @@ export default class Location {
 	public set protocol(protocol: string) {
 		const url = new URL(this.#url.href);
 		url.protocol = protocol;
+		// Location can only change the protocol to HTTP(S).
+		if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+			return;
+		}
 		this.href = url.href;
 	}
 
@@ -240,7 +233,7 @@ export default class Location {
 	 * @param url URL.
 	 */
 	public replace(url: string | URL): void {
-		this.href = String(url);
+		this.#navigate(String(url), 'replace');
 	}
 
 	/**
@@ -262,7 +255,9 @@ export default class Location {
 			return;
 		}
 
-		this.#navigate(browserFrame, this.href);
+		BrowserFrameNavigator.reload({ windowClass: BrowserWindow, frame: browserFrame }).catch(
+			(error) => browserFrame.page.console.error(error)
+		);
 	}
 
 	/**
@@ -337,19 +332,46 @@ export default class Location {
 	}
 
 	/**
+	 * Returns true if the URL has an opaque path (e.g. "about:blank" or "mailto:").
+	 *
+	 * URL ignores changes to the host and path of such URLs.
+	 *
+	 * @see https://url.spec.whatwg.org/#url-opaque-path
+	 * @returns True if the URL has an opaque path.
+	 */
+	#hasOpaquePath(): boolean {
+		return !this.#url.href.slice(this.#url.protocol.length).startsWith('/');
+	}
+
+	/**
 	 * Navigates the frame.
 	 *
 	 * The frame is also the source frame of the navigation, as a Location can only be accessed directly from the same origin (cross-origin access goes through BrowserWindowProxy).
 	 *
-	 * @param browserFrame Browser frame.
 	 * @param url URL.
+	 * @param [historyHandling] History handling.
 	 */
-	#navigate(browserFrame: IBrowserFrame, url: string): void {
+	#navigate(url: string, historyHandling: 'auto' | 'replace' = 'auto'): void {
+		const browserFrame = this.#getActiveBrowserFrame();
+
+		if (!browserFrame) {
+			return;
+		}
+
+		if (
+			browserFrame.page.mainFrame === browserFrame &&
+			BrowserFrameURL.getRelativeURL(browserFrame, url).protocol === 'data:'
+		) {
+			browserFrame.page.console.error('Not allowed to navigate top frame to data URL: ' + url);
+			return;
+		}
+
 		BrowserFrameNavigator.navigate({
 			windowClass: BrowserWindow,
 			frame: browserFrame,
 			sourceFrame: browserFrame,
-			url
+			url,
+			historyHandling
 		}).catch((error) => browserFrame.page.console.error(error));
 	}
 }

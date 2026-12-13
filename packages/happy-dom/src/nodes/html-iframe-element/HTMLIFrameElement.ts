@@ -313,10 +313,6 @@ export default class HTMLIFrameElement extends HTMLElement {
 		if (attribute[PropertySymbol.name] === 'sandbox') {
 			this.#validateSandboxFlags();
 		}
-
-		if (attribute[PropertySymbol.name] === 'name' && this.#iframe) {
-			this.#iframe.window.name = attribute[PropertySymbol.value] ?? '';
-		}
 	}
 
 	/**
@@ -330,10 +326,6 @@ export default class HTMLIFrameElement extends HTMLElement {
 			removedAttribute[PropertySymbol.name] === 'src'
 		) {
 			this.#loadPage();
-		}
-
-		if (removedAttribute[PropertySymbol.name] === 'name' && this.#iframe) {
-			this.#iframe.window.name = '';
 		}
 	}
 
@@ -369,6 +361,7 @@ export default class HTMLIFrameElement extends HTMLElement {
 	 * Creates the frame of the iframe.
 	 *
 	 * The frame gets the name of the "name" attribute, so that it can be targeted by links, forms and window.open().
+	 * Changing the attribute afterwards doesn't affect the name of the frame.
 	 *
 	 * @see https://html.spec.whatwg.org/multipage/document-sequences.html#create-a-new-child-navigable
 	 * @param parentFrame Parent frame.

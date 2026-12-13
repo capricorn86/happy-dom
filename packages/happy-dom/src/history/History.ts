@@ -4,7 +4,6 @@ import * as PropertySymbol from '../PropertySymbol.js';
 import DOMExceptionNameEnum from '../exception/DOMExceptionNameEnum.js';
 import type BrowserWindow from '../window/BrowserWindow.js';
 import { URL } from 'url';
-import QuerySelector from '../query-selector/QuerySelector.js';
 import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 
 /**
@@ -44,10 +43,11 @@ export default class History {
 	/**
 	 * Returns an any value representing the state at the top of the history stack. This is a way to look at the state without having to wait for a popstate event.
 	 *
+	 * @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-history-state
 	 * @returns State.
 	 */
-	public get state(): object | null {
-		return this.#getActiveBrowserFrame()?.[PropertySymbol.history].currentItem.state || null;
+	public get state(): any | null {
+		return this.#getActiveBrowserFrame()?.[PropertySymbol.history].currentItem.state ?? null;
 	}
 
 	/**
@@ -125,6 +125,7 @@ export default class History {
 			);
 		}
 
+		const clonedState = this.#cloneState(state, 'pushState');
 		const location = this.#window[PropertySymbol.location];
 		const newURL = this.#getURL(url, 'pushState');
 
@@ -132,7 +133,7 @@ export default class History {
 			title: this.#window.document.title,
 			url: newURL.href,
 			documentState: history.currentItem.documentState,
-			state,
+			state: clonedState,
 			scrollRestoration: history.currentItem.scrollRestoration
 		});
 
@@ -161,6 +162,7 @@ export default class History {
 			);
 		}
 
+		const clonedState = this.#cloneState(state, 'replaceState');
 		const location = this.#window[PropertySymbol.location];
 		const newURL = this.#getURL(url, 'replaceState');
 
@@ -168,7 +170,7 @@ export default class History {
 			title: this.#window.document.title,
 			url: newURL.href,
 			documentState: history.currentItem.documentState,
-			state,
+			state: clonedState,
 			scrollRestoration: history.currentItem.scrollRestoration
 		});
 
@@ -210,11 +212,13 @@ export default class History {
 		}
 
 		const urlString = String(url);
-		const baseHref = this.#getBaseHref();
+		const baseURL = <URL>(
+			BrowserFrameURL.getWindowBaseURL(<IBrowserFrame>browserFrame, this.#window)
+		);
 		let newURL: URL;
 
 		try {
-			newURL = new URL(urlString, baseHref === null ? documentURL : new URL(baseHref, documentURL));
+			newURL = new URL(urlString, baseURL);
 		} catch {
 			throw new this.#window.DOMException(
 				`Failed to execute '${method}' on 'History': The provided URL '${urlString}' is invalid.`,
@@ -244,6 +248,28 @@ export default class History {
 	}
 
 	/**
+	 * Clones a state.
+	 *
+	 * Browsers store a structured clone of the state. A JSON copy is used instead, as it doesn't hold references to objects of the window, which may be destroyed while the history item is kept.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/structured-data.html#structuredserializeforstorage
+	 * @param state State.
+	 * @param method Method used in error messages.
+	 * @returns Cloned state.
+	 */
+	#cloneState(state: unknown, method: string): unknown {
+		try {
+			const json = JSON.stringify(state);
+			return json === undefined ? null : JSON.parse(json);
+		} catch (error) {
+			throw new this.#window.DOMException(
+				`Failed to execute '${method}' on 'History': ${(<Error>error).message}`,
+				DOMExceptionNameEnum.dataCloneError
+			);
+		}
+	}
+
+	/**
 	 * Returns the browser frame if the window of the history is the active window of it.
 	 *
 	 * @returns Browser frame, or null if the window has been closed or replaced by a navigation.
@@ -253,21 +279,5 @@ export default class History {
 			return null;
 		}
 		return this.#browserFrame;
-	}
-
-	/**
-	 * Returns the first base href from internal document attributes.
-	 *
-	 * Note that Document.baseURI is not used here, in order to prevent overridden baseURI getters from affecting URL resolution.
-	 *
-	 * @returns Base href, or null if absent.
-	 */
-	#getBaseHref(): string | null {
-		const baseElement = QuerySelector.querySelector(this.#window.document, 'base[href]');
-		return (
-			baseElement?.[PropertySymbol.attributes][PropertySymbol.itemsByNamespaceURI].get(':href')?.[
-				PropertySymbol.value
-			] ?? null
-		);
 	}
 }

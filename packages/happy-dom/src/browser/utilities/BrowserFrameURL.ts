@@ -3,6 +3,7 @@ import type BrowserWindow from '../../window/BrowserWindow.js';
 import { URL } from 'url';
 import * as PropertySymbol from '../../PropertySymbol.js';
 import WindowBrowserContext from '../../window/WindowBrowserContext.js';
+import QuerySelector from '../../query-selector/QuerySelector.js';
 
 /**
  * Browser frame URL utility.
@@ -135,6 +136,38 @@ export default class BrowserFrameURL {
 			return null;
 		}
 		return new URL(frame[PropertySymbol.history].currentItem.url);
+	}
+
+	/**
+	 * Returns the base URL of the document in a window.
+	 *
+	 * The "href" attribute of the first <base> element is read from the internal attributes instead of from "document.baseURI" or "HTMLBaseElement.href", as they can be modified by scripts.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/urls-and-fetching.html#document-base-url
+	 * @param frame Frame.
+	 * @param window Window.
+	 * @returns Base URL, or null if the window has been closed or replaced by a navigation.
+	 */
+	public static getWindowBaseURL(frame: IBrowserFrame, window: BrowserWindow): URL | null {
+		const documentURL = this.getWindowURL(frame, window);
+
+		if (!documentURL) {
+			return null;
+		}
+
+		const baseHref = QuerySelector.querySelector(window.document, 'base[href]')?.[
+			PropertySymbol.attributes
+		][PropertySymbol.itemsByNamespaceURI].get(':href')?.[PropertySymbol.value];
+
+		if (baseHref === undefined || baseHref === null) {
+			return documentURL;
+		}
+
+		try {
+			return new URL(baseHref, documentURL);
+		} catch {
+			return documentURL;
+		}
 	}
 
 	/**
