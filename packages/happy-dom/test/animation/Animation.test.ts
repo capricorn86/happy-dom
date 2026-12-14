@@ -96,6 +96,19 @@ describe('Animation', () => {
 				expect.objectContaining({ name: 'InvalidStateError' })
 			);
 		});
+		it('Throws when playback rate is positive and end time is Infinity.', () => {
+			const infiniteEffect = new window.KeyframeEffect(window.document.body, [], {
+				duration: Infinity
+			});
+			const infiniteAnimation = new window.Animation(infiniteEffect);
+			infiniteAnimation.play();
+
+			expect(() => infiniteAnimation.finish()).toThrow(
+				expect.objectContaining({ name: 'InvalidStateError' })
+			);
+
+			infiniteAnimation.cancel();
+		});
 	});
 
 	describe('cancel()', () => {
@@ -110,8 +123,25 @@ describe('Animation', () => {
 			expect(animation.playState).toBe('idle');
 			expect(animation.currentTime).toBe(null);
 			expect(animation.startTime).toBe(null);
+			expect(animation.finished).not.toBe(finished);
 			expect(listener).toHaveBeenCalledOnce();
 			await expect(finished).rejects.toMatchObject({ name: 'AbortError' });
+		});
+
+		it('Does not produce an unhandled rejection when finished is unobserved.', async () => {
+			const unhandled = vi.fn();
+			process.on('unhandledRejection', unhandled);
+
+			try {
+				animation.play();
+				animation.cancel();
+
+				await new Promise((resolve) => setTimeout(resolve, 20));
+
+				expect(unhandled).not.toHaveBeenCalled();
+			} finally {
+				process.off('unhandledRejection', unhandled);
+			}
 		});
 	});
 

@@ -130,7 +130,7 @@ export default class Animation extends EventTarget {
 	 * Starts or resumes playback.
 	 */
 	public play(): void {
-		if (this.#playState === 'finished' || this.#playState === 'idle') {
+		if (this.#playState === 'finished') {
 			this.finished = this.#createFinishedPromise();
 		}
 		const currentTime = this.#currentTime ?? (this.playbackRate < 0 ? this.#getEndTime() : 0);
@@ -173,8 +173,15 @@ export default class Animation extends EventTarget {
 				DOMExceptionNameEnum.invalidStateError
 			);
 		}
+		const endTime = this.#getEndTime();
+		if (this.playbackRate > 0 && !Number.isFinite(endTime)) {
+			throw new this[PropertySymbol.window].DOMException(
+				'Cannot finish an animation with an infinite end time.',
+				DOMExceptionNameEnum.invalidStateError
+			);
+		}
 		this.#clearTimer();
-		this.#currentTime = this.playbackRate < 0 ? 0 : this.#getEndTime();
+		this.#currentTime = this.playbackRate < 0 ? 0 : endTime;
 		this.startTime = null;
 		this.#playState = 'finished';
 		this.#resolveFinished?.(this);
@@ -192,12 +199,16 @@ export default class Animation extends EventTarget {
 		this.#playState = 'idle';
 		this.#currentTime = null;
 		this.startTime = null;
-		this.#rejectFinished?.(
+		const finished = this.finished;
+		const rejectFinished = this.#rejectFinished;
+		this.finished = this.#createFinishedPromise();
+		rejectFinished?.(
 			new this[PropertySymbol.window].DOMException(
 				'The animation was canceled.',
 				DOMExceptionNameEnum.abortError
 			)
 		);
+		finished.catch(() => {});
 		this.dispatchEvent(new this[PropertySymbol.window].Event('cancel'));
 	}
 

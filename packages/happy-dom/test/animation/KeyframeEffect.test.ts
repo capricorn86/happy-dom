@@ -64,8 +64,35 @@ describe('KeyframeEffect', () => {
 			});
 		});
 
+		it('Accepts Infinity as duration.', () => {
+			const effect = new window.KeyframeEffect(element, [], {
+				duration: Infinity,
+				fill: 'forwards'
+			});
+			expect(effect.getTiming().duration).toBe(Infinity);
+			expect(effect.getComputedTiming()).toMatchObject({
+				activeDuration: Infinity,
+				endTime: Infinity
+			});
+
+			const numericEffect = new window.KeyframeEffect(element, [], Infinity);
+			expect(numericEffect.getTiming().duration).toBe(Infinity);
+		});
+
 		it('Throws for invalid timing and keyframe offsets.', () => {
 			expect(() => new window.KeyframeEffect(element, [], { duration: -1 })).toThrow(
+				window.TypeError
+			);
+			expect(() => new window.KeyframeEffect(element, [], { duration: -Infinity })).toThrow(
+				window.TypeError
+			);
+			expect(() => new window.KeyframeEffect(element, [], { duration: NaN })).toThrow(
+				window.TypeError
+			);
+			expect(() => new window.KeyframeEffect(element, [], { iterations: -1 })).toThrow(
+				window.TypeError
+			);
+			expect(() => new window.KeyframeEffect(element, [], { iterations: NaN })).toThrow(
 				window.TypeError
 			);
 			expect(
@@ -193,6 +220,25 @@ describe('KeyframeEffect', () => {
 				endTime: 330,
 				localTime: null,
 				progress: null
+			});
+		});
+		it('Returns zero activeDuration when duration or iterations is zero with Infinity.', () => {
+			const zeroIterationsEffect = new window.KeyframeEffect(element, [], {
+				duration: Infinity,
+				iterations: 0
+			});
+			expect(zeroIterationsEffect.getComputedTiming()).toMatchObject({
+				activeDuration: 0,
+				endTime: 0
+			});
+
+			const zeroDurationEffect = new window.KeyframeEffect(element, [], {
+				duration: 0,
+				iterations: Infinity
+			});
+			expect(zeroDurationEffect.getComputedTiming()).toMatchObject({
+				activeDuration: 0,
+				endTime: 0
 			});
 		});
 	});

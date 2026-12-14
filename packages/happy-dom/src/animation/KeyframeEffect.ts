@@ -107,7 +107,8 @@ export default class KeyframeEffect {
 	 */
 	public getComputedTiming(): IComputedEffectTiming {
 		const duration = this.#timing.duration === 'auto' ? 0 : this.#timing.duration;
-		const activeDuration = duration * this.#timing.iterations;
+		const activeDuration =
+			duration === 0 || this.#timing.iterations === 0 ? 0 : duration * this.#timing.iterations;
 		return {
 			...this.#timing,
 			activeDuration,
@@ -153,7 +154,11 @@ export default class KeyframeEffect {
 		const timing = typeof options === 'number' ? { duration: options } : options;
 		const duration = timing.duration ?? 'auto';
 		const iterations = timing.iterations ?? 1;
-		if ((duration !== 'auto' && (!Number.isFinite(duration) || duration < 0)) || iterations < 0) {
+		if (
+			(duration !== 'auto' && (Number.isNaN(duration) || duration < 0)) ||
+			Number.isNaN(iterations) ||
+			iterations < 0
+		) {
 			throw new this[PropertySymbol.window].TypeError('Invalid animation timing options.');
 		}
 		return {
