@@ -59,6 +59,12 @@ And much more..
     <a href="https://frontendmasters.com/"><img alt="Canonical" width="50px" src="https://avatars.githubusercontent.com/u/5613852?s=200&v=4"></a>
 </p>
 
+<p align="center"><b>Backers</b></p>
+
+<p align="center">
+    <a href="https://github.com/gairal"><img alt="gairal" width="40px" src="https://avatars.githubusercontent.com/u/3736928?s=200&v=4"></a>
+</p>
+
 ## Contributing
 
 See [Contributing Guide](https://github.com/capricorn86/happy-dom/blob/master/CONTRIBUTING.md).
