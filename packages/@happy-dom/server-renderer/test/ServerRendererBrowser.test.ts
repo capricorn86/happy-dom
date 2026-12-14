@@ -341,7 +341,10 @@ The page may contain scripts with timer loops that prevent it from completing. Y
 						suppressInsecureJavaScriptEnvironmentWarning: true
 					},
 					render: {
-						timeout: 100
+						// The navigation task should have ended before the debug trace is
+						// recorded, leaving only the looping timer. A longer timeout keeps
+						// the trace deterministic when CI runners are under load.
+						timeout: 2000
 					},
 					debug: true
 				})

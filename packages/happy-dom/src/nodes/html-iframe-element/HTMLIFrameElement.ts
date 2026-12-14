@@ -9,7 +9,6 @@ import DOMTokenList from '../../dom/DOMTokenList.js';
 import type Attr from '../attr/Attr.js';
 import BrowserFrameFactory from '../../browser/utilities/BrowserFrameFactory.js';
 import BrowserFrameURL from '../../browser/utilities/BrowserFrameURL.js';
-import DOMExceptionNameEnum from '../../exception/DOMExceptionNameEnum.js';
 import type { TRequestReferrerPolicy } from '../../fetch/types/TRequestReferrerPolicy.js';
 import WindowBrowserContext from '../../window/WindowBrowserContext.js';
 import ElementEventAttributeUtility from '../element/ElementEventAttributeUtility.js';
@@ -415,12 +414,12 @@ export default class HTMLIFrameElement extends HTMLElement {
 			browserFrame.page.context.browser.settings.disableIframePageLoading ||
 			!browserFrame.page.context.browser.settings.enableIframePageLoading
 		) {
-			const error = new window.DOMException(
-				`Failed to load iframe page "${targetURL.href}". Iframe page loading is disabled.`,
-				DOMExceptionNameEnum.notSupportedError
-			);
-			browserFrame.page.console.error(error);
-			this.dispatchEvent(new Event('error'));
+			// Provide a blank window without loading the page, as a browser does for a new iframe.
+			this.#iframe = this.#iframe ?? BrowserFrameFactory.createChildFrame(browserFrame);
+			this.#contentWindowContainer.window = this.#iframe.window;
+
+			this.#iframe.window[PropertySymbol.top] = browserFrame.window.top;
+			this.#iframe.window[PropertySymbol.parent] = browserFrame.window;
 			return;
 		}
 
