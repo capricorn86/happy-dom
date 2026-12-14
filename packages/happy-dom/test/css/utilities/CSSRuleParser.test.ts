@@ -553,5 +553,27 @@ describe('CSSRuleParser', () => {
 			expect(cssRules.length).toBe(1);
 			expect((<CSSKeyframesRule>cssRules[0]).cssText).toBe('@keyframes keyframes1 { \n}');
 		});
+
+		it('Parses rules and applies computed styles for multiline functional pseudo-class selectors.', () => {
+			const document = window.document;
+			document.body.innerHTML = '<div><p class="note">text</p></div>';
+			const note = document.querySelector('p')!;
+
+			for (const css of [
+				'p:where(\n  .note\n) { color: red; }',
+				'p:is(\r\n  .note\r\n) { color: red; }',
+				'p:not(\n  .other\n) { color: red; }',
+				'div:has(\n  .note\n) p { color: red; }',
+				'p:nth-child(\n1) { color: red; }',
+				'@media screen { p:where(\n  .note\n) { color: red; } }'
+			]) {
+				const style = document.createElement('style');
+				style.textContent = css;
+				document.head.append(style);
+				expect(style.sheet!.cssRules.length).toBe(1);
+				expect(window.getComputedStyle(note).color).toBe('red');
+				style.remove();
+			}
+		});
 	});
 });
