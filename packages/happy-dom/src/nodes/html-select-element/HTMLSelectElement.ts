@@ -749,13 +749,15 @@ export default class HTMLSelectElement extends HTMLElement {
 					break;
 				}
 			}
-		} else if (selected.length >= 2) {
-			this[PropertySymbol.selectedIndex] = -1;
+		} else if (selected.length) {
+			// The last selected option in tree order wins
+			const lastSelected = selected[selected.length - 1];
 
 			for (let i = 0, max = options.length; i < max; i++) {
-				(<HTMLOptionElement>options[i])[PropertySymbol.selectedness] = i === selected.length - 1;
+				const option = <HTMLOptionElement>options[i];
+				option[PropertySymbol.selectedness] = option === lastSelected;
 
-				if (i === selected.length - 1) {
+				if (option === lastSelected) {
 					this[PropertySymbol.selectedIndex] = i;
 				}
 			}
