@@ -7,6 +7,12 @@ Development guidelines are in [CONTRIBUTING.md](./CONTRIBUTING.md). Make sure to
 - [Pull Request Guidelines](./CONTRIBUTING.md#pull-request-guidelines).
 - [AI Contributions](./CONTRIBUTING.md#ai-contributions).
 
+## Generated code reference
+
+For unfamiliar or cross-module work in the main Happy DOM package, run `npm run docs:generate` from the repository root. Start at `packages/happy-dom/docs/generated/README.md` and open only the relevant module or class pages.
+
+The reference covers public APIs, exports from internal modules, and private class members. File-local declarations that are not exported may be missing. TypeDoc may report warnings about existing JSDoc or unexported types even when generation succeeds. Use the local `Defined in` source path and line to inspect code; generated GitHub links may point to a different revision than the current working tree. Verify behavior in the current source and tests. The generated Markdown is local and should not be committed.
+
 ## Tests
 
 Avoid `it.each` in tests if possible, as it tends to degrade readability. Write individual tests with descriptive names instead, and extract shared setup into a helper function if needed.
