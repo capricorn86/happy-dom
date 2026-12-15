@@ -1214,6 +1214,25 @@ describe('Document', () => {
 			expect(element instanceof HTMLElement).toBe(true);
 		});
 
+		it('Keeps the case and uses a null namespace in XML documents.', () => {
+			const xmlDocument = new window.DOMParser().parseFromString('<root/>', 'text/xml');
+			const element = xmlDocument.createElement('myNode');
+			expect(element.tagName).toBe('myNode');
+			expect(element.localName).toBe('myNode');
+			expect(element.namespaceURI).toBe(null);
+			expect(element instanceof HTMLElement).toBe(false);
+		});
+
+		it('Keeps the case and uses the HTML namespace in XHTML documents.', () => {
+			const xhtmlDocument = new window.DOMParser().parseFromString(
+				'<html xmlns="http://www.w3.org/1999/xhtml"></html>',
+				'application/xhtml+xml'
+			);
+			const element = xhtmlDocument.createElement('myNode');
+			expect(element.localName).toBe('myNode');
+			expect(element.namespaceURI).toBe(NamespaceURI.html);
+		});
+
 		it('Creates an HTMLUnknownElement if not a custom element and is not matching any known tag.', () => {
 			const element = document.createElement('unknown');
 			expect(element instanceof HTMLUnknownElement).toBe(true);

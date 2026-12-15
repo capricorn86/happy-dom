@@ -1853,10 +1853,22 @@ export default class Document extends Node {
 	 * @returns Element.
 	 */
 	public createElement(qualifiedName: string, options?: { is?: string }): HTMLElement {
+		const contentType = this[PropertySymbol.contentType];
+
+		if (contentType === 'text/html') {
+			return <HTMLElement>(
+				this.createElementNS(
+					NamespaceURI.html,
+					StringUtility.asciiLowerCase(String(qualifiedName)),
+					options
+				)
+			);
+		}
+
 		return <HTMLElement>(
 			this.createElementNS(
-				NamespaceURI.html,
-				StringUtility.asciiLowerCase(String(qualifiedName)),
+				contentType === 'application/xhtml+xml' ? NamespaceURI.html : null,
+				String(qualifiedName),
 				options
 			)
 		);
