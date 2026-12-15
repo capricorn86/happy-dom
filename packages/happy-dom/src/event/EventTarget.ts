@@ -378,7 +378,7 @@ export default class EventTarget {
 					) {
 						let result: any;
 						try {
-							result = eventListener(event);
+							result = eventListener.call(this, event);
 						} catch (error) {
 							window[PropertySymbol.dispatchError](<Error>error);
 						}
@@ -387,7 +387,7 @@ export default class EventTarget {
 							result.catch((error) => window[PropertySymbol.dispatchError](error));
 						}
 					} else {
-						eventListener(event);
+						eventListener.call(this, event);
 					}
 				}
 			}

@@ -365,5 +365,57 @@ describe('EventTarget', () => {
 
 			expect(called).toBe(true);
 		});
+
+		it('Calls on* handlers with the current target as "this" (issue #2658).', () => {
+			const button = window.document.createElement('button');
+			const animation = window.document
+				.createElement('div')
+				.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 100 });
+			const mediaQueryList = window.matchMedia('(min-width: 100px)');
+			const receivers: unknown[] = [];
+
+			button.onclick = function (this: unknown) {
+				receivers.push(this);
+			};
+			animation.onfinish = function (this: unknown) {
+				receivers.push(this);
+			};
+			mediaQueryList.onchange = function (this: unknown) {
+				receivers.push(this);
+			};
+
+			button.click();
+			animation.finish();
+			mediaQueryList.dispatchEvent(new Event('change'));
+
+			expect(receivers).toEqual([button, animation, mediaQueryList]);
+		});
+
+		it('Calls on* handlers with the current target as "this" when error capturing is disabled (issue #2658).', () => {
+			window.happyDOM.settings.errorCapture = BrowserErrorCaptureEnum.disabled;
+			const button = window.document.createElement('button');
+			const receivers: unknown[] = [];
+
+			button.onclick = function (this: unknown) {
+				receivers.push(this);
+			};
+			button.click();
+
+			expect(receivers).toEqual([button]);
+		});
+
+		it('Calls an on* handler on the element it is set on while the event bubbles (issue #2658).', () => {
+			const parent = window.document.createElement('div');
+			const button = window.document.createElement('button');
+			const receivers: unknown[] = [];
+
+			parent.appendChild(button);
+			parent.onclick = function (this: unknown) {
+				receivers.push(this);
+			};
+			button.click();
+
+			expect(receivers).toEqual([parent]);
+		});
 	});
 });
