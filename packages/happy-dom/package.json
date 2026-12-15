@@ -28,6 +28,7 @@
 		"compile:build-public-suffix-list": "node ./bin/build-public-suffix-list.cjs",
 		"compile:build-version-file": "node ./bin/build-version-file.cjs",
 		"compile:build-css-properties": "node ./bin/build-css-properties.cjs",
+		"docs:generate": "typedoc",
 		"watch": "tsc -w --preserveWatchOutput",
 		"test": "vitest run",
 		"test:ui": "vitest --ui",

@@ -7,3 +7,5 @@ npm-shrinkwrap.json
 vitest.config.ts
 tsconfig.json
 .gitignore
+typedoc.json
+docs
