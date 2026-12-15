@@ -28,6 +28,12 @@ describe('CSSStyleSheet', () => {
 			expect(cssStyleSheet.insertRule('span { background-color: green }')).toBe(1);
 		});
 
+		it('Inserts a rule whose selector contains line breaks inside functional pseudo-classes.', () => {
+			expect(cssStyleSheet.insertRule('p:where(\n  .note\n) { color: red; }')).toBe(0);
+			expect(cssStyleSheet.insertRule('div:has(\r\n  .note\r\n) { color: blue; }')).toBe(1);
+			expect(cssStyleSheet.cssRules.length).toBe(2);
+		});
+
 		it('Throws an error when there are 0 arguments.', () => {
 			expect(() => {
 				// @ts-expect-error

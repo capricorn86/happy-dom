@@ -1054,6 +1054,28 @@ describe('QuerySelector', () => {
 			expect(elements[1]).toBe(container.children[2]);
 		});
 
+		it('Matches functional pseudo-classes containing line breaks in querySelectorAll(), querySelector(), matches(), and closest().', () => {
+			document.body.innerHTML =
+				'<section class="card"><div class="wrap"><p class="note">first</p><p class="other">second</p></div></section>';
+			const section = document.querySelector('section')!;
+			const div = document.querySelector('div')!;
+			const note = document.querySelector('p.note')!;
+
+			expect(Array.from(document.querySelectorAll('p:where(\n  .note\n)'))).toEqual([note]);
+			expect(Array.from(document.querySelectorAll('p:is(\r\n  .note,\r\n  .missing\r\n)'))).toEqual(
+				[note]
+			);
+			expect(document.querySelector('p:not(\n  .other\n)')).toBe(note);
+			expect(note.matches('p:where(\n  .note\n)')).toBe(true);
+			expect(note.matches('p:is(\r\n  .note\r\n)')).toBe(true);
+			expect(note.matches('p:not(\n  .other\n)')).toBe(true);
+			expect(div.matches('div:has(\n  .note\n)')).toBe(true);
+			expect(note.matches('p:nth-child(\n  2n +\n  1\n)')).toBe(true);
+			expect(note.matches('p:nth-child(\n  odd\n  of\n  .note\n)')).toBe(true);
+			expect(note.closest('section:has(\n  p.note\n)')).toBe(section);
+			expect(() => note.matches('p:where(\n  .note')).toThrow();
+		});
+
 		it('Returns all elements matching the selector "[q\\:shadowroot]" with escaped colon', () => {
 			const container = document.createElement('div');
 			// Create element with attribute name containing colon
