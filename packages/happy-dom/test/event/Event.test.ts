@@ -353,5 +353,122 @@ describe('Event', () => {
 			expect((<EventTarget[]>(<unknown>composedPath))[3] === document).toBe(true);
 			expect((<EventTarget[]>(<unknown>composedPath))[4] === window).toBe(true);
 		});
+
+		it('Returns the same composed path during the dispatch, even if the event target is removed by a listener.', () => {
+			// See https://github.com/capricorn86/happy-dom/issues/2645
+			const div = document.createElement('div');
+			const span = document.createElement('span');
+			const paths: EventTarget[][] = [];
+
+			div.appendChild(span);
+			document.body.appendChild(div);
+
+			span.addEventListener('click', (event: Event) => {
+				paths.push(event.composedPath());
+				span.remove();
+				paths.push(event.composedPath());
+			});
+
+			document.body.addEventListener('click', (event: Event) => {
+				paths.push(event.composedPath());
+			});
+
+			span.dispatchEvent(
+				new Event('click', {
+					bubbles: true
+				})
+			);
+
+			expect(paths.length).toBe(3);
+
+			// The path is the same before and after the event target has been removed
+			for (const path of paths) {
+				expect(path.length).toBe(6);
+				expect(path[0] === span).toBe(true);
+				expect(path[1] === div).toBe(true);
+				expect(path[2] === document.body).toBe(true);
+				expect(path[3] === document.documentElement).toBe(true);
+				expect(path[4] === document).toBe(true);
+				expect(path[5] === window).toBe(true);
+			}
+		});
+
+		it('Returns the same composed path during the dispatch, even if an ancestor of the event target is removed by a listener.', () => {
+			// See https://github.com/capricorn86/happy-dom/issues/2645
+			const div = document.createElement('div');
+			const span = document.createElement('span');
+			const paths: EventTarget[][] = [];
+
+			div.appendChild(span);
+			document.body.appendChild(div);
+
+			document.body.addEventListener(
+				'click',
+				() => {
+					// A capturing listener removes an ancestor of the event target before the event has reached it
+					div.remove();
+				},
+				true
+			);
+
+			span.addEventListener('click', (event: Event) => {
+				paths.push(event.composedPath());
+			});
+
+			document.body.addEventListener('click', (event: Event) => {
+				paths.push(event.composedPath());
+			});
+
+			span.dispatchEvent(
+				new Event('click', {
+					bubbles: true
+				})
+			);
+
+			expect(paths.length).toBe(2);
+
+			for (const path of paths) {
+				expect(path.length).toBe(6);
+				expect(path[0] === span).toBe(true);
+				expect(path[1] === div).toBe(true);
+				expect(path[2] === document.body).toBe(true);
+				expect(path[3] === document.documentElement).toBe(true);
+				expect(path[4] === document).toBe(true);
+				expect(path[5] === window).toBe(true);
+			}
+		});
+
+		it('Returns a new composed path when the event is dispatched again.', () => {
+			// See https://github.com/capricorn86/happy-dom/issues/2645
+			const div = document.createElement('div');
+			const span1 = document.createElement('span');
+			const span2 = document.createElement('span');
+			const paths: EventTarget[][] = [];
+
+			div.appendChild(span1);
+			div.appendChild(span2);
+			document.body.appendChild(div);
+
+			const event = new Event('click', {
+				bubbles: true
+			});
+
+			div.addEventListener('click', () => {
+				paths.push(event.composedPath());
+			});
+
+			span1.dispatchEvent(event);
+			span2.dispatchEvent(event);
+
+			expect(paths.length).toBe(2);
+
+			expect(paths[0].length).toBe(6);
+			expect(paths[0][0] === span1).toBe(true);
+			expect(paths[0][1] === div).toBe(true);
+
+			expect(paths[1].length).toBe(6);
+			expect(paths[1][0] === span2).toBe(true);
+			expect(paths[1][1] === div).toBe(true);
+		});
 	});
 });

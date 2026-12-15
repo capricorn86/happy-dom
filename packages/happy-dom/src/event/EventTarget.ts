@@ -154,6 +154,10 @@ export default class EventTarget {
 			event[PropertySymbol.dispatching] = true;
 			event[PropertySymbol.target] = (<any>this)[PropertySymbol.proxy] || this;
 
+			// The composed path is stored when the dispatch begins, as the path must not change during the dispatch (e.g. if a listener removes the event target from the document).
+			// It is cleared here, as the same event may have been dispatched before.
+			event[PropertySymbol.composedPath] = null;
+
 			this.#goThroughDispatchEventPhases(event);
 
 			event[PropertySymbol.dispatching] = false;
@@ -210,7 +214,8 @@ export default class EventTarget {
 	 * @param event Event.
 	 */
 	#goThroughDispatchEventPhases(event: Event): void {
-		const composedPath = event.composedPath();
+		// The composed path must be a snapshot of the path as it was when the dispatch began, as it must not change during the dispatch (e.g. if a listener removes the event target from the document).
+		const composedPath = (event[PropertySymbol.composedPath] = event.composedPath());
 
 		// Capturing phase
 		event[PropertySymbol.eventPhase] = EventPhaseEnum.capturing;
