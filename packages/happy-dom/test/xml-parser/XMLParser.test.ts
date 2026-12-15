@@ -648,6 +648,42 @@ part2" data-testid="button"
 			expect(new XMLSerializer().serializeToString(result)).toBe(`<span>1 &gt; 0</span>`);
 		});
 
+		it('Creates a single text node for text containing ">", "/>" and "-->".', () => {
+			const result = new XMLParser(window).parse(`<span>a > b /> c --> d &amp; e</span>`);
+			const span = result.children[0];
+
+			expect(span.childNodes.length).toBe(1);
+			expect(span.childNodes[0].textContent).toBe('a > b /> c --> d & e');
+		});
+
+		it('Parses XML with attributes with value containing "-->".', () => {
+			const result = new XMLParser(window).parse(
+				'<root><component disabled="index --> 1" data-testid="button"/></root>'
+			);
+
+			expect(new XMLSerializer().serializeToString(result)).toBe(
+				'<root><component disabled="index --&gt; 1" data-testid="button"/></root>'
+			);
+		});
+
+		it('Reports extra content for text with ">" after the document element.', () => {
+			for (const xml of ['<r/> >', '><r/>', '<r/> --> ', '<r/> /> x']) {
+				const result = new XMLParser(window).parse(xml);
+				expect(new XMLSerializer().serializeToString(result), xml).toContain(
+					'Extra content at the end of the document'
+				);
+			}
+		});
+
+		it('Rejects malformed attributes containing "-->".', () => {
+			for (const xml of ['<r -->', '<r a="1" -->', '<r a="1"-->', '<r a-->x</r>']) {
+				const result = new XMLParser(window).parse(xml);
+				const serialized = new XMLSerializer().serializeToString(result);
+				expect(serialized, xml).toContain('<parsererror');
+				expect(serialized, xml).toContain('error parsing attribute name');
+			}
+		});
+
 		it('Parses HTML with end ">" on a new line.', () => {
 			const result = new XMLParser(window).parse(
 				`

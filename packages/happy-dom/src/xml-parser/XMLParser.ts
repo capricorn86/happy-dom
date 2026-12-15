@@ -104,6 +104,7 @@ export default class XMLParser {
 	private currentNode: Node | null = null;
 	private readState: MarkupReadStateEnum = MarkupReadStateEnum.any;
 	private errorMessage: string | null = null;
+	private isArrowRewind = false;
 
 	/**
 	 * Constructor.
@@ -139,14 +140,23 @@ export default class XMLParser {
 		xml = String(xml);
 
 		while ((match = this.markupRegExp.exec(xml))) {
+			// True when this match is the ">" of a "-->" that was rewound.
+			const isAfterArrowRewind = this.isArrowRewind;
+			this.isArrowRewind = false;
+
 			switch (this.readState) {
 				case MarkupReadStateEnum.any:
 					if (
 						match.index !== this.lastIndex &&
-						(match[1] || match[2] || match[3] || match[4] || match[5] !== undefined || match[6])
+						(match[1] || match[2] || match[3] || match[5] !== undefined || match[6])
 					) {
 						// Plain text between tags.
 						this.parsePlainText(xml.substring(this.lastIndex, match.index));
+
+						// An error in the text (e.g. extra content) must not be overwritten by the markup that follows.
+						if ((<MarkupReadStateEnum>this.readState) === MarkupReadStateEnum.error) {
+							continue;
+						}
 					}
 
 					if (match[1]) {
@@ -175,12 +185,20 @@ export default class XMLParser {
 						this.startTagIndex = this.markupRegExp.lastIndex;
 						this.readState = MarkupReadStateEnum.processingInstruction;
 					} else {
-						// Plain text between tags, including the matched tag as it is not a valid start or end tag.
-						this.parsePlainText(xml.substring(this.lastIndex, this.markupRegExp.lastIndex));
+						// "-->", "/>" or ">" outside of a tag is plain text.
+						// It is not flushed here, so that it ends up in the same text node as the surrounding text.
+						continue;
 					}
 
 					break;
 				case MarkupReadStateEnum.startTag:
+					// "-->" can be part of an attribute value (e.g. 'a="-->"'), so matching continues from the ">".
+					if (match[4]) {
+						this.markupRegExp.lastIndex = match.index + 2;
+						this.isArrowRewind = true;
+						continue;
+					}
+
 					// End of start tag
 
 					// match[7] is matching "/>" (e.g. "<img/>").
@@ -192,7 +210,7 @@ export default class XMLParser {
 						);
 						const isSelfClosed = !!match[7];
 
-						this.parseEndOfStartTag(attributeString, isSelfClosed);
+						this.parseEndOfStartTag(attributeString, isSelfClosed, isAfterArrowRewind);
 					} else {
 						this.errorMessage =
 							match[2] && this.lastIndex !== this.startTagIndex
@@ -252,6 +270,11 @@ export default class XMLParser {
 		// Plain text after tags.
 		if (this.lastIndex !== xml.length && this.currentNode) {
 			this.parsePlainText(xml.substring(this.lastIndex));
+
+			if ((<MarkupReadStateEnum>this.readState) === MarkupReadStateEnum.error) {
+				this.parseError(xml.slice(0, this.errorIndex), this.errorMessage);
+				return this.rootNode;
+			}
 		}
 
 		// Missing end tag.
@@ -451,8 +474,13 @@ export default class XMLParser {
 	 *
 	 * @param attributeString Attribute string.
 	 * @param isSelfClosed Is self closed.
+	 * @param isAfterArrowRewind True when the tag was ended by the ">" of a "-->" outside of an attribute value.
 	 */
-	private parseEndOfStartTag(attributeString: string, isSelfClosed: boolean): void {
+	private parseEndOfStartTag(
+		attributeString: string,
+		isSelfClosed: boolean,
+		isAfterArrowRewind = false
+	): void {
 		const namespacePrefix = this.namespacePrefixStack![this.namespacePrefixStack!.length - 1];
 
 		if (attributeString) {
@@ -579,7 +607,11 @@ export default class XMLParser {
 
 			if (attributeStringEnd.length) {
 				const match = attributeStringEnd.match(ATTRIBUTE_WITHOUT_VALUE_REGEXP);
-				if (match) {
+				if (isAfterArrowRewind) {
+					// "-->" outside of an attribute value is not a valid end of a start tag (same error as before the rewind was introduced).
+					this.errorMessage = 'error parsing attribute name\n';
+					this.errorIndex = this.markupRegExp!.lastIndex - 3;
+				} else if (match) {
 					this.errorMessage = `Specification mandates value for attribute ${match[1]}\n`;
 					this.errorIndex = this.markupRegExp!.lastIndex - 2;
 				} else {
