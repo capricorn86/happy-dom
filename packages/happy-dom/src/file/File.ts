@@ -13,6 +13,15 @@ export default class File extends Blob {
 	public readonly name: string;
 
 	/**
+	 * Returns `Symbol.toStringTag`.
+	 *
+	 * @returns `Symbol.toStringTag`.
+	 */
+	public override get [Symbol.toStringTag](): string {
+		return 'File';
+	}
+
+	/**
 	 * Constructor.
 	 *
 	 * @param bits File bits.

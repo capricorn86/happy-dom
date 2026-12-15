@@ -54,6 +54,15 @@ export default class Blob {
 	}
 
 	/**
+	 * Returns `Symbol.toStringTag`.
+	 *
+	 * @returns `Symbol.toStringTag`.
+	 */
+	public get [Symbol.toStringTag](): string {
+		return 'Blob';
+	}
+
+	/**
 	 * Returns size.
 	 *
 	 * @returns Size.
