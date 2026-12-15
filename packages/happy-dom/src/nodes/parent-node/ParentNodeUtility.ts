@@ -117,7 +117,7 @@ export default class ParentNodeUtility {
 					elements.push(<T>element);
 				}
 
-				element[PropertySymbol.affectsCache].push(cachedResult);
+				element[PropertySymbol.addAffectsCache](cachedResult);
 
 				for (const foundElement of find(<Element>element, cachedResult)) {
 					elements.push(foundElement);
@@ -185,7 +185,7 @@ export default class ParentNodeUtility {
 					elements.push(<Element>element);
 				}
 
-				element[PropertySymbol.affectsCache].push(cachedResult);
+				element[PropertySymbol.addAffectsCache](cachedResult);
 
 				for (const foundElement of find(<Element>element, cachedResult)) {
 					elements.push(foundElement);
@@ -237,7 +237,7 @@ export default class ParentNodeUtility {
 			cachedResult: ICachedResult
 		): Element | null => {
 			for (const element of (<DocumentFragment>parent)[PropertySymbol.elementArray]) {
-				element[PropertySymbol.affectsCache].push(cachedResult);
+				element[PropertySymbol.addAffectsCache](cachedResult);
 
 				if (element[PropertySymbol.tagName] === upperTagName) {
 					return <Element>element;
@@ -297,7 +297,7 @@ export default class ParentNodeUtility {
 			cachedResult: ICachedResult
 		): Element | null => {
 			for (const element of (<DocumentFragment>parent)[PropertySymbol.elementArray]) {
-				element[PropertySymbol.affectsCache].push(cachedResult);
+				element[PropertySymbol.addAffectsCache](cachedResult);
 
 				if (element.getAttribute('id') === id) {
 					return <Element>element;

@@ -286,9 +286,9 @@ export default class CSSComputedStyle {
 				// All parents of current element affects cache
 				for (let a = 0; a < i; a++) {
 					const previousParent = parentElements[a];
-					previousParent.element![PropertySymbol.affectsCache].push(cachedResult);
+					previousParent.element![PropertySymbol.addAffectsCache](cachedResult);
 					if ((<Element>previousParent.element)?.shadowRoot) {
-						(<Element>previousParent!.element).shadowRoot![PropertySymbol.affectsCache].push(
+						(<Element>previousParent!.element).shadowRoot![PropertySymbol.addAffectsCache](
 							cachedResult
 						);
 					}
