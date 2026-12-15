@@ -114,7 +114,7 @@ export default class XMLParser {
 		this.window = window;
 	}
 	/**
-	 * Parses XML and returns an XML document containing nodes found.
+	 * Parses XML into a document without a browsing context.
 	 *
 	 * @param xml XML string.
 	 * @returns XML document.
@@ -133,8 +133,6 @@ export default class XMLParser {
 		this.markupRegExp = new RegExp(MARKUP_REGEXP, 'gm');
 		this.lastIndex = 0;
 		let match: RegExpExecArray | null;
-
-		this.rootNode[PropertySymbol.defaultView] = this.window;
 
 		xml = String(xml);
 

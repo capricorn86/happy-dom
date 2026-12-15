@@ -28,6 +28,14 @@ describe('DOMParser', () => {
 	});
 
 	describe('parseFromString()', () => {
+		it.each(['text/html', 'text/xml', 'application/xml', 'application/xhtml+xml', 'image/svg+xml'])(
+			'Returns null as the default view for "%s".',
+			(mimeType) => {
+				const newDocument = domParser.parseFromString('<root></root>', mimeType);
+				expect(newDocument.defaultView).toBeNull();
+			}
+		);
+
 		it('Parses HTML of a page and returns a new document.', () => {
 			const newDocument = domParser.parseFromString(DOMParserHTML, 'text/html');
 			expect(new HTMLSerializer().serializeToString(newDocument).replace(/[\s]/gm, '')).toBe(
@@ -197,7 +205,7 @@ describe('DOMParser', () => {
 				'application/xml'
 			);
 
-			expect(newDocument.defaultView).toBe(window);
+			expect(newDocument.defaultView).toBeNull();
 
 			expect(new XMLSerializer().serializeToString(newDocument))
 				.toBe(`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE start SYSTEM "http://xml.start.com/pub/start.dtd"><start>
@@ -267,7 +275,7 @@ describe('DOMParser', () => {
 			);
 
 			expect(newDocument.isConnected).toBe(true);
-			expect(newDocument.defaultView).toBe(window);
+			expect(newDocument.defaultView).toBeNull();
 
 			const customElement = <CustomElement>newDocument.querySelector('custom-element');
 
