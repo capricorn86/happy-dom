@@ -1045,6 +1045,28 @@ part2" data-testid="button"
 </div><h3>Below is a rendering of the page up to the first error.</h3></parsererror></div>`);
 		});
 
+		it('Outputs error for an unescaped "&" in text.', () => {
+			const result = new XMLParser(window).parse('<root>foo & bar</root>');
+
+			expect(new XMLSerializer().serializeToString(result))
+				.toBe(`<root><parsererror xmlns="http://www.w3.org/1999/xhtml" style="display: block; white-space: pre; border: 2px solid #c77; padding: 0 1em 0 1em; margin: 1em; background-color: #fdd; color: black"><h3>This page contains the following errors:</h3><div style="font-family:monospace;font-size:12px">error on line 1 at column 12: xmlParseEntityRef: no name
+</div><h3>Below is a rendering of the page up to the first error.</h3></parsererror></root>`);
+		});
+
+		it('Outputs error for an unescaped "<" in text.', () => {
+			const result = new XMLParser(window).parse('<root>foo &amp; bar < baz</root>');
+
+			expect(new XMLSerializer().serializeToString(result))
+				.toBe(`<root><parsererror xmlns="http://www.w3.org/1999/xhtml" style="display: block; white-space: pre; border: 2px solid #c77; padding: 0 1em 0 1em; margin: 1em; background-color: #fdd; color: black"><h3>This page contains the following errors:</h3><div style="font-family:monospace;font-size:12px">error on line 1 at column 22: StartTag: invalid element name
+</div><h3>Below is a rendering of the page up to the first error.</h3></parsererror></root>`);
+		});
+
+		it('Accepts entity and character references in text.', () => {
+			const result = new XMLParser(window).parse('<root>a &amp; b &lt; c &#38; d &#x26; e</root>');
+
+			expect(result.documentElement.textContent).toBe('a & b < c & d & e');
+		});
+
 		it('Handles XML in #282', () => {
 			const result = new XMLParser(window).parse(
 				`<?xml version="1.0" encoding="UTF-8"?>

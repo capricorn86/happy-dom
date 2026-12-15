@@ -58,6 +58,11 @@ const DOCUMENT_TYPE_ATTRIBUTE_REGEXP = /"([^"]+)"/gm;
 const SPACE_REGEXP = /\s+/;
 
 /**
+ * Unescaped "<" or "&" that does not start an entity or character reference.
+ */
+const UNESCAPED_TEXT_REGEXP = /<|&(?![a-zA-Z_:][\w.:-]*;|#[0-9]+;|#x[0-9a-fA-F]+;)/;
+
+/**
  * New line RegExp.
  */
 const NEW_LINE_REGEXP = /\n/g;
@@ -281,6 +286,12 @@ export default class XMLParser {
 				this.errorIndex = this.lastIndex;
 				this.readState = MarkupReadStateEnum.error;
 			}
+		} else if (UNESCAPED_TEXT_REGEXP.test(text)) {
+			const index = text.search(UNESCAPED_TEXT_REGEXP);
+			this.errorMessage =
+				text[index] === '<' ? 'StartTag: invalid element name\n' : 'xmlParseEntityRef: no name\n';
+			this.errorIndex = this.lastIndex + index + 1;
+			this.readState = MarkupReadStateEnum.error;
 		} else if (text.includes('&nbsp;')) {
 			this.errorMessage = `Entity 'nbsp' not defined\n`;
 			this.errorIndex = this.lastIndex + text.indexOf('&nbsp;') + 6;
