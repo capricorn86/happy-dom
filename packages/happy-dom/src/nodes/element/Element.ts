@@ -1592,6 +1592,10 @@ export default class Element
 			this[PropertySymbol.addIdentifierToWindow](attribute[PropertySymbol.value]);
 		}
 
+		if (this.shouldClearInheritedSelectorCache(attribute[PropertySymbol.name])) {
+			this.clearInheritedSelectorCache(this);
+		}
+
 		this[PropertySymbol.reportMutation](
 			new MutationRecord({
 				type: MutationTypeEnum.attributes,
@@ -1628,6 +1632,10 @@ export default class Element
 
 		if (removedAttribute[PropertySymbol.name] === 'id' && this[PropertySymbol.isConnected]) {
 			this[PropertySymbol.removeIdentifierFromWindow](removedAttribute[PropertySymbol.value]);
+		}
+
+		if (this.shouldClearInheritedSelectorCache(removedAttribute[PropertySymbol.name])) {
+			this.clearInheritedSelectorCache(this);
 		}
 
 		this[PropertySymbol.reportMutation](
@@ -1837,6 +1845,49 @@ export default class Element
 			if (slot) {
 				slot.dispatchEvent(new Event('slotchange', { bubbles: true }));
 			}
+		}
+	}
+
+	/**
+	 * Returns true when mutating the named attribute can affect descendant/document selector caches.
+	 *
+	 * @param attributeName Attribute name.
+	 * @returns True when inherited selector caches should be cleared.
+	 */
+	private shouldClearInheritedSelectorCache(attributeName: string | null): boolean {
+		return (
+			attributeName === 'disabled' ||
+			attributeName === 'lang' ||
+			attributeName === 'xml:lang' ||
+			((attributeName === 'content' || attributeName === 'http-equiv') &&
+				this[PropertySymbol.tagName] === 'META')
+		);
+	}
+
+	/**
+	 * Clears selector caches on the document and subtree descendants when inherited state changes.
+	 *
+	 * @param root Root element.
+	 */
+	private clearInheritedSelectorCache(root: Element): void {
+		if (root[PropertySymbol.ownerDocument]) {
+			root[PropertySymbol.ownerDocument][PropertySymbol.clearCache]();
+		}
+		for (const child of root[PropertySymbol.elementArray]) {
+			child[PropertySymbol.clearCache]();
+			this.clearInheritedSelectorCacheDescendant(child);
+		}
+	}
+
+	/**
+	 * Clears selector caches on nested descendants without re-clearing the document.
+	 *
+	 * @param element Element node.
+	 */
+	private clearInheritedSelectorCacheDescendant(element: Element): void {
+		for (const child of element[PropertySymbol.elementArray]) {
+			child[PropertySymbol.clearCache]();
+			this.clearInheritedSelectorCacheDescendant(child);
 		}
 	}
 }

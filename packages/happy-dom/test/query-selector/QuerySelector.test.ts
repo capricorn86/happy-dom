@@ -1009,6 +1009,95 @@ describe('QuerySelector', () => {
 			expect(elements2[4] === container.children[0].children[5]).toBe(true);
 		});
 
+		it('Returns all elements matching ":enabled" and ":disabled" including fieldset/legend and optgroup inheritance.', () => {
+			const container = document.createElement('div');
+			container.innerHTML = `
+				<form>
+					<input id="in-ok" />
+					<button id="btn-ok">OK</button>
+					<select id="sel-ok">
+						<optgroup id="og-disabled" disabled>
+							<option id="opt-in-disabled-og">Opt 1</option>
+						</optgroup>
+						<option id="opt-ok">Opt 2</option>
+					</select>
+					<textarea id="ta-ok"></textarea>
+					<fieldset id="fs-disabled" disabled>
+						<legend><input id="in-first-legend" /></legend>
+						<legend><input id="in-second-legend" /></legend>
+						<input id="in-fs-child" />
+					</fieldset>
+					<div id="plain-div"></div>
+				</form>
+			`;
+
+			const enabledIds = Array.from(container.querySelectorAll(':enabled')).map((el) => el.id);
+			const disabledIds = Array.from(container.querySelectorAll(':disabled')).map((el) => el.id);
+
+			expect(enabledIds).toEqual([
+				'in-ok',
+				'btn-ok',
+				'sel-ok',
+				'opt-ok',
+				'ta-ok',
+				'in-first-legend'
+			]);
+			expect(disabledIds).toEqual([
+				'og-disabled',
+				'opt-in-disabled-og',
+				'fs-disabled',
+				'in-second-legend',
+				'in-fs-child'
+			]);
+
+			// Changing fieldset.disabled invalidates querySelectorAll(':enabled') cache
+			(<HTMLFieldSetElement>container.querySelector('#fs-disabled')!).disabled = false;
+			const enabledAfterToggle = Array.from(container.querySelectorAll(':enabled')).map(
+				(el) => el.id
+			);
+			expect(enabledAfterToggle).toContain('fs-disabled');
+			expect(enabledAfterToggle).toContain('in-second-legend');
+			expect(enabledAfterToggle).toContain('in-fs-child');
+		});
+
+		it('Returns all elements matching ":lang()" with inheritance, subtags, wildcards, and empty barrier.', () => {
+			document.body.innerHTML = `
+				<input id="a">
+				<input id="b" disabled>
+				<p id="c" lang="fr">bonjour</p>
+				<div id="en-wrapper" lang="en-US">
+					<span id="d">hi</span>
+					<em id="e" lang="">empty reset</em>
+				</div>
+				<div id="outer-xml">
+					<b id="f">gruezi</b>
+				</div>
+				<span id="g" lang="ena">not-en</span>
+			`;
+			document
+				.getElementById('outer-xml')!
+				.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:lang', 'de-CH');
+
+			const ids = (selector: string): string[] =>
+				Array.from(document.querySelectorAll(selector)).map((el) => el.id);
+
+			expect(ids(':lang(fr)')).toEqual(['c']);
+			expect(ids('span:lang(en)')).toEqual(['d']);
+			expect(ids('#e:lang(en)')).toEqual([]);
+			expect(ids('#f:lang(de)')).toEqual(['f']);
+			expect(ids('#f:lang(*-CH)')).toEqual(['f']);
+			expect(ids(':lang(fr, "en-US")')).toEqual(['c', 'en-wrapper', 'd']);
+			expect(ids('#g:lang(en)')).toEqual([]);
+
+			// Mutating ancestor lang invalidates both querySelectorAll and matches caches
+			const child = document.getElementById('d')!;
+			expect(child.matches(':lang(en)')).toBe(true);
+			child.parentElement!.setAttribute('lang', 'es-ES');
+			expect(child.matches(':lang(en)')).toBe(false);
+			expect(child.matches(':lang(es)')).toBe(true);
+			expect(ids('span:lang(es)')).toEqual(['d']);
+		});
+
 		it('Returns all elements matching "span:not([type=hidden])".', () => {
 			const container = document.createElement('div');
 			container.innerHTML = QuerySelectorHTML;
@@ -2497,6 +2586,21 @@ describe('QuerySelector', () => {
 
 			expect(shadowSpan?.matches(':host .shadow-span')).toBe(true);
 			expect(shadowSpan?.matches(':host([my-attr=value]) .shadow-span')).toBe(true);
+		});
+
+		it('Throws DOMException for invalid ":lang" pseudo-class arguments.', () => {
+			const div = document.createElement('div');
+			div.innerHTML = '<span lang="en"></span>';
+			const span = div.firstElementChild!;
+
+			expect(() => span.matches(':lang')).toThrow(
+				new window.DOMException(
+					`Failed to execute 'matches' on 'HTMLSpanElement': ':lang' is not a valid selector.`
+				)
+			);
+			expect(() => div.querySelectorAll(':lang()')).toThrow(window.DOMException);
+			expect(() => span.matches(':lang(123)')).toThrow(window.DOMException);
+			expect(() => span.matches(':lang(,en)')).toThrow(window.DOMException);
 		});
 	});
 });
