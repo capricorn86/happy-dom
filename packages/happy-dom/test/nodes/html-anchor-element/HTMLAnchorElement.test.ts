@@ -524,6 +524,126 @@ describe('HTMLAnchorElement', () => {
 			expect(newWindow.document.body.innerHTML).toBe('Test');
 		});
 
+		it('Doesn\'t navigate when a "click" event is dispatched on an element with a "download" attribute and a blob URL.', () => {
+			const window = new Window({
+				url: 'https://www.somesite.com/test.html',
+				settings: {
+					navigation: {
+						disableFallbackToSetURL: false
+					}
+				}
+			});
+			const document = window.document;
+
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+				throw new Error('Fetch should not be called.');
+			});
+
+			const element = document.createElement('a');
+			element.href = window.URL.createObjectURL(new window.Blob(['test'], { type: 'text/plain' }));
+			element.download = 'file.txt';
+			document.body.appendChild(element);
+			element.dispatchEvent(new PointerEvent('click'));
+
+			expect(window.location.href).toBe('https://www.somesite.com/test.html');
+			expect(window.location.origin).toBe('https://www.somesite.com');
+		});
+
+		it('Doesn\'t navigate when a "click" event is dispatched on an element with a "download" attribute and a data URL.', () => {
+			const window = new Window({
+				url: 'https://www.somesite.com/test.html',
+				settings: {
+					navigation: {
+						disableFallbackToSetURL: false
+					}
+				}
+			});
+			const document = window.document;
+
+			const element = document.createElement('a');
+			element.href = 'data:text/plain,test';
+			element.download = 'file.txt';
+			document.body.appendChild(element);
+			element.dispatchEvent(new PointerEvent('click'));
+
+			expect(window.location.href).toBe('https://www.somesite.com/test.html');
+		});
+
+		it('Doesn\'t navigate the browser when a "click" event is dispatched on an element with a "download" attribute and a same-origin URL.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.url = 'https://www.example.com/test.html';
+			const window = page.mainFrame.window;
+
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+				throw new Error('Fetch should not be called.');
+			});
+
+			const element = <HTMLAnchorElement>window.document.createElement('a');
+			element.href = '/file.txt';
+			element.setAttribute('download', '');
+			window.document.body.appendChild(element);
+			element.dispatchEvent(new MouseEvent('click'));
+
+			await browser.waitUntilComplete();
+
+			expect(page.mainFrame.window === window).toBe(true);
+			expect(window.location.href).toBe('https://www.example.com/test.html');
+
+			await browser.close();
+		});
+
+		it('Doesn\'t open a window when a "click" event is dispatched on an element with a "download" attribute, a same-origin URL and target "_blank".', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.url = 'https://www.example.com/test.html';
+			const window = page.mainFrame.window;
+
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+				throw new Error('Fetch should not be called.');
+			});
+
+			const element = <HTMLAnchorElement>window.document.createElement('a');
+			element.href = '/file.txt';
+			element.target = '_blank';
+			element.download = 'file.txt';
+			window.document.body.appendChild(element);
+			element.dispatchEvent(new MouseEvent('click'));
+
+			await browser.waitUntilComplete();
+
+			expect(browser.defaultContext.pages.length).toBe(1);
+			expect(page.mainFrame.window === window).toBe(true);
+
+			await browser.close();
+		});
+
+		it('Navigates the browser when a "click" event is dispatched on an element with a "download" attribute and a cross-origin URL.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.url = 'https://www.somesite.com/test.html';
+			const window = page.mainFrame.window;
+
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+				return Promise.resolve(<Response>{
+					text: () => Promise.resolve('Test')
+				});
+			});
+
+			const element = <HTMLAnchorElement>window.document.createElement('a');
+			element.href = 'https://www.example.com/file.txt';
+			element.download = 'file.txt';
+			window.document.body.appendChild(element);
+			element.dispatchEvent(new MouseEvent('click'));
+
+			const newWindow = page.mainFrame.window;
+
+			expect(newWindow === window).toBe(false);
+			expect(newWindow.location.href).toBe('https://www.example.com/file.txt');
+
+			await browser.close();
+		});
+
 		it('Handles "noopener" and "noreferrer" set in the "rel" attribute.', async () => {
 			const browser = new Browser();
 			const page = browser.newPage();

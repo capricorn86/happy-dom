@@ -437,6 +437,30 @@ describe('HTMLAreaElement', () => {
 			expect(childWindow.closed).toBe(true);
 		});
 
+		it('Doesn\'t navigate the browser when a "click" event is dispatched on an element with a "download" attribute and a same-origin URL.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.url = 'https://www.example.com/test.html';
+			const window = page.mainFrame.window;
+
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+				throw new Error('Fetch should not be called.');
+			});
+
+			const element = <HTMLAreaElement>window.document.createElement('area');
+			element.href = '/file.txt';
+			element.download = 'file.txt';
+			window.document.body.appendChild(element);
+			element.dispatchEvent(new PointerEvent('click'));
+
+			await browser.waitUntilComplete();
+
+			expect(page.mainFrame.window === window).toBe(true);
+			expect(window.location.href).toBe('https://www.example.com/test.html');
+
+			await browser.close();
+		});
+
 		it('Navigates the browser when a "click" event is dispatched on an element with target "_blank".', async () => {
 			const browser = new Browser();
 			const page = browser.newPage();
