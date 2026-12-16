@@ -489,5 +489,69 @@ describe('MutationObserver', () => {
 			expect(records.length).toBe(1);
 			expect(records[0].oldValue).toBeNull();
 		});
+
+		it('Sets oldValue to null for empty attribute value when attributeOldValue is not requested.', () => {
+			const div = document.createElement('div');
+			div.setAttribute('data-test', '');
+			const observer = new window.MutationObserver(() => {});
+
+			observer.observe(div, { attributes: true });
+			div.setAttribute('data-test', 'updated');
+
+			const records = observer.takeRecords();
+
+			expect(records.length).toBe(1);
+			expect(records[0].oldValue).toBeNull();
+		});
+
+		it('Sets oldValue to null for empty characterData when characterDataOldValue is not requested.', () => {
+			const text = document.createTextNode('');
+			const observer = new window.MutationObserver(() => {});
+
+			observer.observe(text, { characterData: true });
+			text.textContent = 'updated';
+
+			const records = observer.takeRecords();
+
+			expect(records.length).toBe(1);
+			expect(records[0].oldValue).toBeNull();
+		});
+
+		it('Preserves oldValue per observer when one requests attributeOldValue and another does not.', () => {
+			const div = document.createElement('div');
+			div.setAttribute('data-test', '');
+			const observerWithOldValue = new window.MutationObserver(() => {});
+			const observerWithoutOldValue = new window.MutationObserver(() => {});
+
+			observerWithOldValue.observe(div, { attributes: true, attributeOldValue: true });
+			observerWithoutOldValue.observe(div, { attributes: true });
+			div.setAttribute('data-test', 'updated');
+
+			const recordsWithOldValue = observerWithOldValue.takeRecords();
+			const recordsWithoutOldValue = observerWithoutOldValue.takeRecords();
+
+			expect(recordsWithOldValue.length).toBe(1);
+			expect(recordsWithOldValue[0].oldValue).toBe('');
+			expect(recordsWithoutOldValue.length).toBe(1);
+			expect(recordsWithoutOldValue[0].oldValue).toBeNull();
+		});
+
+		it('Preserves oldValue per observer when one requests characterDataOldValue and another does not.', () => {
+			const text = document.createTextNode('');
+			const observerWithOldValue = new window.MutationObserver(() => {});
+			const observerWithoutOldValue = new window.MutationObserver(() => {});
+
+			observerWithOldValue.observe(text, { characterData: true, characterDataOldValue: true });
+			observerWithoutOldValue.observe(text, { characterData: true });
+			text.textContent = 'updated';
+
+			const recordsWithOldValue = observerWithOldValue.takeRecords();
+			const recordsWithoutOldValue = observerWithoutOldValue.takeRecords();
+
+			expect(recordsWithOldValue.length).toBe(1);
+			expect(recordsWithOldValue[0].oldValue).toBe('');
+			expect(recordsWithoutOldValue.length).toBe(1);
+			expect(recordsWithoutOldValue[0].oldValue).toBeNull();
+		});
 	});
 });
