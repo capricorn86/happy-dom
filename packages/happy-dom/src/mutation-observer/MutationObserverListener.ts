@@ -1,6 +1,7 @@
 import type IMutationObserverInit from './IMutationObserverInit.js';
 import type MutationObserver from './MutationObserver.js';
-import type MutationRecord from './MutationRecord.js';
+import MutationRecord from './MutationRecord.js';
+import MutationTypeEnum from './MutationTypeEnum.js';
 import type Node from '../nodes/node/Node.js';
 import type BrowserWindow from '../window/BrowserWindow.js';
 import type IMutationListener from './IMutationListener.js';
@@ -57,6 +58,24 @@ export default class MutationObserverListener {
 	public report(record: MutationRecord): void {
 		if (this.#destroyed) {
 			return;
+		}
+
+		if (
+			record.oldValue !== null &&
+			((record.type === MutationTypeEnum.attributes && !this.options.attributeOldValue) ||
+				(record.type === MutationTypeEnum.characterData && !this.options.characterDataOldValue))
+		) {
+			record = new MutationRecord({
+				type: <MutationTypeEnum>record.type,
+				target: record.target,
+				addedNodes: record.addedNodes,
+				removedNodes: record.removedNodes,
+				previousSibling: record.previousSibling,
+				nextSibling: record.nextSibling,
+				attributeName: record.attributeName,
+				attributeNamespace: record.attributeNamespace,
+				oldValue: null
+			});
 		}
 
 		this.#records.push(record);
