@@ -102,6 +102,20 @@ describe('DetachedBrowserPage', () => {
 		});
 	});
 
+	describe('get opener()', () => {
+		it('Returns the detached page that opened the popup.', async () => {
+			const browser = new DetachedBrowser(BrowserWindow);
+			const page = browser.defaultContext.pages[0];
+			page.mainFrame.window = new BrowserWindow(page.mainFrame);
+			page.mainFrame.window.open('about:blank');
+			const popupPage = browser.defaultContext.pages[1];
+
+			expect(popupPage.opener).toBe(page);
+
+			await browser.close();
+		});
+	});
+
 	describe('get frames()', () => {
 		it('Returns the frames.', () => {
 			const browser = new DetachedBrowser(BrowserWindow);

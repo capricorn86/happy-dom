@@ -102,6 +102,35 @@ describe('BrowserPage', () => {
 		});
 	});
 
+	describe('get opener()', () => {
+		it('Returns the page containing the frame that opened the popup until that page closes.', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			const childFrame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+			childFrame.window.open('about:blank');
+			const popupPage = browser.defaultContext.pages[1];
+
+			expect(popupPage.opener).toBe(page);
+
+			await page.close();
+
+			expect(popupPage.opener).toBeNull();
+
+			await browser.close();
+		});
+
+		it('Returns null for a popup opened with "noopener".', async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.window.open('about:blank', '_blank', 'noopener');
+			const popupPage = browser.defaultContext.pages[1];
+
+			expect(popupPage.opener).toBeNull();
+
+			await browser.close();
+		});
+	});
+
 	describe('get frames()', () => {
 		it('Returns the frames.', () => {
 			const browser = new Browser();

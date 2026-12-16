@@ -2161,11 +2161,15 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Opener.
 	 */
 	public get opener(): BrowserWindow | null {
-		if (!this.#isActive() || !this.#browserFrame[PropertySymbol.openerReferrer]) {
+		if (
+			!this.#isActive() ||
+			this.#browserFrame.page.mainFrame !== this.#browserFrame ||
+			!this.#browserFrame.page[PropertySymbol.openerReferrer]
+		) {
 			return null;
 		}
 		return (
-			this.#browserFrame[PropertySymbol.openerFrame]?.[PropertySymbol.windowAccess].getWindow(
+			this.#browserFrame.page[PropertySymbol.openerFrame]?.[PropertySymbol.windowAccess].getWindow(
 				this
 			) || null
 		);
@@ -2542,7 +2546,9 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 		// Windows are script-closable if they were created by web content. This generally includes:
 		// - Windows opened using Window.open()
 		// - Windows opened via web content, such as links (<a target="_blank">) or forms (<form target="_blank">), without user modifier actions
-		const isOpenedByScript = !!this.#browserFrame[PropertySymbol.openerFrame];
+		const isOpenedByScript =
+			this.#browserFrame.page.mainFrame === this.#browserFrame &&
+			!!this.#browserFrame.page[PropertySymbol.openerFrame];
 		if (this.#browserFrame.page.mainFrame === this.#browserFrame && isOpenedByScript) {
 			BrowserWindowDestroyUtility.destroyWindow(this);
 			this.#browserFrame.page.close();

@@ -19,10 +19,7 @@ export default class BrowserFrameValidator {
 	public static validateCrossOriginPolicy(frame: IBrowserFrame, toURL: URL): boolean {
 		const settings = frame.page.context.browser.settings;
 		const fromFrame =
-			frame[PropertySymbol.openerFrame] ??
-			frame.parentFrame ??
-			frame.page.mainFrame[PropertySymbol.openerFrame] ??
-			frame.page.mainFrame;
+			frame.parentFrame ?? frame.page[PropertySymbol.openerFrame] ?? frame.page.mainFrame;
 		const fromOrigin = BrowserFrameURL.getSerializedOrigin(fromFrame);
 		// The origin of "about:blank" and "about:srcdoc" documents is inherited when navigating, so they are only unrestricted when they haven't inherited one.
 		const isUnrestrictedFromOrigin =
@@ -78,7 +75,7 @@ export default class BrowserFrameValidator {
 		if (
 			settings.navigation.disableChildPageNavigation &&
 			frame.page.mainFrame === frame &&
-			!!frame[PropertySymbol.openerFrame]
+			!!frame.page[PropertySymbol.openerFrame]
 		) {
 			return false;
 		}

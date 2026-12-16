@@ -3295,7 +3295,7 @@ describe('BrowserWindow', () => {
 
 			const opener = popup.opener!;
 
-			expect(popupFrame[PropertySymbol.openerReferrer]).toBe(true);
+			expect(popupFrame.page[PropertySymbol.openerReferrer]).toBe(true);
 			// The proxy is compared with "===", as "expect()" would access properties that are blocked on a closed window.
 			expect(opener === null).toBe(false);
 			expect(popup.opener === opener).toBe(true);
@@ -3655,6 +3655,20 @@ describe('BrowserWindow', () => {
 			const newWindow = <Window>window.open('', 'test');
 			expect(newWindow).toBeInstanceOf(BrowserWindow);
 			expect(newWindow.name).toBe('test');
+		});
+
+		it('Does not expose a page opener to child frames.', async () => {
+			const browser = new Browser();
+			const openerPage = browser.newPage();
+			openerPage.mainFrame.url = 'https://example.com/';
+			const popupWindow = <BrowserWindow>openerPage.mainFrame.window.open('about:blank');
+			const popupPage = browser.defaultContext.pages.at(-1)!;
+			const childFrame = BrowserFrameFactory.createChildFrame(popupPage.mainFrame);
+
+			expect(popupWindow.opener).toBe(openerPage.mainFrame.window);
+			expect(childFrame.window.opener).toBe(null);
+
+			await browser.close();
 		});
 
 		it(`Doesn't set opener if "noopener" has been specified as a feature without an URL.`, () => {

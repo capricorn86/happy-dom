@@ -33,8 +33,6 @@ export default class BrowserFrame implements IBrowserFrame {
 	public [PropertySymbol.windowAccess]: BrowserFrameWindowAccess = new BrowserFrameWindowAccess(
 		this
 	);
-	public [PropertySymbol.openerFrame]: BrowserFrame | null = null;
-	public [PropertySymbol.openerReferrer] = false;
 	public [PropertySymbol.openedPages]: BrowserPage[] = [];
 
 	/**

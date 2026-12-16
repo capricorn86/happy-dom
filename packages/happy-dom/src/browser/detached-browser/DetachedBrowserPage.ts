@@ -25,6 +25,8 @@ export default class DetachedBrowserPage implements IBrowserPage {
 	public readonly viewport: IBrowserPageViewport;
 	public readonly closed: boolean = false;
 	public readonly [PropertySymbol.popup] = false;
+	public [PropertySymbol.openerFrame]: DetachedBrowserFrame | null = null;
+	public [PropertySymbol.openerReferrer] = false;
 
 	/**
 	 * Constructor.
@@ -49,6 +51,14 @@ export default class DetachedBrowserPage implements IBrowserPage {
 	 */
 	public get frames(): DetachedBrowserFrame[] {
 		return <DetachedBrowserFrame[]>BrowserPageUtility.getFrames(this);
+	}
+
+	/**
+	 * Returns the page that opened this page, or null if there is no accessible, open opener page.
+	 */
+	public get opener(): DetachedBrowserPage | null {
+		const opener = this[PropertySymbol.openerFrame]?.page;
+		return this[PropertySymbol.openerReferrer] && opener && !opener.closed ? opener : null;
 	}
 
 	/**

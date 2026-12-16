@@ -198,11 +198,15 @@ class BrowserWindowProxy {
 	 * @returns Opener.
 	 */
 	public get opener(): BrowserWindow | null {
-		if (this.#targetFrame.closed || !this.#targetFrame[PropertySymbol.openerReferrer]) {
+		if (
+			this.#targetFrame.closed ||
+			this.#targetFrame.page.mainFrame !== this.#targetFrame ||
+			!this.#targetFrame.page[PropertySymbol.openerReferrer]
+		) {
 			return null;
 		}
 		return (
-			this.#targetFrame[PropertySymbol.openerFrame]?.[PropertySymbol.windowAccess].getWindow(
+			this.#targetFrame.page[PropertySymbol.openerFrame]?.[PropertySymbol.windowAccess].getWindow(
 				this.#sourceWindow
 			) || null
 		);

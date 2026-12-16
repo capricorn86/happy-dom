@@ -21,9 +21,15 @@ export default interface IBrowserPage {
 	readonly frames: IBrowserFrame[];
 	readonly viewport: IBrowserPageViewport;
 	readonly closed: boolean;
+	/** The page that opened this page, or null if there is no accessible, open opener page. */
+	readonly opener: IBrowserPage | null;
 	content: string;
 	url: string;
 	[PropertySymbol.popup]: boolean;
+	// The frame that opened this page. It is kept when the page shouldn't have access to it (e.g. "noopener"), so that navigation restrictions and close() still apply.
+	[PropertySymbol.openerFrame]: IBrowserFrame | null;
+	// True if the page should have access to its opener (e.g. "window.opener" and named targets).
+	[PropertySymbol.openerReferrer]: boolean;
 
 	/**
 	 * Aborts all ongoing operations and destroys the page.

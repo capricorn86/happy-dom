@@ -1385,7 +1385,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
+			childPage[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1434,7 +1434,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
+			childPage[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1584,7 +1584,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
+			childPage[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1613,7 +1613,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
+			childPage[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1642,7 +1642,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
+			childPage[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1669,7 +1669,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
+			childPage[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1773,7 +1773,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
+			childPage[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 
@@ -1798,7 +1798,7 @@ Task #1
 			});
 			const page = browser.newPage();
 			const childPage = browser.newPage();
-			childPage.mainFrame[PropertySymbol.openerFrame] = page.mainFrame;
+			childPage[PropertySymbol.openerFrame] = page.mainFrame;
 			page.mainFrame[PropertySymbol.openedPages] = [childPage];
 			const oldWindow = childPage.mainFrame.window;
 

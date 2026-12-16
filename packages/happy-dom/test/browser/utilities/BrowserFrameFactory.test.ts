@@ -42,7 +42,6 @@ describe('BrowserFrameFactory', () => {
 			expect(childFrame[PropertySymbol.windowAccess].getWindow(page.mainFrame.window).closed).toBe(
 				true
 			);
-			expect(childFrame[PropertySymbol.openerFrame]).toBe(null);
 
 			expect(grandChildFrame.closed).toBe(true);
 			expect(grandChildFrame.window).toEqual({ closed: true });
@@ -174,14 +173,14 @@ describe('BrowserFrameFactory', () => {
 			const popupPage2 = browser.newPage();
 
 			for (const popupPage of [popupPage1, popupPage2]) {
-				popupPage.mainFrame[PropertySymbol.openerFrame] = openerPage.mainFrame;
+				popupPage[PropertySymbol.openerFrame] = openerPage.mainFrame;
 				openerPage.mainFrame[PropertySymbol.openedPages].push(popupPage);
 			}
 
 			await BrowserFrameFactory.destroyFrame(popupPage1.mainFrame);
 
 			expect(openerPage.mainFrame[PropertySymbol.openedPages]).toEqual([popupPage2]);
-			expect(popupPage1.mainFrame[PropertySymbol.openerFrame]).toBe(null);
+			expect(popupPage1[PropertySymbol.openerFrame]).toBe(null);
 
 			await browser.close();
 		});
@@ -192,8 +191,8 @@ describe('BrowserFrameFactory', () => {
 			const popupPage = browser.newPage();
 			const popupWindow = popupPage.mainFrame.window;
 
-			popupPage.mainFrame[PropertySymbol.openerFrame] = openerPage.mainFrame;
-			popupPage.mainFrame[PropertySymbol.openerReferrer] = true;
+			popupPage[PropertySymbol.openerFrame] = openerPage.mainFrame;
+			popupPage[PropertySymbol.openerReferrer] = true;
 			openerPage.mainFrame[PropertySymbol.openedPages].push(popupPage);
 
 			await BrowserFrameFactory.destroyFrame(openerPage.mainFrame);
@@ -201,7 +200,7 @@ describe('BrowserFrameFactory', () => {
 			expect(openerPage.mainFrame[PropertySymbol.openedPages]).toEqual([]);
 			expect(popupPage.mainFrame.closed).toBe(false);
 			expect(popupPage.mainFrame.window).toBe(popupWindow);
-			expect(popupPage.mainFrame[PropertySymbol.openerFrame]).toBe(openerPage.mainFrame);
+			expect(popupPage[PropertySymbol.openerFrame]).toBe(openerPage.mainFrame);
 			expect(popupWindow.opener?.closed).toBe(true);
 
 			await browser.close();

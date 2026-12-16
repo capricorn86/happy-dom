@@ -265,7 +265,7 @@ export default class BrowserFrameNavigator {
 				// @see https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
 				name:
 					frame.parentFrame ||
-					frame[PropertySymbol.openerReferrer] ||
+					(frame.page.mainFrame === frame && frame.page[PropertySymbol.openerReferrer]) ||
 					BrowserFrameURL.isSameOriginURL(frame, targetURL)
 						? currentItem.documentState.name
 						: '',
@@ -528,7 +528,7 @@ export default class BrowserFrameNavigator {
 		// The name of a top-level frame is only kept for documents of the same origin, unless it is a popup with an opener.
 		// This prevents sites from sharing data through the name.
 		// @see https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
-		if (!frame.parentFrame && !frame[PropertySymbol.openerReferrer]) {
+		if (!frame.parentFrame && !frame.page[PropertySymbol.openerReferrer]) {
 			historyItem.documentState.name = '';
 		}
 
