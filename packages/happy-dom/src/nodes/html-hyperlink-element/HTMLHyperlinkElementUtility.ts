@@ -32,6 +32,34 @@ export default class HTMLHyperlinkElementUtility {
 	}
 
 	/**
+	 * Returns "true" if activating the hyperlink should download the resource instead of navigating to it.
+	 *
+	 * Browsers only respect the "download" attribute for same-origin, "blob:" and "data:" URLs, and navigate to other URLs.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/links.html#links-created-by-a-and-area-elements
+	 * @returns "true" if the hyperlink should download.
+	 */
+	public isDownload(): boolean {
+		if (!this.element.hasAttribute('download')) {
+			return false;
+		}
+
+		let url: URL;
+
+		try {
+			url = new URL(this.getHref());
+		} catch (e) {
+			return false;
+		}
+
+		if (url.protocol === 'blob:' || url.protocol === 'data:') {
+			return true;
+		}
+
+		return url.origin === this.element[PropertySymbol.ownerDocument].location.origin;
+	}
+
+	/**
 	 * Returns href.
 	 *
 	 * @returns Href.

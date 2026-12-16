@@ -413,7 +413,8 @@ export default class HTMLAreaElement extends HTMLElement implements IHTMLHyperli
 			event instanceof MouseEvent
 		) {
 			const href = this.href;
-			if (href) {
+			// Downloads are not supported, so a hyperlink that should download does nothing.
+			if (href && !this.#htmlHyperlinkElementUtility.isDownload()) {
 				this[PropertySymbol.window].open(href, this.target || '_self');
 				if (this[PropertySymbol.window].closed) {
 					event.stopImmediatePropagation();

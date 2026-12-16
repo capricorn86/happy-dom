@@ -415,7 +415,8 @@ export default class HTMLAnchorElement extends HTMLElement implements IHTMLHyper
 		) {
 			const href = this.href;
 
-			if (href) {
+			// Downloads are not supported, so a hyperlink that should download does nothing.
+			if (href && !this.#htmlHyperlinkElementUtility.isDownload()) {
 				const features = [];
 
 				if (this.relList.contains('noreferrer')) {
