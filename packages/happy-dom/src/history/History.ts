@@ -1,9 +1,10 @@
 import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
 import HistoryScrollRestorationEnum from './HistoryScrollRestorationEnum.js';
 import * as PropertySymbol from '../PropertySymbol.js';
-import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import DOMExceptionNameEnum from '../exception/DOMExceptionNameEnum.js';
 import type BrowserWindow from '../window/BrowserWindow.js';
+import { URL } from 'url';
+import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 
 /**
  * History API.
@@ -36,16 +37,17 @@ export default class History {
 	 * @returns History length.
 	 */
 	public get length(): number {
-		return this.#browserFrame?.[PropertySymbol.history].items.length || 0;
+		return this.#getActiveBrowserFrame()?.[PropertySymbol.history].items.length || 0;
 	}
 
 	/**
 	 * Returns an any value representing the state at the top of the history stack. This is a way to look at the state without having to wait for a popstate event.
 	 *
+	 * @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-history-state
 	 * @returns State.
 	 */
-	public get state(): object | null {
-		return this.#browserFrame?.[PropertySymbol.history].currentItem.state || null;
+	public get state(): any | null {
+		return this.#getActiveBrowserFrame()?.[PropertySymbol.history].currentItem.state ?? null;
 	}
 
 	/**
@@ -55,7 +57,7 @@ export default class History {
 	 */
 	public get scrollRestoration(): HistoryScrollRestorationEnum {
 		return (
-			this.#browserFrame?.[PropertySymbol.history].currentItem.scrollRestoration ||
+			this.#getActiveBrowserFrame()?.[PropertySymbol.history].currentItem.scrollRestoration ||
 			HistoryScrollRestorationEnum.auto
 		);
 	}
@@ -69,7 +71,7 @@ export default class History {
 		switch (scrollRestoration) {
 			case HistoryScrollRestorationEnum.auto:
 			case HistoryScrollRestorationEnum.manual:
-				const currentItem = this.#browserFrame?.[PropertySymbol.history].currentItem;
+				const currentItem = this.#getActiveBrowserFrame()?.[PropertySymbol.history].currentItem;
 				if (currentItem) {
 					currentItem.scrollRestoration = scrollRestoration;
 				}
@@ -81,18 +83,14 @@ export default class History {
 	 * Goes to the previous page in session history.
 	 */
 	public back(): void {
-		if (!this.#window.closed) {
-			this.#browserFrame?.goBack();
-		}
+		this.#getActiveBrowserFrame()?.goBack();
 	}
 
 	/**
 	 * Goes to the next page in session history.
 	 */
 	public forward(): void {
-		if (!this.#window.closed) {
-			this.#browserFrame?.goForward();
-		}
+		this.#getActiveBrowserFrame()?.goForward();
 	}
 
 	/**
@@ -102,9 +100,7 @@ export default class History {
 	 * @param _delta
 	 */
 	public go(delta: number): void {
-		if (!this.#window.closed) {
-			this.#browserFrame?.goSteps(delta);
-		}
+		this.#getActiveBrowserFrame()?.goSteps(delta);
 	}
 
 	/**
@@ -115,15 +111,13 @@ export default class History {
 	 * @param [url] URL.
 	 */
 	public pushState(state: any, _unused: any, url?: string | URL): void {
-		if (!this.#browserFrame || this.#window.closed) {
+		const browserFrame = this.#getActiveBrowserFrame();
+
+		if (!browserFrame) {
 			return;
 		}
 
-		const history = this.#browserFrame?.[PropertySymbol.history];
-
-		if (!history) {
-			return;
-		}
+		const history = browserFrame[PropertySymbol.history];
 
 		if (arguments.length < 2) {
 			throw new this.#window.TypeError(
@@ -131,31 +125,19 @@ export default class History {
 			);
 		}
 
+		const clonedState = this.#cloneState(state, 'pushState');
 		const location = this.#window[PropertySymbol.location];
-		const newURL = url ? BrowserFrameURL.getRelativeURL(this.#browserFrame, url) : location;
-
-		if (url && newURL.origin !== location.origin) {
-			throw new this.#window.DOMException(
-				`Failed to execute 'pushState' on 'History': A history state object with URL '${url.toString()}' cannot be created in a document with origin '${
-					location.origin
-				}' and URL '${location.href}'.`,
-				DOMExceptionNameEnum.securityError
-			);
-		}
-
-		history.currentItem.popState = true;
+		const newURL = this.#getURL(url, 'pushState');
 
 		history.push({
 			title: this.#window.document.title,
-			href: newURL.href,
-			state,
-			popState: true,
-			scrollRestoration: history.currentItem.scrollRestoration,
-			method: history.currentItem.method || 'GET',
-			formData: history.currentItem.formData || null
+			url: newURL.href,
+			documentState: history.currentItem.documentState,
+			state: clonedState,
+			scrollRestoration: history.currentItem.scrollRestoration
 		});
 
-		location[PropertySymbol.setURL](this.#browserFrame, history.currentItem.href);
+		location[PropertySymbol.setURL](this.#window, history.currentItem.url);
 	}
 
 	/**
@@ -166,46 +148,34 @@ export default class History {
 	 * @param [url] URL.
 	 */
 	public replaceState(state: any, _unused: any, url?: string | URL): void {
-		if (!this.#browserFrame || this.#window.closed) {
+		const browserFrame = this.#getActiveBrowserFrame();
+
+		if (!browserFrame) {
 			return;
 		}
 
-		const history = this.#browserFrame?.[PropertySymbol.history];
-
-		if (!history) {
-			return;
-		}
+		const history = browserFrame[PropertySymbol.history];
 
 		if (arguments.length < 2) {
 			throw new this.#window.TypeError(
-				`Failed to execute 'pushState' on 'History': 2 arguments required, but only ${arguments.length} present.`
+				`Failed to execute 'replaceState' on 'History': 2 arguments required, but only ${arguments.length} present.`
 			);
 		}
 
+		const clonedState = this.#cloneState(state, 'replaceState');
 		const location = this.#window[PropertySymbol.location];
-		const newURL = url ? BrowserFrameURL.getRelativeURL(this.#browserFrame, url) : location;
-
-		if (url && newURL.origin !== location.origin) {
-			throw new this.#window.DOMException(
-				`Failed to execute 'pushState' on 'History': A history state object with URL '${url.toString()}' cannot be created in a document with origin '${
-					location.origin
-				}' and URL '${location.href}'.`,
-				DOMExceptionNameEnum.securityError
-			);
-		}
+		const newURL = this.#getURL(url, 'replaceState');
 
 		history.replace({
 			title: this.#window.document.title,
-			href: newURL.href,
-			state,
-			popState: history.currentItem.popState,
-			scrollRestoration: history.currentItem.scrollRestoration,
-			method: history.currentItem.method,
-			formData: history.currentItem.formData
+			url: newURL.href,
+			documentState: history.currentItem.documentState,
+			state: clonedState,
+			scrollRestoration: history.currentItem.scrollRestoration
 		});
 
 		if (url) {
-			location[PropertySymbol.setURL](this.#browserFrame, history.currentItem.href);
+			location[PropertySymbol.setURL](this.#window, history.currentItem.url);
 		}
 	}
 
@@ -216,5 +186,98 @@ export default class History {
 	 */
 	public [PropertySymbol.destroy](): void {
 		this.#browserFrame = null;
+	}
+
+	/**
+	 * Resolves a URL and checks whether the document URL can be rewritten to it.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#can-have-its-url-rewritten
+	 * @param url URL.
+	 * @param method History method.
+	 * @returns Validated URL.
+	 */
+	#getURL(url: string | URL | undefined, method: 'pushState' | 'replaceState'): URL {
+		const browserFrame = this.#getActiveBrowserFrame();
+		const documentURL = browserFrame && BrowserFrameURL.getWindowURL(browserFrame, this.#window);
+		const origin = browserFrame && BrowserFrameURL.getWindowOrigin(browserFrame, this.#window);
+		if (!documentURL || !origin) {
+			throw new this.#window.DOMException(
+				`Failed to execute '${method}' on 'History': The document is no longer active.`,
+				DOMExceptionNameEnum.invalidStateError
+			);
+		}
+
+		if (!url) {
+			return documentURL;
+		}
+
+		const urlString = String(url);
+		const baseURL = <URL>(
+			BrowserFrameURL.getWindowBaseURL(<IBrowserFrame>browserFrame, this.#window)
+		);
+		let newURL: URL;
+
+		try {
+			newURL = new URL(urlString, baseURL);
+		} catch {
+			throw new this.#window.DOMException(
+				`Failed to execute '${method}' on 'History': The provided URL '${urlString}' is invalid.`,
+				DOMExceptionNameEnum.securityError
+			);
+		}
+
+		const canRewritePath = newURL.protocol === 'http:' || newURL.protocol === 'https:';
+		const canRewriteQuery = canRewritePath || newURL.protocol === 'file:';
+
+		if (
+			newURL.protocol !== documentURL.protocol ||
+			newURL.username !== documentURL.username ||
+			newURL.password !== documentURL.password ||
+			newURL.host !== documentURL.host ||
+			(documentURL.origin !== 'null' && newURL.origin !== origin) ||
+			(!canRewritePath && newURL.pathname !== documentURL.pathname) ||
+			(!canRewriteQuery && newURL.href.split('#')[0] !== documentURL.href.split('#')[0])
+		) {
+			throw new this.#window.DOMException(
+				`Failed to execute '${method}' on 'History': A history state object with URL '${urlString}' cannot be created in a document with origin '${origin}' and URL '${documentURL.href}'.`,
+				DOMExceptionNameEnum.securityError
+			);
+		}
+
+		return newURL;
+	}
+
+	/**
+	 * Clones a state.
+	 *
+	 * Browsers store a structured clone of the state. A JSON copy is used instead, as it doesn't hold references to objects of the window, which may be destroyed while the history item is kept.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/structured-data.html#structuredserializeforstorage
+	 * @param state State.
+	 * @param method Method used in error messages.
+	 * @returns Cloned state.
+	 */
+	#cloneState(state: unknown, method: string): unknown {
+		try {
+			const json = JSON.stringify(state);
+			return json === undefined ? null : JSON.parse(json);
+		} catch (error) {
+			throw new this.#window.DOMException(
+				`Failed to execute '${method}' on 'History': ${(<Error>error).message}`,
+				DOMExceptionNameEnum.dataCloneError
+			);
+		}
+	}
+
+	/**
+	 * Returns the browser frame if the window of the history is the active window of it.
+	 *
+	 * @returns Browser frame, or null if the window has been closed or replaced by a navigation.
+	 */
+	#getActiveBrowserFrame(): IBrowserFrame | null {
+		if (!this.#browserFrame || this.#browserFrame.window !== this.#window) {
+			return null;
+		}
+		return this.#browserFrame;
 	}
 }

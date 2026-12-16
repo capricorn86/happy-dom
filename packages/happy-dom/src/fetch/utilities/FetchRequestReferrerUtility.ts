@@ -5,6 +5,8 @@ import { isIP } from 'net';
 import type Headers from '../Headers.js';
 import type { TRequestReferrerPolicy } from '../types/TRequestReferrerPolicy.js';
 import type Request from '../Request.js';
+import WindowBrowserContext from '../../window/WindowBrowserContext.js';
+import BrowserFrameURL from '../../browser/utilities/BrowserFrameURL.js';
 
 const REQUEST_REFERRER_UNSUPPORTED_PROTOCOL_REGEXP = /^(about|blob|data):$/;
 const REFERRER_POLICIES: TRequestReferrerPolicy[] = [
@@ -55,9 +57,16 @@ export default class FetchRequestReferrerUtility {
 		if (referrer === '' || referrer === 'no-referrer' || referrer === 'client') {
 			return referrer;
 		} else if (referrer) {
-			const referrerURL =
-				referrer instanceof URL ? referrer : new URL(referrer, window.location.href);
-			return referrerURL.origin === window.location.origin ? referrerURL : 'client';
+			const browserFrame = new WindowBrowserContext(window).getBrowserFrame();
+			const windowURL = browserFrame ? BrowserFrameURL.getWindowURL(browserFrame, window) : null;
+			const origin = browserFrame ? BrowserFrameURL.getWindowOrigin(browserFrame, window) : null;
+
+			if (!windowURL || !origin || origin === 'null') {
+				return 'client';
+			}
+
+			const referrerURL = referrer instanceof URL ? referrer : new URL(referrer, windowURL);
+			return referrerURL.origin === origin ? referrerURL : 'client';
 		}
 
 		return 'client';

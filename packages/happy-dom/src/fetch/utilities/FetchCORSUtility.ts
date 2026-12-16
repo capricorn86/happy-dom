@@ -5,19 +5,27 @@ import { URL } from 'url';
  */
 export default class FetchCORSUtility {
 	/**
-	 * Validates request headers.
+	 * Returns "true" if a request from the origin to the target URL is cross-origin.
 	 *
-	 * @param originURL Origin URL.
+	 * An opaque origin ("null") is cross-origin with every URL.
+	 *
+	 * @param origin Origin, or a URL to get the origin from.
 	 * @param targetURL Target URL.
+	 * @returns "true" if cross-origin.
 	 */
-	public static isCORS(originURL: URL | string, targetURL: URL | string): boolean {
-		originURL = typeof originURL === 'string' ? new URL(<string>originURL) : <URL>originURL;
+	public static isCORS(origin: URL | string, targetURL: URL | string): boolean {
+		const serializedOrigin =
+			typeof origin === 'string'
+				? origin === 'null'
+					? origin
+					: new URL(origin).origin
+				: origin.origin;
 		targetURL = typeof targetURL === 'string' ? new URL(<string>targetURL) : <URL>targetURL;
 
 		if (targetURL.protocol === 'about:' || targetURL.protocol === 'javascript:') {
 			return false;
 		}
 
-		return originURL.origin !== targetURL.origin;
+		return serializedOrigin === 'null' || serializedOrigin !== targetURL.origin;
 	}
 }

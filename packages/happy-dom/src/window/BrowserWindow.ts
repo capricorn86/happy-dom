@@ -202,16 +202,18 @@ import type XMLHttpRequest from '../xml-http-request/XMLHttpRequest.js';
 import type XMLHttpRequestEventTarget from '../xml-http-request/XMLHttpRequestEventTarget.js';
 import type XMLHttpRequestUpload from '../xml-http-request/XMLHttpRequestUpload.js';
 import XMLSerializer from '../xml-serializer/XMLSerializer.js';
-import type CrossOriginBrowserWindow from './CrossOriginBrowserWindow.js';
 import type INodeJSGlobal from './INodeJSGlobal.js';
 import VMGlobalPropertyScript from './VMGlobalPropertyScript.js';
 import WindowPageOpenUtility from './WindowPageOpenUtility.js';
+import WindowPostMessageUtility from './WindowPostMessageUtility.js';
+import WindowStructuredClone from './WindowStructuredClone.js';
 import type { PerformanceObserverEntryList as IPerformanceObserverEntryList } from 'node:perf_hooks';
 import { PerformanceObserver, PerformanceEntry } from 'node:perf_hooks';
 import EventPhaseEnum from '../event/EventPhaseEnum.js';
 import HTMLOptionsCollection from '../nodes/html-select-element/HTMLOptionsCollection.js';
 import WindowContextClassExtender from './WindowContextClassExtender.js';
 import WindowBrowserContext from './WindowBrowserContext.js';
+import BrowserWindowDestroyUtility from './BrowserWindowDestroyUtility.js';
 import type CanvasCaptureMediaStreamTrack from '../nodes/html-canvas-element/CanvasCaptureMediaStreamTrack.js';
 import SVGSVGElement from '../nodes/svg-svg-element/SVGSVGElement.js';
 import SVGGraphicsElement from '../nodes/svg-graphics-element/SVGGraphicsElement.js';
@@ -768,16 +770,11 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	public readonly window: BrowserWindow = this;
 	public readonly globalThis: BrowserWindow = this;
 	public readonly performance: typeof performance = performance;
-	public readonly screenLeft: number = 0;
-	public readonly screenTop: number = 0;
-	public readonly screenX: number = 0;
-	public readonly screenY: number = 0;
 	public readonly crypto: typeof webcrypto = webcrypto;
 	public readonly TextEncoder: typeof TextEncoder = TextEncoder;
 	public readonly TextDecoder: typeof TextDecoder = TextDecoder;
-	public readonly closed = false;
+	public readonly closed: boolean = false;
 	public console: IConsole;
-	public name = '';
 
 	// Node.js Globals (populated by VMGlobalPropertyScript)
 	public declare Array: typeof Array;
@@ -855,11 +852,9 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	public [PropertySymbol.localStorage]: Storage;
 	public [PropertySymbol.cookieStore]: CookieStore;
 	public [PropertySymbol.self]: BrowserWindow | null = this;
-	public [PropertySymbol.top]: BrowserWindow | null = this;
-	public [PropertySymbol.parent]: BrowserWindow | null = this;
+	public [PropertySymbol.parent]: BrowserWindow | null = null;
 	public [PropertySymbol.window]: BrowserWindow = this;
 	public [PropertySymbol.frames]: BrowserWindow = this;
-	public [PropertySymbol.internalId]: number = -1;
 	public [PropertySymbol.customElementReactionStack] = new CustomElementReactionStack(this);
 	public [PropertySymbol.modules]: {
 		json: Map<string, IModule>;
@@ -885,6 +880,10 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	#outerWidth: number | null = null;
 	#outerHeight: number | null = null;
 	#devicePixelRatio: number | null = null;
+	#screenX: number | null = null;
+	#screenY: number | null = null;
+	#screenLeft: number | null = null;
+	#screenTop: number | null = null;
 	#zeroDelayTimeout: { timeouts: Array<Timeout> | null } = { timeouts: null };
 	#timerLoopStacks: string[] = [];
 	#timerLoopLimits: ITimerLoopsLimit[] = [];
@@ -911,10 +910,17 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 		this[PropertySymbol.sessionStorage] = new Storage();
 		this[PropertySymbol.localStorage] = new Storage();
 		this[PropertySymbol.cookieStore] = new CookieStore(PropertySymbol.illegalConstructor, this);
-		this[PropertySymbol.location] = new Location(this.#browserFrame, options?.url ?? 'about:blank');
+		this[PropertySymbol.location] = new Location(
+			this.#browserFrame,
+			this,
+			options?.url ?? 'about:blank'
+		);
 		this[PropertySymbol.history] = new History(this.#browserFrame, this);
 
-		browserFrame[PropertySymbol.history].currentItem.href = options?.url ?? 'about:blank';
+		if (options?.url) {
+			browserFrame[PropertySymbol.history].currentItem.url = options?.url;
+			browserFrame[PropertySymbol.history].currentItem.documentState.url = options.url;
+		}
 
 		WindowBrowserContext.setWindowBrowserFrameRelation(this, this.#browserFrame);
 
@@ -1980,12 +1986,42 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	}
 
 	/**
+	 * Returns name.
+	 *
+	 * The name is stored in the document state of the current history item, so that it follows the frame between documents and is restored when traversing history.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-name
+	 * @returns Name.
+	 */
+	public get name(): string {
+		if (!this.#isActive()) {
+			return '';
+		}
+		return this.#browserFrame[PropertySymbol.history].currentItem.documentState.name;
+	}
+
+	/**
+	 * Sets name.
+	 *
+	 * @param name Name.
+	 */
+	public set name(name: string) {
+		if (!this.#isActive()) {
+			return;
+		}
+		this.#browserFrame[PropertySymbol.history].currentItem.documentState.name = String(name);
+	}
+
+	/**
 	 * Returns top.
 	 *
 	 * @returns Top.
 	 */
 	public get top(): BrowserWindow {
-		return this[PropertySymbol.top]!;
+		if (!this.#isActive()) {
+			return this;
+		}
+		return this.#browserFrame.page.mainFrame[PropertySymbol.windowAccess].getWindow(this);
 	}
 
 	/**
@@ -1994,7 +2030,13 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Parent.
 	 */
 	public get parent(): BrowserWindow {
-		return this[PropertySymbol.parent]!;
+		if (this[PropertySymbol.parent]) {
+			return this[PropertySymbol.parent];
+		}
+		if (!this.#isActive()) {
+			return this;
+		}
+		return this.#browserFrame.parentFrame?.[PropertySymbol.windowAccess].getWindow(this) || this;
 	}
 
 	/**
@@ -2021,7 +2063,36 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param frames Frames.
 	 */
 	public set frames(frames: BrowserWindow | null) {
-		this[PropertySymbol.parent] = frames;
+		this[PropertySymbol.frames] = frames!;
+	}
+
+	/**
+	 * Returns the number of child frames.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-length
+	 * @returns Length.
+	 */
+	public get length(): number {
+		if (!this.#isActive()) {
+			return 0;
+		}
+		return this.#browserFrame.childFrames.length;
+	}
+
+	/**
+	 * Sets length.
+	 *
+	 * The property is replaceable, which means that setting it defines an own property with the value.
+	 *
+	 * @param length Length.
+	 */
+	public set length(length: number) {
+		Object.defineProperty(this, 'length', {
+			value: length,
+			writable: true,
+			enumerable: true,
+			configurable: true
+		});
 	}
 
 	/**
@@ -2089,8 +2160,19 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 *
 	 * @returns Opener.
 	 */
-	public get opener(): BrowserWindow | CrossOriginBrowserWindow | null {
-		return this.#browserFrame[PropertySymbol.openerWindow];
+	public get opener(): BrowserWindow | null {
+		if (
+			!this.#isActive() ||
+			this.#browserFrame.page.mainFrame !== this.#browserFrame ||
+			!this.#browserFrame.page[PropertySymbol.openerReferrer]
+		) {
+			return null;
+		}
+		return (
+			this.#browserFrame.page[PropertySymbol.openerFrame]?.[PropertySymbol.windowAccess].getWindow(
+				this
+			) || null
+		);
 	}
 
 	/**
@@ -2136,6 +2218,78 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 */
 	public get CSS(): CSS {
 		return new CSS();
+	}
+
+	/**
+	 * Returns the window's horizontal screen position.
+	 *
+	 * @returns Horizontal screen position.
+	 */
+	public get screenX(): number {
+		return this.#screenX ?? this.#browserFrame.page.viewport.screenX;
+	}
+
+	/**
+	 * Overrides the reported horizontal screen position without moving the window.
+	 *
+	 * @param value Reported position.
+	 */
+	public set screenX(value: number) {
+		this.#screenX = value;
+	}
+
+	/**
+	 * Returns the window's vertical screen position.
+	 *
+	 * @returns Vertical screen position.
+	 */
+	public get screenY(): number {
+		return this.#screenY ?? this.#browserFrame.page.viewport.screenY;
+	}
+
+	/**
+	 * Overrides the reported vertical screen position without moving the window.
+	 *
+	 * @param value Reported position.
+	 */
+	public set screenY(value: number) {
+		this.#screenY = value;
+	}
+
+	/**
+	 * Returns the window's horizontal screen position.
+	 *
+	 * @returns Horizontal screen position.
+	 */
+	public get screenLeft(): number {
+		return this.#screenLeft ?? this.#browserFrame.page.viewport.screenX;
+	}
+
+	/**
+	 * Overrides the reported horizontal screen position without moving the window.
+	 *
+	 * @param value Reported position.
+	 */
+	public set screenLeft(value: number) {
+		this.#screenLeft = value;
+	}
+
+	/**
+	 * Returns the window's vertical screen position.
+	 *
+	 * @returns Vertical screen position.
+	 */
+	public get screenTop(): number {
+		return this.#screenTop ?? this.#browserFrame.page.viewport.screenY;
+	}
+
+	/**
+	 * Overrides the reported vertical screen position without moving the window.
+	 *
+	 * @param value Reported position.
+	 */
+	public set screenTop(value: number) {
+		this.#screenTop = value;
 	}
 
 	/**
@@ -2368,11 +2522,10 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param [features] Window features.
 	 * @returns Window.
 	 */
-	public open(
-		url?: string,
-		target?: string,
-		features?: string
-	): BrowserWindow | CrossOriginBrowserWindow | null {
+	public open(url?: string, target?: string, features?: string): BrowserWindow | null {
+		if (!this.#isActive()) {
+			return null;
+		}
 		return WindowPageOpenUtility.openPage(this.#browserFrame, {
 			url,
 			target,
@@ -2382,17 +2535,25 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 
 	/**
 	 * Closes the window.
+	 *
+	 * @see https://developer.mozilla.org/en-US/docs/Web/API/Window/close
 	 */
 	public close(): void {
+		if (!this.#isActive()) {
+			return;
+		}
 		// Users can only close the main frame of a page (not child frames such as iframes).
-		if (
+		// Windows are script-closable if they were created by web content. This generally includes:
+		// - Windows opened using Window.open()
+		// - Windows opened via web content, such as links (<a target="_blank">) or forms (<form target="_blank">), without user modifier actions
+		const isOpenedByScript =
 			this.#browserFrame.page.mainFrame === this.#browserFrame &&
-			// Scripts may close only the windows that were opened by them.
-			// In this case, this means windows that have been opened by another window
-			this.#browserFrame[PropertySymbol.openerWindow]
-		) {
-			this[PropertySymbol.destroy]();
+			!!this.#browserFrame.page[PropertySymbol.openerFrame];
+		if (this.#browserFrame.page.mainFrame === this.#browserFrame && isOpenedByScript) {
+			BrowserWindowDestroyUtility.destroyWindow(this);
 			this.#browserFrame.page.close();
+		} else if (!isOpenedByScript) {
+			this.console.warn('Scripts may close only the windows that were opened by them.');
 		}
 	}
 
@@ -2425,7 +2586,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Timeout ID.
 	 */
 	public setTimeout(callback: Function, delay = 0, ...args: unknown[]): NodeJS.Timeout {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return <NodeJS.Timeout>{};
 		}
 
@@ -2566,7 +2727,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Interval ID.
 	 */
 	public setInterval(callback: Function, delay = 0, ...args: unknown[]): NodeJS.Timeout {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return <NodeJS.Timeout>{};
 		}
 		const settings = this.#browserFrame.page.context.browser.settings;
@@ -2631,7 +2792,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns ID.
 	 */
 	public requestAnimationFrame(callback: (timestamp: number) => void): NodeJS.Immediate {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return <NodeJS.Immediate>{};
 		}
 		const settings = this.#browserFrame.page.context.browser.settings;
@@ -2706,7 +2867,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param callback Function to be executed.
 	 */
 	public queueMicrotask(callback: Function): void {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return;
 		}
 		let isAborted = false;
@@ -2747,7 +2908,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Promise.
 	 */
 	public async fetch(url: TRequestInfo, init?: IRequestInit): Promise<Response> {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return Promise.reject(
 				new this.DOMException(
 					"Failed to execute 'fetch' on 'Window': The window is closed.",
@@ -2796,41 +2957,30 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 */
 	public postMessage(message: unknown, targetOrigin = '*', _transfer?: unknown[]): void {
 		// TODO: Implement transfer.
+		WindowPostMessageUtility.postMessage(this, this, message, targetOrigin);
+	}
 
-		if (this.closed) {
-			return;
-		}
-
-		if (targetOrigin && targetOrigin !== '*' && this.location.origin !== targetOrigin) {
-			throw new this.DOMException(
-				`Failed to execute 'postMessage' on 'Window': The target origin provided ('${targetOrigin}') does not match the recipient window\'s origin ('${this.location.origin}').`,
-				DOMExceptionNameEnum.securityError
+	/**
+	 * Creates a deep clone of a value using the structured clone algorithm.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/structured-data.html#dom-structuredclone
+	 * @param value Value.
+	 * @param [_options] Options.
+	 * @param [_options.transfer] Transfer. Not implemented.
+	 * @returns Clone.
+	 */
+	public structuredClone<T>(value: T, _options?: { transfer?: unknown[] }): T {
+		if (!arguments.length) {
+			throw new this.TypeError(
+				`Failed to execute 'structuredClone' on 'Window': 1 argument required, but only 0 present.`
 			);
 		}
-
-		try {
-			JSON.stringify(message);
-		} catch (error) {
-			throw new this.DOMException(
-				`Failed to execute 'postMessage' on 'Window': The provided message cannot be serialized.`,
-				DOMExceptionNameEnum.invalidStateError
-			);
-		}
-
-		this.setTimeout(() =>
-			this.dispatchEvent(
-				new MessageEvent('message', {
-					data: message,
-					origin: this.#browserFrame.parentFrame
-						? this.#browserFrame.parentFrame.window.location.origin
-						: this.#browserFrame.window.location.origin,
-					source: this.#browserFrame.parentFrame
-						? this.#browserFrame.parentFrame.window
-						: this.#browserFrame.window,
-					lastEventId: ''
-				})
-			)
-		);
+		// TODO: Implement transfer.
+		return <T>new WindowStructuredClone({
+			sourceWindow: this,
+			targetWindow: this,
+			method: 'structuredClone'
+		}).clone(value);
 	}
 
 	/**
@@ -2840,7 +2990,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param height Height.
 	 */
 	public resizeTo(width: number, height: number): void {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return;
 		}
 
@@ -2851,7 +3001,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 		}
 
 		// We can only resize the window if it is a popup.
-		if (this.#browserFrame[PropertySymbol.popup]) {
+		if (this.#browserFrame.page[PropertySymbol.popup]) {
 			this.#browserFrame.page.setViewport({ width, height });
 		}
 	}
@@ -2863,7 +3013,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param height Height.
 	 */
 	public resizeBy(width: number, height: number): void {
-		if (this.closed) {
+		if (!this.#isActive()) {
 			return;
 		}
 
@@ -2874,7 +3024,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 		}
 
 		// We can only resize the window if it is a popup.
-		if (this.#browserFrame[PropertySymbol.popup]) {
+		if (this.#browserFrame.page[PropertySymbol.popup]) {
 			const viewport = this.#browserFrame.page.viewport;
 			this.#browserFrame.page.setViewport({
 				width: viewport.width + width,
@@ -2971,75 +3121,14 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	}
 
 	/**
-	 * @override
+	 * Returns true if the window is the active window of its frame.
+	 *
+	 * "closed" is not used for this check, as it can be modified by scripts.
+	 *
+	 * @returns True if active.
 	 */
-	public override [PropertySymbol.destroy](): void {
-		if (this.closed) {
-			return;
-		}
-
-		super[PropertySymbol.destroy]();
-
-		(<boolean>this.closed) = true;
-
-		const mutationObservers = this[PropertySymbol.mutationObservers];
-
-		for (const mutationObserver of mutationObservers) {
-			if (mutationObserver[PropertySymbol.destroy]) {
-				mutationObserver[PropertySymbol.destroy]();
-			}
-		}
-
-		this[PropertySymbol.mutationObservers] = [];
-
-		for (const webSocket of this[PropertySymbol.openWebSockets]) {
-			webSocket[PropertySymbol.destroy]();
-		}
-
-		this[PropertySymbol.openWebSockets] = [];
-
-		this.document[PropertySymbol.destroy]();
-
-		// Create some empty elements for scripts that are still running.
-		const htmlElement = this.document.createElement('html');
-		const headElement = this.document.createElement('head');
-		const bodyElement = this.document.createElement('body');
-
-		htmlElement.appendChild(headElement);
-		htmlElement.appendChild(bodyElement);
-
-		this.document[PropertySymbol.appendChild](htmlElement);
-
-		if (this.location[PropertySymbol.destroy]) {
-			this.location[PropertySymbol.destroy]();
-		}
-
-		if (this.customElements[PropertySymbol.destroy]) {
-			this.customElements[PropertySymbol.destroy]();
-		}
-
-		if (this.history[PropertySymbol.destroy]) {
-			this.history[PropertySymbol.destroy]();
-		}
-
-		this[PropertySymbol.querySelectorCache].clear();
-
-		this[PropertySymbol.modules].json.clear();
-		this[PropertySymbol.modules].css.clear();
-		this[PropertySymbol.modules].esm.clear();
-
-		this.document[PropertySymbol.preloads].clear();
-
-		this.document[PropertySymbol.activeElement] = null;
-		this.document[PropertySymbol.nextActiveElement] = null;
-		this.document[PropertySymbol.currentScript] = null;
-		this.document[PropertySymbol.selection] = null;
-
-		// Clear parent/top references to break circular references
-		this[PropertySymbol.parent] = null;
-		this[PropertySymbol.top] = null;
-
-		WindowBrowserContext.removeWindowBrowserFrameRelation(this);
+	#isActive(): boolean {
+		return this.#browserFrame.window === this;
 	}
 
 	/**

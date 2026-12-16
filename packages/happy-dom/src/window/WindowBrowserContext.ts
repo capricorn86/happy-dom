@@ -5,16 +5,19 @@ import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
 import type IBrowserPage from '../browser/types/IBrowserPage.js';
 import type IBrowserSettings from '../browser/types/IBrowserSettings.js';
 import * as PropertySymbol from '../PropertySymbol.js';
+import Crypto from 'crypto';
 import type BrowserWindow from './BrowserWindow.js';
 
 /**
  * API for accessing the Browser in a Window context without exposing the Browser as accessible properties.
  *
  * The Browser should never be exposed to scripts, as the scripts could then manipulate it, which would lead to security issues.
+ * Browser frames must not be passed to methods on script-visible objects, as scripts can override those methods.
  */
 export default class WindowBrowserContext {
-	private static [PropertySymbol.browserFrames]: Map<number, IBrowserFrame> = new Map();
-	private static [PropertySymbol.windowInternalId] = 0;
+	// Private fields and WeakMaps are used, as properties on the window can be read and modified by scripts.
+	static #browserFrames: WeakMap<BrowserWindow, IBrowserFrame> = new WeakMap();
+	static #windowIDs: WeakMap<BrowserWindow, string> = new WeakMap();
 	#window: BrowserWindow;
 
 	/**
@@ -65,17 +68,33 @@ export default class WindowBrowserContext {
 	/**
 	 * Returns the browser frame of the window.
 	 *
+	 * Null is returned if the window is no longer the active window of the frame (e.g. after a navigation), as references to it must not be able to act on the frame.
+	 *
 	 * @returns Browser frame.
 	 */
 	public getBrowserFrame(): IBrowserFrame | null {
 		if (!this.#window) {
 			return null;
 		}
-		return (
-			(<typeof WindowBrowserContext>this.constructor)[PropertySymbol.browserFrames].get(
-				this.#window[PropertySymbol.internalId]
-			) || null
-		);
+		const browserFrame = WindowBrowserContext.#browserFrames.get(this.#window);
+		if (!browserFrame || browserFrame.window !== this.#window) {
+			return null;
+		}
+		return browserFrame;
+	}
+
+	/**
+	 * Returns a unique ID of the window.
+	 *
+	 * @returns Window ID.
+	 */
+	public getWindowID(): string {
+		let id = WindowBrowserContext.#windowIDs.get(this.#window);
+		if (!id) {
+			id = Crypto.randomUUID();
+			WindowBrowserContext.#windowIDs.set(this.#window, id);
+		}
+		return id;
 	}
 
 	/**
@@ -97,21 +116,21 @@ export default class WindowBrowserContext {
 		window: BrowserWindow,
 		browserFrame: IBrowserFrame
 	): void {
-		const browserFrames = this[PropertySymbol.browserFrames];
-		if (window[PropertySymbol.internalId] === -1) {
-			window[PropertySymbol.internalId] = this[PropertySymbol.windowInternalId];
-			this[PropertySymbol.windowInternalId]++;
-		}
-		browserFrames.set(window[PropertySymbol.internalId], browserFrame);
+		WindowBrowserContext.#browserFrames.set(window, browserFrame);
 	}
 
 	/**
-	 * Assigns the window to a browser frame.
+	 * Removes the relation between a window and its browser frame.
 	 *
 	 * @param window Window.
-	 * @param browserFrame Browser frame.
+	 * @returns Browser frame the window was related to, or null if there was no relation.
 	 */
-	public static removeWindowBrowserFrameRelation(window: BrowserWindow): void {
-		this[PropertySymbol.browserFrames].delete(window[PropertySymbol.internalId]);
+	public static removeWindowBrowserFrameRelation(window: BrowserWindow): IBrowserFrame | null {
+		const browserFrame = WindowBrowserContext.#browserFrames.get(window);
+		if (!browserFrame) {
+			return null;
+		}
+		WindowBrowserContext.#browserFrames.delete(window);
+		return browserFrame;
 	}
 }

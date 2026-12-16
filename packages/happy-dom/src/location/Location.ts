@@ -1,7 +1,7 @@
 import type IBrowserFrame from '../browser/types/IBrowserFrame.js';
-import HashChangeEvent from '../event/events/HashChangeEvent.js';
-import HistoryScrollRestorationEnum from '../history/HistoryScrollRestorationEnum.js';
+import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 import * as PropertySymbol from '../PropertySymbol.js';
+import type BrowserWindow from '../window/BrowserWindow.js';
 
 /**
  * Location.
@@ -12,21 +12,22 @@ export default class Location {
 
 	// Private properties
 	#browserFrame: IBrowserFrame | null;
+	#window: BrowserWindow | null;
 	#url: URL;
-	#hashChangeTimeout: NodeJS.Timeout | null = null;
-	#hashChangeEvents: HashChangeEvent[] = [];
 
 	/**
 	 * Constructor.
 	 *
 	 * @param browserFrame Browser frame.
+	 * @param window Window.
 	 * @param url URL.
 	 */
-	constructor(browserFrame: IBrowserFrame, url: string) {
-		if (!browserFrame) {
+	constructor(browserFrame: IBrowserFrame, window: BrowserWindow, url: string) {
+		if (!browserFrame || !window) {
 			throw new TypeError('Illegal constructor');
 		}
 		this.#browserFrame = browserFrame;
+		this.#window = window;
 		this.#url = new URL(url);
 	}
 
@@ -45,31 +46,14 @@ export default class Location {
 	 * @param hash Value.
 	 */
 	public set hash(hash: string) {
-		const history = this.#browserFrame?.[PropertySymbol.history];
-
-		if (!history || !this.#browserFrame) {
-			return;
-		}
-
 		const url = new URL(this.#url.href);
-		const oldHash = this.#url.hash;
-
 		url.hash = hash;
 
-		if (url.hash !== oldHash) {
-			history.currentItem.popState = true;
+		// Unlike URL.hash, an empty value gives the URL an empty fragment instead of removing it, so that the document isn't reloaded.
+		const href = url.hash ? url.href : url.href.split('#')[0] + '#';
 
-			history.push({
-				title: '',
-				href: url.href,
-				state: history.currentItem.state,
-				popState: true,
-				scrollRestoration: HistoryScrollRestorationEnum.manual,
-				method: history.currentItem.method,
-				formData: history.currentItem.formData || null
-			});
-
-			this[PropertySymbol.setURL](this.#browserFrame, url.href);
+		if (href !== this.#url.href) {
+			this.href = href;
 		}
 	}
 
@@ -88,6 +72,11 @@ export default class Location {
 	 * @param host Value.
 	 */
 	public set host(host: string) {
+		if (this.#hasOpaquePath()) {
+			// This is what Chrome does when the URL can't be changed.
+			this.hash = 'blocked';
+			return;
+		}
 		const url = new URL(this.#url.href);
 		url.host = host;
 		this.href = url.href;
@@ -108,6 +97,11 @@ export default class Location {
 	 * @param hostname Value.
 	 */
 	public set hostname(hostname: string) {
+		if (this.#hasOpaquePath()) {
+			// This is what Chrome does when the URL can't be changed.
+			this.hash = 'blocked';
+			return;
+		}
 		const url = new URL(this.#url.href);
 		url.hostname = hostname;
 		this.href = url.href;
@@ -124,17 +118,7 @@ export default class Location {
 	 * Override set href.
 	 */
 	public set href(url: string) {
-		if (!this.#browserFrame) {
-			return;
-		}
-
-		this.#browserFrame.goto(url).catch((error) => {
-			if (this.#browserFrame?.page?.console) {
-				this.#browserFrame.page.console.error(error);
-			} else {
-				throw error;
-			}
-		});
+		this.#navigate(url);
 	}
 
 	/**
@@ -161,6 +145,11 @@ export default class Location {
 	 * @param pathname Value.
 	 */
 	public set pathname(pathname: string) {
+		if (this.#hasOpaquePath()) {
+			// This is what Chrome does when the URL can't be changed.
+			this.hash = 'blocked';
+			return;
+		}
 		const url = new URL(this.#url.href);
 		url.pathname = pathname;
 		this.href = url.href;
@@ -181,6 +170,10 @@ export default class Location {
 	 * @param port Value.
 	 */
 	public set port(port: string) {
+		// URLs without a host and "file:" URLs can't have a port.
+		if (!this.#url.host || this.#url.protocol === 'file:') {
+			return;
+		}
 		const url = new URL(this.#url.href);
 		url.port = port;
 		this.href = url.href;
@@ -203,6 +196,10 @@ export default class Location {
 	public set protocol(protocol: string) {
 		const url = new URL(this.#url.href);
 		url.protocol = protocol;
+		// Location can only change the protocol to HTTP(S).
+		if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+			return;
+		}
 		this.href = url.href;
 	}
 
@@ -232,7 +229,7 @@ export default class Location {
 	 * @param url URL.
 	 */
 	public replace(url: string | URL): void {
-		this.href = String(url);
+		this.#navigate(String(url), 'replace');
 	}
 
 	/**
@@ -248,53 +245,40 @@ export default class Location {
 	 * Reloads the resource from the current URL.
 	 */
 	public reload(): void {
-		if (!this.#browserFrame) {
+		const browserFrame = this.#getActiveBrowserFrame();
+
+		if (!browserFrame) {
 			return;
 		}
 
-		this.#browserFrame.goto(this.href).catch((error) => {
-			if (this.#browserFrame?.page.console) {
-				this.#browserFrame.page.console.error(error);
-			} else {
-				throw error;
-			}
-		});
+		browserFrame[PropertySymbol.navigator]
+			.reload()
+			.catch((error) => browserFrame.page.console.error(error));
 	}
 
 	/**
 	 * Replaces the current URL state with the provided one without navigating to the new URL.
 	 *
-	 * @param browserFrame Browser frame that must match the current one as validation.
+	 * @param window Window that must match the window of the location as validation.
 	 * @param url URL.
 	 */
-	public [PropertySymbol.setURL](browserFrame: IBrowserFrame, url: string): void {
-		if (!this.#browserFrame) {
+	public [PropertySymbol.setURL](window: BrowserWindow, url: string): void {
+		const ownWindow = this.#window;
+
+		if (!ownWindow) {
 			return;
 		}
 
-		if (this.#browserFrame !== browserFrame) {
-			throw new Error('Failed to set URL. Browser frame mismatch.');
+		if (ownWindow !== window) {
+			throw new ownWindow.Error('Failed to set URL. Window mismatch.');
 		}
 
-		const oldURL = this.#url.href;
 		const oldHash = this.#url.hash;
 
 		this.#url.href = url;
 
 		if (this.#url.hash !== oldHash) {
-			const newURL = this.#url.href;
-			this.#hashChangeEvents.push(new HashChangeEvent('hashchange', { oldURL, newURL }));
-			this.#browserFrame?.window?.document?.[PropertySymbol.clearCache]();
-			if (this.#hashChangeTimeout) {
-				this.#browserFrame.window?.clearTimeout(this.#hashChangeTimeout);
-			}
-			this.#hashChangeTimeout = this.#browserFrame.window?.setTimeout(() => {
-				const hashChangeEvents = this.#hashChangeEvents;
-				this.#hashChangeEvents = [];
-				for (const event of hashChangeEvents) {
-					this.#browserFrame?.window?.dispatchEvent(event);
-				}
-			});
+			ownWindow.document?.[PropertySymbol.clearCache]();
 		}
 	}
 
@@ -302,10 +286,8 @@ export default class Location {
 	 * Destroys the location.
 	 */
 	public [PropertySymbol.destroy](): void {
-		if (this.#hashChangeTimeout) {
-			this.#browserFrame?.window?.clearTimeout(this.#hashChangeTimeout);
-		}
 		this.#browserFrame = null;
+		this.#window = null;
 	}
 
 	/**
@@ -315,5 +297,60 @@ export default class Location {
 	 */
 	public toString(): string {
 		return this.#url.toString();
+	}
+
+	/**
+	 * Returns the browser frame if the window of the location is the active window of it.
+	 *
+	 * @returns Browser frame, or null if the window has been closed or replaced by a navigation.
+	 */
+	#getActiveBrowserFrame(): IBrowserFrame | null {
+		if (!this.#browserFrame || !this.#window || this.#browserFrame.window !== this.#window) {
+			return null;
+		}
+		return this.#browserFrame;
+	}
+
+	/**
+	 * Returns true if the URL has an opaque path (e.g. "about:blank" or "mailto:").
+	 *
+	 * URL ignores changes to the host and path of such URLs.
+	 *
+	 * @see https://url.spec.whatwg.org/#url-opaque-path
+	 * @returns True if the URL has an opaque path.
+	 */
+	#hasOpaquePath(): boolean {
+		return !this.#url.href.slice(this.#url.protocol.length).startsWith('/');
+	}
+
+	/**
+	 * Navigates the frame.
+	 *
+	 * The frame is also the source frame of the navigation, as a Location can only be accessed directly from the same origin (cross-origin access goes through BrowserWindowProxy).
+	 *
+	 * @param url URL.
+	 * @param [historyHandling] History handling.
+	 */
+	#navigate(url: string, historyHandling: 'auto' | 'replace' = 'auto'): void {
+		const browserFrame = this.#getActiveBrowserFrame();
+
+		if (!browserFrame) {
+			return;
+		}
+
+		if (
+			browserFrame.page.mainFrame === browserFrame &&
+			BrowserFrameURL.getRelativeURL(browserFrame, url).protocol === 'data:'
+		) {
+			browserFrame.page.console.error('Not allowed to navigate top frame to data URL: ' + url);
+			return;
+		}
+
+		const navigator = browserFrame[PropertySymbol.navigator];
+		const navigation =
+			historyHandling === 'replace'
+				? navigator.replace({ url, sourceFrame: browserFrame })
+				: navigator.goto({ url, sourceFrame: browserFrame });
+		navigation.catch((error) => browserFrame.page.console.error(error));
 	}
 }

@@ -12,6 +12,7 @@ import URL from '../url/URL.js';
 import WindowBrowserContext from '../window/WindowBrowserContext.js';
 import * as PropertySymbol from '../PropertySymbol.js';
 import CookieDomainUtility from '../cookie/urilities/CookieDomainUtility.js';
+import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 
 /**
  * CookieStore.
@@ -62,22 +63,27 @@ export default class CookieStore extends EventTarget {
 		if (!browserFrame) {
 			return [];
 		}
+		const windowURL = BrowserFrameURL.getWindowURL(browserFrame, this.#window);
+		const origin = BrowserFrameURL.getWindowOrigin(browserFrame, this.#window);
+		if (!windowURL || !origin) {
+			return [];
+		}
 
 		const options: ICookieStoreGetOptions =
 			typeof nameOrOptions === 'string' ? { name: nameOrOptions } : nameOrOptions || {};
 
 		let targetURL: URL;
 		if (options.url) {
-			targetURL = new URL(options.url, this.#window.location.href);
+			targetURL = new URL(options.url, windowURL);
 			// In a document context, only the current URL is valid
-			if (targetURL.origin !== this.#window.location.origin) {
+			if (origin === 'null' || targetURL.origin !== origin) {
 				throw new this.#window.DOMException(
 					`Failed to execute 'getAll' on 'CookieStore': URL must match the document origin`,
 					DOMExceptionNameEnum.securityError
 				);
 			}
 		} else {
-			targetURL = <URL>(<unknown>this.#window.location);
+			targetURL = windowURL;
 		}
 
 		const internalCookies = browserFrame.page.context.cookieContainer.getCookies(targetURL, true);
@@ -104,6 +110,14 @@ export default class CookieStore extends EventTarget {
 		if (!browserFrame) {
 			return;
 		}
+		const windowURL = BrowserFrameURL.getWindowURL(browserFrame, this.#window);
+		const origin = BrowserFrameURL.getWindowOrigin(browserFrame, this.#window);
+		if (!windowURL || !origin || origin === 'null') {
+			throw new this.#window.DOMException(
+				`Failed to execute 'set' on 'CookieStore': The window is no longer active.`,
+				DOMExceptionNameEnum.invalidStateError
+			);
+		}
 
 		let options: ICookieStoreSetOptions;
 		if (typeof nameOrOptions === 'string') {
@@ -123,7 +137,7 @@ export default class CookieStore extends EventTarget {
 			);
 		}
 
-		const originURL = <URL>(<unknown>this.#window.location);
+		const originURL = windowURL;
 		if (
 			options.domain !== undefined &&
 			options.domain !== null &&

@@ -43,6 +43,27 @@ describe('SyncFetch', () => {
 	});
 
 	describe('send()', () => {
+		it('Excludes the fragment from a data URL response body.', () => {
+			const response = new SyncFetch({
+				browserFrame,
+				window,
+				url: 'data:text/plain,Hello%23World#fragment'
+			}).send();
+
+			expect(response.body!.toString()).toBe('Hello#World');
+			expect(response.headers.get('Content-Type')).toBe('text/plain');
+		});
+
+		it('Excludes the fragment before decoding a base64 data URL.', () => {
+			const response = new SyncFetch({
+				browserFrame,
+				window,
+				url: 'data:text/plain;base64,SGVsbG8=#fragment'
+			}).send();
+
+			expect(response.body!.toString()).toBe('Hello');
+		});
+
 		it('Rejects with error if url is protocol relative.', () => {
 			const url = '//example.com/';
 			let error: Error | null = null;
@@ -57,7 +78,7 @@ describe('SyncFetch', () => {
 					}
 				}).send();
 			} catch (e) {
-				error = e;
+				error = <Error>e;
 			}
 
 			expect(error).toEqual(
@@ -82,7 +103,7 @@ describe('SyncFetch', () => {
 					}
 				}).send();
 			} catch (e) {
-				error = e;
+				error = <Error>e;
 			}
 
 			expect(error).toEqual(
@@ -107,7 +128,7 @@ describe('SyncFetch', () => {
 					}
 				}).send();
 			} catch (e) {
-				error = e;
+				error = <Error>e;
 			}
 
 			expect(error).toEqual(
@@ -184,7 +205,7 @@ describe('SyncFetch', () => {
 			expect(response.body!.toString()).toBe(responseText);
 			expect(response.headers instanceof Headers).toBe(true);
 
-			const headers = {};
+			const headers: { [k: string]: string } = {};
 			for (const [key, value] of response.headers) {
 				headers[key] = value;
 			}
@@ -321,7 +342,7 @@ describe('SyncFetch', () => {
 			expect(response.body!.toString()).toBe(responseText);
 			expect(response.headers instanceof Headers).toBe(true);
 
-			const headers = {};
+			const headers: { [k: string]: string } = {};
 			for (const [key, value] of response.headers) {
 				headers[key] = value;
 			}
@@ -421,7 +442,7 @@ describe('SyncFetch', () => {
 			expect(response.body!.toString()).toBe('intercepted text');
 			expect(response.headers instanceof Headers).toBe(true);
 
-			const headers = {};
+			const headers: { [k: string]: string } = {};
 			for (const [key, value] of response.headers) {
 				headers[key] = value;
 			}
@@ -515,7 +536,7 @@ describe('SyncFetch', () => {
 			expect(response.body!.toString()).toBe(responseText);
 			expect(response.headers instanceof Headers).toBe(true);
 
-			const headers = {};
+			const headers: { [k: string]: string } = {};
 			for (const [key, value] of response.headers) {
 				headers[key] = value;
 			}
@@ -929,6 +950,85 @@ describe('SyncFetch', () => {
 			);
 		});
 
+		it('Uses the origin of the document and not the location of the window for cross-origin requests.', async () => {
+			const originURL = 'http://localhost:8080';
+			browserFrame.url = originURL;
+			const url = 'http://other.origin.com/some/path';
+
+			browserFrame.page.context.cookieContainer.addCookies([
+				{
+					key: 'key1',
+					originURL: new URL(url),
+					value: 'value1',
+					domain: 'other.origin.com',
+					path: '/'
+				}
+			]);
+
+			const requestArgs: string[] = [];
+
+			mockModule('child_process', {
+				execFileSync: (_command: string, args: string[]) => {
+					requestArgs.push(args[1]);
+					return JSON.stringify({
+						error: null,
+						incomingMessage: {
+							statusCode: 200,
+							statusMessage: 'OK',
+							rawHeaders: [],
+							data: ''
+						}
+					});
+				}
+			});
+
+			// Scripts can access and overwrite the internal location of the window.
+			(<{ href: string }>window[PropertySymbol.location]) = { href: url };
+
+			let error: Error | null = null;
+
+			try {
+				new SyncFetch({ browserFrame, window, url }).send();
+			} catch (e) {
+				error = <Error>e;
+			}
+
+			expect(error?.message).toContain('Cross-Origin Request Blocked');
+			expect(requestArgs.length).toBe(1);
+			expect(requestArgs[0]).toContain(`"Origin": "${originURL}"`);
+			expect(requestArgs[0]).not.toContain('Cookie');
+		});
+
+		it("Doesn't send requests from a window that is not the current window of the frame.", async () => {
+			browserFrame.url = 'http://localhost:8080';
+			const otherWindow = (await browserFrame.page.context.newPage()).mainFrame.window;
+			const url = 'http://localhost:8080/some/path';
+			let requestCount = 0;
+
+			mockModule('child_process', {
+				execFileSync: () => {
+					requestCount++;
+					return '';
+				}
+			});
+
+			let error: Error | null = null;
+
+			try {
+				new SyncFetch({ browserFrame, window: otherWindow, url }).send();
+			} catch (e) {
+				error = <Error>e;
+			}
+
+			expect(error).toEqual(
+				new DOMException(
+					`Failed to perform request to "${url}": The window is no longer active.`,
+					DOMExceptionNameEnum.invalidStateError
+				)
+			);
+			expect(requestCount).toBe(0);
+		});
+
 		it('Allows cross-origin request if "Browser.settings.fetch.disableSameOriginPolicy" is set to "true".', async () => {
 			const originURL = 'http://localhost:8080';
 
@@ -1327,7 +1427,7 @@ describe('SyncFetch', () => {
 					url: url1
 				}).send();
 			} catch (e) {
-				error = e;
+				error = <Error>e;
 			}
 
 			expect(error).toEqual(
@@ -1497,7 +1597,7 @@ describe('SyncFetch', () => {
 					}
 				}).send();
 			} catch (e) {
-				error = e;
+				error = <Error>e;
 			}
 
 			expect(error).toEqual(
@@ -1535,7 +1635,7 @@ describe('SyncFetch', () => {
 					url
 				}).send();
 			} catch (e) {
-				error = e;
+				error = <Error>e;
 			}
 
 			expect(error).toEqual(
@@ -1745,7 +1845,7 @@ describe('SyncFetch', () => {
 					url
 				}).send();
 			} catch (e) {
-				error = e;
+				error = <Error>e;
 			}
 
 			expect(error).toEqual(
@@ -2040,7 +2140,7 @@ describe('SyncFetch', () => {
 					url
 				}).send();
 			} catch (e) {
-				error = e;
+				error = <Error>e;
 			}
 
 			expect(error).toEqual(
@@ -2328,7 +2428,7 @@ describe('SyncFetch', () => {
 					url
 				}).send();
 			} catch (e) {
-				error = e;
+				error = <Error>e;
 			}
 
 			expect(error).toEqual(
@@ -2360,7 +2460,7 @@ describe('SyncFetch', () => {
 					}
 				}).send();
 			} catch (e) {
-				error = e;
+				error = <Error>e;
 			}
 			expect(error).toEqual(
 				new window.DOMException('signal is aborted without reason', DOMExceptionNameEnum.abortError)
@@ -2388,7 +2488,7 @@ describe('SyncFetch', () => {
 					}
 				}).send();
 			} catch (e) {
-				error = e;
+				error = <Error>e;
 			}
 			expect(error).toBe(1);
 		});
@@ -2835,7 +2935,7 @@ describe('SyncFetch', () => {
 					}
 				}).send();
 			} catch (e) {
-				error = e;
+				error = <Error>e;
 			}
 
 			expect(error).toEqual(
@@ -2992,12 +3092,12 @@ describe('SyncFetch', () => {
 			const response2 = new SyncFetch({ browserFrame, window, url }).send();
 			const text2 = response2.body!.toString();
 
-			const headers1 = {};
+			const headers1: { [k: string]: string } = {};
 			for (const [key, value] of response1.headers) {
 				headers1[key] = value;
 			}
 
-			const headers2 = {};
+			const headers2: { [k: string]: string } = {};
 			for (const [key, value] of response2.headers) {
 				headers2[key] = value;
 			}
@@ -3090,12 +3190,12 @@ describe('SyncFetch', () => {
 			const response2 = new SyncFetch({ browserFrame, window, url }).send();
 			const text2 = response2.body!.toString();
 
-			const headers1 = {};
+			const headers1: { [k: string]: string } = {};
 			for (const [key, value] of response1.headers) {
 				headers1[key] = value;
 			}
 
-			const headers2 = {};
+			const headers2: { [k: string]: string } = {};
 			for (const [key, value] of response2.headers) {
 				headers2[key] = value;
 			}
@@ -3230,17 +3330,17 @@ describe('SyncFetch', () => {
 			const response3 = new SyncFetch({ browserFrame, window, url }).send();
 			const text3 = response3.body!.toString();
 
-			const headers1 = {};
+			const headers1: { [k: string]: string } = {};
 			for (const [key, value] of response1.headers) {
 				headers1[key] = value;
 			}
 
-			const headers2 = {};
+			const headers2: { [k: string]: string } = {};
 			for (const [key, value] of response2.headers) {
 				headers2[key] = value;
 			}
 
-			const headers3 = {};
+			const headers3: { [k: string]: string } = {};
 			for (const [key, value] of response3.headers) {
 				headers3[key] = value;
 			}
@@ -3382,12 +3482,12 @@ describe('SyncFetch', () => {
 			}).send();
 			const text2 = response2.body!.toString();
 
-			const headers1 = {};
+			const headers1: { [k: string]: string } = {};
 			for (const [key, value] of response1.headers) {
 				headers1[key] = value;
 			}
 
-			const headers2 = {};
+			const headers2: { [k: string]: string } = {};
 			for (const [key, value] of response2.headers) {
 				headers2[key] = value;
 			}
@@ -3527,12 +3627,12 @@ describe('SyncFetch', () => {
 			const response2 = new SyncFetch({ browserFrame, window, url }).send();
 			const text2 = response2.body!.toString();
 
-			const headers1 = {};
+			const headers1: { [k: string]: string } = {};
 			for (const [key, value] of response1.headers) {
 				headers1[key] = value;
 			}
 
-			const headers2 = {};
+			const headers2: { [k: string]: string } = {};
 			for (const [key, value] of response2.headers) {
 				headers2[key] = value;
 			}
@@ -3701,22 +3801,22 @@ describe('SyncFetch', () => {
 			}).send();
 			const cachedText2 = cachedResponse2.body!.toString();
 
-			const headers1 = {};
+			const headers1: { [k: string]: string } = {};
 			for (const [key, value] of response1.headers) {
 				headers1[key] = value;
 			}
 
-			const headers2 = {};
+			const headers2: { [k: string]: string } = {};
 			for (const [key, value] of response2.headers) {
 				headers2[key] = value;
 			}
 
-			const cachedHeaders1 = {};
+			const cachedHeaders1: { [k: string]: string } = {};
 			for (const [key, value] of cachedResponse1.headers) {
 				cachedHeaders1[key] = value;
 			}
 
-			const cachedHeaders2 = {};
+			const cachedHeaders2: { [k: string]: string } = {};
 			for (const [key, value] of cachedResponse2.headers) {
 				cachedHeaders2[key] = value;
 			}
