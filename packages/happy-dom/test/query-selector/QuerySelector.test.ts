@@ -37,6 +37,32 @@ describe('QuerySelector', () => {
 			expect(() => container.querySelectorAll(<string>(<unknown>true))).not.toThrow();
 		});
 
+		it('Returns all matches in document order for a list with many nested items.', () => {
+			const list = document.createElement('ul');
+			let html = '';
+			for (let i = 0; i < 300; i++) {
+				html += `<li id="item${i}"><span class="label">${i}</span><b class="${i % 2 ? 'odd' : 'even'}"></b></li>`;
+			}
+			list.innerHTML = html;
+
+			const all = list.querySelectorAll('*');
+			expect(all.length).toBe(900);
+			expect(all[0]).toBe(list.children[0]);
+			expect(all[1]).toBe(list.children[0].children[0]);
+			expect(all[2]).toBe(list.children[0].children[1]);
+			expect(all[899]).toBe(list.children[299].children[1]);
+
+			const labels = list.querySelectorAll('li > .label');
+			expect(labels.length).toBe(300);
+			expect(Array.from(labels).map((label) => label.textContent)).toEqual(
+				Array.from({ length: 300 }, (_, i) => String(i))
+			);
+
+			const adjacent = list.querySelectorAll('.label + .odd');
+			expect(adjacent.length).toBe(150);
+			expect(adjacent[0]).toBe(list.children[1].children[1]);
+		});
+
 		it('Converts selector values to string.', () => {
 			const container = document.createElement('div');
 			container.innerHTML = `
