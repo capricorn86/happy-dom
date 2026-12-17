@@ -531,7 +531,11 @@ export default class CSSPropertyManager {
 		const _class = <typeof CSSPropertyManager>this.constructor;
 		const clone: CSSPropertyManager = new _class();
 
-		clone.properties = structuredClone(this.properties);
+		// Property values are flat objects, so a one level copy is enough (and a lot faster than structuredClone()).
+		for (const name of Object.keys(this.properties)) {
+			const property = this.properties[name];
+			clone.properties[name] = { value: property.value, important: property.important };
+		}
 		clone.definedPropertyNames = Object.assign({}, this.definedPropertyNames);
 
 		return clone;
