@@ -334,14 +334,15 @@ export default class MediaQueryItem {
 			!new WindowBrowserContext(this.window).getSettings()?.disableComputedStyleRendering &&
 			value.endsWith('em')
 		) {
-			this.rootFontSize =
+			// The root font size is not stored, as it may change after the media query has been parsed.
+			const rootFontSize =
 				this.rootFontSize ||
 				parseFloat(this.window.getComputedStyle(this.window.document.documentElement).fontSize);
 			return CSSMeasurementConverter.toPixels({
 				window: this.window,
 				value,
-				rootFontSize: this.rootFontSize,
-				parentFontSize: this.rootFontSize
+				rootFontSize,
+				parentFontSize: rootFontSize
 			});
 		}
 		return CSSMeasurementConverter.toPixels({

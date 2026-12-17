@@ -133,5 +133,24 @@ describe('CSSComputedStyle', () => {
 
 			expect(propertyManager.get('width')).toBe(null);
 		});
+
+		it('Evaluates media rules again when the style is computed again.', () => {
+			const style = document.createElement('style');
+			style.textContent = '@media (max-width: 600px) { div { color: red; } }';
+			document.head.appendChild(style);
+			document.body.appendChild(element);
+
+			expect(new CSSComputedStyle(element).getComputedStyle().get('color')).toBe(null);
+
+			window.happyDOM.setViewport({ width: 500 });
+			element.setAttribute('class', 'resized');
+
+			expect(new CSSComputedStyle(element).getComputedStyle().get('color')?.value).toBe('red');
+
+			window.happyDOM.setViewport({ width: 1024 });
+			element.setAttribute('class', '');
+
+			expect(new CSSComputedStyle(element).getComputedStyle().get('color')).toBe(null);
+		});
 	});
 });
