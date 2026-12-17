@@ -23,9 +23,19 @@ import CSSScopeRule from '../../rules/CSSScopeRule.js';
 import type CSSStyleSheet from '../../CSSStyleSheet.js';
 import CSSVariableFormatter from '../property-manager/utilities/CSSVariableFormatter.js';
 import type HTMLElement from '../../../nodes/html-element/HTMLElement.js';
+import type BrowserWindow from '../../../window/BrowserWindow.js';
 import type Node from '../../../nodes/node/Node.js';
 
 const CSS_MEASUREMENT_REGEXP = /[0-9.]+(px|rem|em|vw|vh|%|vmin|vmax|cm|mm|in|pt|pc|Q)/g;
+const MEDIA_QUERY_LIST_CACHE: WeakMap<
+	CSSMediaRule,
+	{
+		window: BrowserWindow;
+		media: string;
+		rootElement: MediaQueryList | null;
+		element: MediaQueryList | null;
+	}
+> = new WeakMap();
 
 type IStyleAndElement = {
 	element: Element | ShadowRoot | Document | null;
@@ -376,12 +386,7 @@ export default class CSSComputedStyle {
 				}
 			} else if (
 				rule.type === CSSRuleTypeEnum.mediaRule &&
-				// TODO: We need to send in a predefined root font size as it will otherwise be calculated using Window.getComputedStyle(), which will cause a never ending loop. Is there another solution?
-				new MediaQueryList({
-					window,
-					media: (<CSSMediaRule>rule).conditionText,
-					rootFontSize: this.element[PropertySymbol.tagName] === 'HTML' ? 16 : null
-				}).matches
+				this.getMediaQueryList(<CSSMediaRule>rule).matches
 			) {
 				this.parseCSSRules({
 					elements: options.elements,
@@ -446,6 +451,35 @@ export default class CSSComputedStyle {
 				// TODO: Add support for CSSContainerRule, which would require element sizes to be measured.
 			}
 		}
+	}
+
+	/**
+	 * Returns a media query list for a media rule.
+	 *
+	 * The list is cached per rule, so that the media query isn't parsed again every time a style is computed. The list evaluates "matches" every time it is called, so it is still correct after a resize.
+	 *
+	 * @param rule Media rule.
+	 * @returns Media query list.
+	 */
+	private getMediaQueryList(rule: CSSMediaRule): MediaQueryList {
+		const window = this.element[PropertySymbol.window];
+		const media = rule.conditionText;
+		const isRootElement = this.element[PropertySymbol.tagName] === 'HTML';
+		let cached = MEDIA_QUERY_LIST_CACHE.get(rule);
+
+		if (!cached || cached.window !== window || cached.media !== media) {
+			cached = { window, media, rootElement: null, element: null };
+			MEDIA_QUERY_LIST_CACHE.set(rule, cached);
+		}
+
+		if (isRootElement) {
+			// TODO: We need to send in a predefined root font size as it will otherwise be calculated using Window.getComputedStyle(), which will cause a never ending loop. Is there another solution?
+			cached.rootElement ??= new MediaQueryList({ window, media, rootFontSize: 16 });
+			return cached.rootElement;
+		}
+
+		cached.element ??= new MediaQueryList({ window, media });
+		return cached.element;
 	}
 
 	/**
