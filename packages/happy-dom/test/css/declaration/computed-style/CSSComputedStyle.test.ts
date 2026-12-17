@@ -133,5 +133,25 @@ describe('CSSComputedStyle', () => {
 
 			expect(propertyManager.get('width')).toBe(null);
 		});
+
+		it('Does not share inherited property values between elements.', () => {
+			element.setAttribute('style', 'font-size: 10px; color: red;');
+			document.body.appendChild(element);
+			element.innerHTML = '<span style="font-size: 20px; color: green;"></span><span></span>';
+
+			const parent = new CSSComputedStyle(element).getComputedStyle();
+			const first = new CSSComputedStyle(<HTMLElement>element.children[0]).getComputedStyle();
+			const second = new CSSComputedStyle(<HTMLElement>element.children[1]).getComputedStyle();
+
+			expect(first.get('font-size')?.value).toBe('20px');
+			expect(first.get('color')?.value).toBe('green');
+			expect(second.get('font-size')?.value).toBe('10px');
+			expect(second.get('color')?.value).toBe('red');
+
+			first.properties['color'].value = 'blue';
+
+			expect(second.get('color')?.value).toBe('red');
+			expect(parent.get('color')?.value).toBe('red');
+		});
 	});
 });
