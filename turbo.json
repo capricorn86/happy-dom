@@ -47,6 +47,9 @@
 		"test:circular-dependencies": {
 			"dependsOn": ["^compile"],
 			"inputs": ["lib/**"]
+		},
+		"docs:generate": {
+			"cache": false
 		}
 	}
 }
