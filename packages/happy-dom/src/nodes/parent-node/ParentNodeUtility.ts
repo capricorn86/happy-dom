@@ -163,13 +163,18 @@ export default class ParentNodeUtility {
 		namespaceURI: string,
 		tagName: string
 	): HTMLCollection<Element> {
+		// The owner document is null when the parent node is a document.
+		const ownerDocument = parentNode[PropertySymbol.ownerDocument] ?? <Document>parentNode;
 		// When the namespace is HTML, the tag name is case-insensitive.
 		const formattedTagName =
 			namespaceURI === NamespaceURI.html &&
-			parentNode[PropertySymbol.ownerDocument][PropertySymbol.contentType] === 'text/html'
+			ownerDocument[PropertySymbol.contentType] === 'text/html'
 				? tagName.toUpperCase()
 				: tagName;
 		const includeAll = tagName === '*';
+		const includeAllNamespaces = namespaceURI === '*';
+		// An empty namespace is treated as null.
+		const formattedNamespaceURI = namespaceURI || null;
 
 		const find = (
 			parent: Element | DocumentFragment | Document,
@@ -179,8 +184,13 @@ export default class ParentNodeUtility {
 
 			for (const element of (<DocumentFragment>parent)[PropertySymbol.elementArray]) {
 				if (
-					(includeAll || element[PropertySymbol.tagName] === formattedTagName) &&
-					element[PropertySymbol.namespaceURI] === namespaceURI
+					// The tag name is matched against the local name, as the
+					// qualified name may be prefixed or, for HTML elements,
+					// upper-cased (e.g. "PARSERERROR" for "parsererror").
+					(includeAll ||
+						element[PropertySymbol.localName] === tagName ||
+						element[PropertySymbol.tagName] === formattedTagName) &&
+					(includeAllNamespaces || element[PropertySymbol.namespaceURI] === formattedNamespaceURI)
 				) {
 					elements.push(<Element>element);
 				}
@@ -197,7 +207,8 @@ export default class ParentNodeUtility {
 
 		const query = (): Element[] => {
 			const cache = parentNode[PropertySymbol.cache].elementsByTagNameNS;
-			const cachedItems = cache.get(tagName);
+			const cacheKey = `${namespaceURI}\n${tagName}`;
+			const cachedItems = cache.get(cacheKey);
 
 			if (cachedItems?.result) {
 				const items = cachedItems.result.deref();
@@ -210,7 +221,7 @@ export default class ParentNodeUtility {
 			const items = find(parentNode, cachedResult);
 
 			cachedResult.result = new WeakRef(items);
-			cache.set(tagName, cachedResult);
+			cache.set(cacheKey, cachedResult);
 
 			return items;
 		};
