@@ -84,7 +84,8 @@ export default class FormData implements Iterable<[string, string | File]> {
 							case 'submit':
 							case 'reset':
 							case 'button':
-								if (item === submitter && (<HTMLInputElement>item).value) {
+								// Without a "value" attribute, browsers send their default label, which is not supported.
+								if (item === submitter && (<HTMLInputElement>item).hasAttribute('value')) {
 									this.append(name, (<HTMLInputElement>item).value);
 								}
 								break;
@@ -94,7 +95,7 @@ export default class FormData implements Iterable<[string, string | File]> {
 						}
 						break;
 					case 'BUTTON':
-						if (item === submitter && (<HTMLButtonElement>item).value) {
+						if (item === submitter) {
 							this.append(name, (<HTMLButtonElement>item).value);
 						}
 						break;

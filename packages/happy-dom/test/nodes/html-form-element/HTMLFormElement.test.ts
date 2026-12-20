@@ -1081,7 +1081,7 @@ describe('HTMLFormElement', () => {
 			expect((<SubmitEvent>(<unknown>submitEvent)).submitter).toBe(root.children[1]);
 
 			expect(window.location.href).toBe(
-				'https://localhost:3000/?text1=value&checkbox1=value1&radio1=value2'
+				'https://localhost:3000/?text1=value&button1=&checkbox1=value1&radio1=value2'
 			);
 		});
 
