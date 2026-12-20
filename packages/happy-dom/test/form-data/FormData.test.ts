@@ -178,7 +178,7 @@ describe('FormData', () => {
 			expect(formData.get('button1')).toBe('button');
 		});
 
-		it('Only sends button value if the button has a name and value.', () => {
+		it('Only sends button value if the button is the submitter.', () => {
 			const form = document.createElement('form');
 			const button1 = document.createElement('button');
 			const button2 = document.createElement('input');
@@ -202,10 +202,30 @@ describe('FormData', () => {
 			form.appendChild(button3);
 			form.appendChild(button4);
 
-			expect(new window.FormData(form, button1).get('button1')).toBe(null);
+			expect(new window.FormData(form, button1).get('button1')).toBe('');
 			expect(new window.FormData(form, button2).get('button2')).toBe(null);
 			expect(new window.FormData(form, button3).get('button3')).toBe('button3');
 			expect(new window.FormData(form, button4).get('button4')).toBe('button4');
+		});
+
+		it('Sends an empty value if the value of the submitter is empty.', () => {
+			const form = document.createElement('form');
+			const button = document.createElement('button');
+			const input = document.createElement('input');
+
+			button.name = 'button';
+			button.value = '';
+
+			input.type = 'submit';
+			input.name = 'input';
+			input.value = '';
+
+			form.appendChild(button);
+			form.appendChild(input);
+
+			expect(Array.from(new window.FormData(form, button))).toEqual([['button', '']]);
+			expect(Array.from(new window.FormData(form, input))).toEqual([['input', '']]);
+			expect(Array.from(new window.FormData(form))).toEqual([]);
 		});
 
 		it('Supports input elements with empty values.', () => {
