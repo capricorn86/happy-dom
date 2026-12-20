@@ -322,6 +322,36 @@ describe('ParentNodeUtility', () => {
 			).toEqual(3);
 		});
 
+		it('Returns elements in any namespace when namespace is *.', () => {
+			const parent = document.createElement('div');
+			const div1 = document.createElementNS(NamespaceURI.svg, 'div');
+			const div2 = document.createElement('div');
+			const span1 = document.createElementNS(NamespaceURI.svg, 'span');
+
+			parent.appendChild(div1);
+			parent.appendChild(div2);
+			div2.appendChild(span1);
+
+			const elements = ParentNodeUtility.getElementsByTagNameNS(parent, '*', 'div');
+
+			expect(elements.length).toBe(2);
+			expect(elements[0]).toBe(div1);
+			expect(elements[1]).toBe(div2);
+			expect(ParentNodeUtility.getElementsByTagNameNS(parent, '*', '*').length).toBe(3);
+		});
+
+		it('Matches elements by local name.', () => {
+			const parent = document.createElement('div');
+			const parserError = document.createElementNS(NamespaceURI.html, 'parsererror');
+
+			parent.appendChild(parserError);
+
+			expect(ParentNodeUtility.getElementsByTagNameNS(parent, '*', 'parsererror').length).toBe(1);
+			expect(
+				ParentNodeUtility.getElementsByTagNameNS(parent, NamespaceURI.html, 'parsererror').length
+			).toBe(1);
+		});
+
 		it('Matches SVG elements local name and namespace.', () => {
 			const parent = document.createElement('div');
 			const svg = document.createElementNS(NamespaceURI.svg, 'svg');

@@ -160,6 +160,13 @@ describe('DOMParser', () => {
                 </breakfast_menu>`);
 		});
 
+		it('Returns a parsererror element for XML with multiple root elements.', () => {
+			const newDocument = domParser.parseFromString('<a/><b/>', 'application/xml');
+
+			expect(newDocument.documentElement?.localName).toBe('a');
+			expect(newDocument.getElementsByTagNameNS('*', 'parsererror').length).toBe(1);
+		});
+
 		it('Parses XML with style tags', () => {
 			const newDocument = domParser.parseFromString(
 				`<?xml version="1.0" encoding="UTF-8"?>
