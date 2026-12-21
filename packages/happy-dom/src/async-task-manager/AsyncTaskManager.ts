@@ -23,6 +23,11 @@ export default class AsyncTaskManager {
 		resolve: () => void;
 		reject: (error: Error) => void;
 	}> = [];
+	private abortResolvers: Array<{
+		resolve: () => void;
+		reject: (error: Error) => void;
+	}> = [];
+	private abortTimer: NodeJS.Timeout | null = null;
 	private destroyed = false;
 	#debugTimeout: NodeJS.Timeout | null = null;
 	#browserFrame: IBrowserFrame;
@@ -332,9 +337,27 @@ export default class AsyncTaskManager {
 		}
 
 		// We need to wait for microtasks to complete before resolving.
+		// Resolvers that were waiting when the abort happened should resolve even if code reacting
+		// to the abort starts new timers. Otherwise those timers can keep the abort promise pending
+		// until they have finished. Resolvers added after the abort are handled by
+		// "waitUntilComplete()" as usual.
+		const waitUntilCompleteResolvers = this.waitUntilCompleteResolvers;
+		this.waitUntilCompleteResolvers = [];
+
 		return new Promise((resolve, reject) => {
-			this.waitUntilCompleteResolvers.push({ resolve, reject });
-			this.resolveWhenComplete();
+			this.abortResolvers.push(...waitUntilCompleteResolvers, { resolve, reject });
+
+			if (!this.abortTimer) {
+				this.abortTimer = TIMER.setTimeout(() => {
+					this.abortTimer = null;
+					const abortResolvers = this.abortResolvers;
+					this.abortResolvers = [];
+
+					for (const resolver of abortResolvers) {
+						resolver.resolve();
+					}
+				}, 1);
+			}
 		});
 	}
 }
