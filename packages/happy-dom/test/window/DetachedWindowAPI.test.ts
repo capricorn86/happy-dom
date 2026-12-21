@@ -274,6 +274,63 @@ describe('DetachedWindowAPI', () => {
 				}, 100);
 			});
 		});
+
+		it('Resolves without waiting for timers scheduled after abort() is called.', async () => {
+			const abortPromise = window.happyDOM?.abort();
+			let timerID: NodeJS.Timeout | null = null;
+
+			Promise.resolve().then(() => {
+				timerID = window.setTimeout(() => {}, 60 * 1000);
+			});
+
+			const result = await Promise.race([
+				abortPromise?.then(() => 'aborted'),
+				new Promise((resolve) => setTimeout(() => resolve('timeout'), 100))
+			]);
+
+			if (timerID) {
+				window.clearTimeout(timerID);
+			}
+
+			expect(result).toBe('aborted');
+		});
+
+		it('Resolves waitUntilComplete() calls that were pending when abort() is called.', async () => {
+			window.setTimeout(() => {}, 60 * 1000);
+
+			const waitUntilCompletePromise = window.happyDOM?.waitUntilComplete();
+			const abortPromise = window.happyDOM?.abort();
+			let timerID: NodeJS.Timeout | null = null;
+
+			Promise.resolve().then(() => {
+				timerID = window.setTimeout(() => {}, 60 * 1000);
+			});
+
+			const result = await Promise.race([
+				Promise.all([waitUntilCompletePromise, abortPromise]).then(() => 'aborted'),
+				new Promise((resolve) => setTimeout(() => resolve('timeout'), 100))
+			]);
+
+			if (timerID) {
+				window.clearTimeout(timerID);
+			}
+
+			expect(result).toBe('aborted');
+		});
+
+		it('Waits for timers scheduled after abort() when waitUntilComplete() is called afterwards.', async () => {
+			await window.happyDOM?.abort();
+
+			let isTimerDone = false;
+
+			window.setTimeout(() => {
+				isTimerDone = true;
+			}, 20);
+
+			await window.happyDOM?.waitUntilComplete();
+
+			expect(isTimerDone).toBe(true);
+		});
 	});
 
 	describe('cancelAsync', () => {
