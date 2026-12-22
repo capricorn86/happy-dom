@@ -54,17 +54,19 @@ export default class HTMLTemplateElement extends HTMLElement {
 	}
 
 	/**
+	 * Inserts nodes before the first node of the "content" node.
+	 *
+	 * The template element itself has no children (its contents live in the
+	 * "content" fragment), so "firstChild" and "lastChild" are inherited
+	 * from Node and return null, matching "childNodes". Prepending is
+	 * delegated to the content fragment to keep it consistent with
+	 * "appendChild", which also operates on the content.
+	 *
 	 * @override
+	 * @param nodes Nodes.
 	 */
-	public override get firstChild(): Node | null {
-		return this[PropertySymbol.content].firstChild;
-	}
-
-	/**
-	 * @override
-	 */
-	public override get lastChild(): Node | null {
-		return this[PropertySymbol.content].lastChild;
+	public override prepend(...nodes: (string | Node)[]): void {
+		this[PropertySymbol.content].prepend(...nodes);
 	}
 
 	/**
