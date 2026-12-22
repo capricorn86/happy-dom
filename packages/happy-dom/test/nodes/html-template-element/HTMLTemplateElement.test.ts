@@ -98,22 +98,47 @@ describe('HTMLTemplateElement', () => {
 	});
 
 	describe('get firstChild()', () => {
-		it('Returns first child.', () => {
+		it('Returns null, as the contents live in the "content" fragment and the element itself has no children.', () => {
 			const div = document.createElement('div');
 			const span = document.createElement('span');
 			element.appendChild(div);
 			element.appendChild(span);
-			expect(element.firstChild).toBe(div);
+			expect(element.childNodes.length).toBe(0);
+			expect(element.firstChild).toBeNull();
+			expect(element.content.firstChild).toBe(div);
+		});
+
+		it('Returns null for a parsed template.', () => {
+			const parsedDocument = new window.DOMParser().parseFromString(
+				'<!DOCTYPE html><html><body><template><p>x</p></template></body></html>',
+				'text/html'
+			);
+			const template = <HTMLTemplateElement>parsedDocument.querySelector('template');
+			expect(template.childNodes.length).toBe(0);
+			expect(template.content.childNodes.length).toBe(1);
+			expect(template.firstChild).toBeNull();
 		});
 	});
 
 	describe('get lastChild()', () => {
-		it('Returns last child.', () => {
+		it('Returns null, as the contents live in the "content" fragment and the element itself has no children.', () => {
 			const div = document.createElement('div');
 			const span = document.createElement('span');
 			element.appendChild(div);
 			element.appendChild(span);
-			expect(element.lastChild).toBe(span);
+			expect(element.childNodes.length).toBe(0);
+			expect(element.lastChild).toBeNull();
+			expect(element.content.lastChild).toBe(span);
+		});
+	});
+
+	describe('prepend()', () => {
+		it('Inserts nodes before the first node of the "content" fragment.', () => {
+			const div = document.createElement('div');
+			const span = document.createElement('span');
+			element.appendChild(div);
+			element.prepend(span);
+			expect(element.innerHTML).toBe('<span></span><div></div>');
 		});
 	});
 
