@@ -344,6 +344,15 @@ export default class HTMLParser {
 	 * @param text Text.
 	 */
 	private parsePlainText(text: string): void {
+		const namespaceURI = (<Element>this.currentNode)?.[PropertySymbol.namespaceURI];
+		if (namespaceURI !== NamespaceURI.svg && namespaceURI !== NamespaceURI.mathML) {
+			// WHATWG HTML ignores U+0000 NULL character tokens in HTML text.
+			text = text.replace(/\0/g, '');
+			if (!text) {
+				return;
+			}
+		}
+
 		if (this.documentStructure) {
 			const level = this.documentStructure.level;
 			const { documentElement, head, body } = this.documentStructure.nodes;
