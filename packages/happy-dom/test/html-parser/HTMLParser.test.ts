@@ -2341,5 +2341,28 @@ describe('HTMLParser', () => {
 				'<div><!--&lt;3 &#60;3 &#x3C;3 --&gt; --></div>'
 			);
 		});
+
+		it('Ignores U+0000 NULL characters in HTML text (#2687).', () => {
+			const doc = new window.DOMParser().parseFromString('<p>\0</p>', 'text/html');
+			expect(doc.body.innerHTML).toBe('<p></p>');
+			expect(doc.body.textContent).toBe('');
+			expect(doc.body.firstChild?.childNodes.length).toBe(0);
+
+			const embedded = new window.DOMParser().parseFromString('<p>a\0b\0</p>', 'text/html');
+			expect(embedded.body.innerHTML).toBe('<p>ab</p>');
+			expect(embedded.body.textContent).toBe('ab');
+
+			const fragment = new HTMLParser(window).parse('<div>\0hello\0world\0</div>');
+			expect(new HTMLSerializer().serializeToString(fragment)).toBe('<div>helloworld</div>');
+
+			const entityDoc = new window.DOMParser().parseFromString('<p>&#0;</p>', 'text/html');
+			expect(entityDoc.body.textContent).toBe('\uFFFD');
+
+			const scriptDoc = new window.DOMParser().parseFromString(
+				'<script>const s = "a\0b";</script>',
+				'text/html'
+			);
+			expect(scriptDoc.querySelector('script')?.textContent).toBe('const s = "a\0b";');
+		});
 	});
 });
