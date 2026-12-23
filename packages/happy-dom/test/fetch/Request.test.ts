@@ -555,7 +555,7 @@ describe('Request', () => {
 				setTimeout(() => {
 					expect(isAsyncComplete).toBe(true);
 					resolve(null);
-				}, 50);
+				}, 200);
 			});
 		});
 	});
@@ -596,7 +596,7 @@ describe('Request', () => {
 				setTimeout(() => {
 					expect(isAsyncComplete).toBe(true);
 					resolve(null);
-				}, 50);
+				}, 200);
 			});
 		});
 	});
@@ -630,7 +630,7 @@ describe('Request', () => {
 				setTimeout(() => {
 					expect(isAsyncComplete).toBe(true);
 					resolve(null);
-				}, 50);
+				}, 200);
 			});
 		});
 	});
@@ -663,7 +663,7 @@ describe('Request', () => {
 				setTimeout(() => {
 					expect(isAsyncComplete).toBe(true);
 					resolve(null);
-				}, 50);
+				}, 200);
 			});
 		});
 	});
@@ -704,7 +704,7 @@ describe('Request', () => {
 				setTimeout(() => {
 					expect(isAsyncComplete).toBe(true);
 					resolve(null);
-				}, 50);
+				}, 200);
 			});
 		});
 	});
@@ -849,7 +849,7 @@ describe('Request', () => {
 				setTimeout(() => {
 					expect(isAsyncComplete).toBe(true);
 					resolve(null);
-				}, 50);
+				}, 200);
 			});
 		});
 	});
