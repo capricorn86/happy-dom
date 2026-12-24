@@ -2331,6 +2331,39 @@ describe('HTMLParser', () => {
 			expect(new HTMLSerializer().serializeToString(result5)).toBe(`<div data-foo="'"></div>`);
 		});
 
+		it('Ignores U+0000 NULL characters in body text.', () => {
+			const result = new HTMLParser(window).parse('<p>a\u0000b</p><p>\u0000</p>');
+
+			expect(result.childNodes[0].textContent).toBe('ab');
+			expect(result.childNodes[1].childNodes.length).toBe(0);
+			expect(new HTMLSerializer().serializeToString(result)).toBe('<p>ab</p><p></p>');
+		});
+
+		it('Ignores U+0000 NULL characters in text parsed into a document.', () => {
+			const doc = new window.DOMParser().parseFromString('<p>\u0000</p>', 'text/html');
+
+			expect(doc.body.innerHTML).toBe('<p></p>');
+			expect(doc.body.textContent).toBe('');
+		});
+
+		it('Replaces U+0000 NULL characters with U+FFFD in RCDATA and raw text elements.', () => {
+			const result = new HTMLParser(window).parse(
+				'<title>a\u0000b</title><textarea>a\u0000b</textarea><script>a\u0000b</script><style>a\u0000b</style>'
+			);
+
+			expect(result.childNodes[0].textContent).toBe('a\uFFFDb');
+			expect(result.childNodes[1].textContent).toBe('a\uFFFDb');
+			expect(result.childNodes[2].textContent).toBe('a\uFFFDb');
+			expect(result.childNodes[3].textContent).toBe('a\uFFFDb');
+		});
+
+		it('Replaces U+0000 NULL characters with U+FFFD in attribute values and comments.', () => {
+			const result = new HTMLParser(window).parse('<div title="a\u0000b"><!--a\u0000b--></div>');
+
+			expect((<HTMLElement>result.childNodes[0]).getAttribute('title')).toBe('a\uFFFDb');
+			expect(result.childNodes[0].childNodes[0].textContent).toBe('a\uFFFDb');
+		});
+
 		it('Does not decode character references in comment data.', () => {
 			const result = new HTMLParser(window).parse('<div><!--&lt;3 &#60;3 &#x3C;3 --&gt; --></div>');
 			const comment = result.childNodes[0].childNodes[0];

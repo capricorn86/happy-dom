@@ -68,6 +68,11 @@ const SPACE_REGEXP = /\s+/;
 const SPACE_IN_BEGINNING_REGEXP = /^\s+/;
 
 /**
+ * NULL character RegExp.
+ */
+const NULL_REGEXP = /\u0000/g;
+
+/**
  * Markup read state (which state the parser is in).
  */
 enum MarkupReadStateEnum {
@@ -344,6 +349,22 @@ export default class HTMLParser {
 	 * @param text Text.
 	 */
 	private parsePlainText(text: string): void {
+		// U+0000 NULL is ignored in body text, but replaced with U+FFFD in
+		// RCDATA elements (<title>, <textarea>) and in foreign content.
+		// See https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody
+		if (text.includes('\u0000')) {
+			const tagName = (<Element>this.currentNode)[PropertySymbol.tagName];
+			const namespaceURI = (<Element>this.currentNode)[PropertySymbol.namespaceURI];
+			text = text.replace(
+				NULL_REGEXP,
+				tagName === 'TITLE' ||
+					tagName === 'TEXTAREA' ||
+					(!!namespaceURI && namespaceURI !== NamespaceURI.html)
+					? '\uFFFD'
+					: ''
+			);
+		}
+
 		if (this.documentStructure) {
 			const level = this.documentStructure.level;
 			const { documentElement, head, body } = this.documentStructure.nodes;
@@ -357,9 +378,8 @@ export default class HTMLParser {
 					: text;
 
 			if (htmlText) {
-				const textNode = this.rootDocument!.createTextNode(
-					XMLEncodeUtility.decodeHTMLEntities(htmlText)
-				);
+				const decodedText = XMLEncodeUtility.decodeHTMLEntities(htmlText);
+				const textNode = this.rootDocument!.createTextNode(decodedText);
 				if (
 					this.currentNode === head &&
 					level === HTMLDocumentStructureLevelEnum.additionalHeadWithoutBody
@@ -375,7 +395,7 @@ export default class HTMLParser {
 						documentElement[PropertySymbol.insertBefore](textNode, body, true);
 					} else if (body.lastChild?.[PropertySymbol.nodeType] === NodeTypeEnum.textNode) {
 						// If the last child of the body is a text node, we should append the text to it.
-						(<Text>body.lastChild)[PropertySymbol.data] += text;
+						(<Text>body.lastChild)[PropertySymbol.data] += decodedText;
 					} else {
 						// Nodes outside <html>, <head> and <body> should be appended to the body
 						body[PropertySymbol.appendChild](textNode, true);
@@ -384,7 +404,7 @@ export default class HTMLParser {
 					this.currentNode![PropertySymbol.appendChild](textNode, true);
 				}
 			}
-		} else {
+		} else if (text) {
 			const textNode = this.rootDocument!.createTextNode(XMLEncodeUtility.decodeHTMLEntities(text));
 			this.currentNode![PropertySymbol.appendChild](textNode, true);
 		}
@@ -417,7 +437,9 @@ export default class HTMLParser {
 					const name =
 						attributeMatch[1] || attributeMatch[3] || attributeMatch[6] || attributeMatch[9] || '';
 					const rawValue = attributeMatch[2] || attributeMatch[4] || attributeMatch[7] || '';
-					const value = rawValue ? XMLEncodeUtility.decodeHTMLAttributeValue(rawValue) : '';
+					const value = rawValue
+						? XMLEncodeUtility.decodeHTMLAttributeValue(rawValue.replace(NULL_REGEXP, '\uFFFD'))
+						: '';
 					const attributes = this.nextElement![PropertySymbol.attributes];
 
 					if (this.nextElement![PropertySymbol.namespaceURI] === NamespaceURI.svg) {
@@ -693,7 +715,7 @@ export default class HTMLParser {
 	 * @param comment Comment.
 	 */
 	private parseComment(comment: string): void {
-		const commentNode = this.rootDocument!.createComment(comment);
+		const commentNode = this.rootDocument!.createComment(comment.replace(NULL_REGEXP, '\uFFFD'));
 
 		if (this.documentStructure) {
 			const level = this.documentStructure.level;
@@ -797,7 +819,10 @@ export default class HTMLParser {
 
 		// Plain text elements such as <script> and <style> should only contain text.
 		// Plain text elements should not decode entities. See #1564.
-		this.currentNode![PropertySymbol.appendChild](this.rootDocument!.createTextNode(text), true);
+		this.currentNode![PropertySymbol.appendChild](
+			this.rootDocument!.createTextNode(text.replace(NULL_REGEXP, '\uFFFD')),
+			true
+		);
 
 		const rawTextElement = this.currentNode;
 
