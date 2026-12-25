@@ -291,6 +291,22 @@ describe('ShadowRoot', () => {
 
 			expect(shadowRoot.activeElement === null).toBe(true);
 		});
+
+		it('Returns null when the focused element is in another ShadowRoot.', () => {
+			const first = document.createElement('div');
+			const second = document.createElement('div');
+			const firstShadowRoot = first.attachShadow({ mode: 'open' });
+			const secondShadowRoot = second.attachShadow({ mode: 'open' });
+			const input = document.createElement('input');
+
+			document.body.append(first, second);
+			firstShadowRoot.append(input);
+
+			input.focus();
+
+			expect(firstShadowRoot.activeElement === input).toBe(true);
+			expect(secondShadowRoot.activeElement).toBe(null);
+		});
 	});
 
 	describe('getAnimations()', () => {
