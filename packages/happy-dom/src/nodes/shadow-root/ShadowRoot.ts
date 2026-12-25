@@ -5,7 +5,6 @@ import type CSSStyleSheet from '../../css/CSSStyleSheet.js';
 import type HTMLElement from '../../nodes/html-element/HTMLElement.js';
 import type Event from '../../event/Event.js';
 import type SVGElement from '../svg-element/SVGElement.js';
-import type Document from '../document/Document.js';
 import HTMLSerializer from '../../html-serializer/HTMLSerializer.js';
 import HTMLParser from '../../html-parser/HTMLParser.js';
 
@@ -221,22 +220,19 @@ export default class ShadowRoot extends DocumentFragment {
 		let activeElement: HTMLElement | SVGElement | null =
 			this[PropertySymbol.ownerDocument][PropertySymbol.activeElement];
 
-		let rootNode: ShadowRoot | Document = <ShadowRoot | Document>activeElement?.getRootNode();
+		// Retargets the focused element against this ShadowRoot, walking up one shadow tree at a time.
+		while (activeElement) {
+			const rootNode = activeElement.getRootNode();
 
-		if (!rootNode || rootNode === this[PropertySymbol.ownerDocument]) {
-			return null;
+			if (rootNode === this) {
+				return activeElement;
+			}
+
+			activeElement =
+				rootNode instanceof ShadowRoot ? <HTMLElement | SVGElement>rootNode.host : null;
 		}
 
-		if (rootNode === this) {
-			return activeElement;
-		}
-
-		while (rootNode && rootNode !== this) {
-			activeElement = <HTMLElement | SVGElement>(<ShadowRoot>rootNode).host;
-			rootNode = <ShadowRoot | Document>activeElement.getRootNode();
-		}
-
-		return activeElement;
+		return null;
 	}
 
 	/**
