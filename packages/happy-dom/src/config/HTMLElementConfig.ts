@@ -146,7 +146,7 @@ export default <
 	colgroup: {
 		className: 'HTMLTableColElement',
 		contentModel: HTMLElementConfigContentModelEnum.permittedDescendants,
-		permittedDescendants: ['col']
+		permittedDescendants: ['col', 'template']
 	},
 	data: {
 		className: 'HTMLDataElement',
@@ -457,13 +457,22 @@ export default <
 	table: {
 		className: 'HTMLTableElement',
 		contentModel: HTMLElementConfigContentModelEnum.permittedDescendants,
-		permittedDescendants: ['caption', 'colgroup', 'thead', 'tfoot', 'tbody'],
+		permittedDescendants: [
+			'caption',
+			'colgroup',
+			'thead',
+			'tfoot',
+			'tbody',
+			'script',
+			'style',
+			'template'
+		],
 		moveForbiddenDescendant: { exclude: [] }
 	},
 	tbody: {
 		className: 'HTMLTableSectionElement',
 		contentModel: HTMLElementConfigContentModelEnum.permittedDescendants,
-		permittedDescendants: ['tr'],
+		permittedDescendants: ['tr', 'script', 'style', 'template'],
 		permittedParents: ['table'],
 		moveForbiddenDescendant: { exclude: ['caption', 'colgroup', 'thead', 'tfoot', 'tbody'] }
 	},
@@ -476,7 +485,7 @@ export default <
 	tfoot: {
 		className: 'HTMLTableSectionElement',
 		contentModel: HTMLElementConfigContentModelEnum.permittedDescendants,
-		permittedDescendants: ['tr'],
+		permittedDescendants: ['tr', 'script', 'style', 'template'],
 		permittedParents: ['table'],
 		moveForbiddenDescendant: { exclude: ['caption', 'colgroup', 'thead', 'tfoot', 'tbody'] }
 	},
@@ -489,7 +498,7 @@ export default <
 	thead: {
 		className: 'HTMLTableSectionElement',
 		contentModel: HTMLElementConfigContentModelEnum.permittedDescendants,
-		permittedDescendants: ['tr'],
+		permittedDescendants: ['tr', 'script', 'style', 'template'],
 		permittedParents: ['table'],
 		moveForbiddenDescendant: { exclude: ['caption', 'colgroup', 'thead', 'tfoot', 'tbody'] }
 	},
@@ -504,7 +513,7 @@ export default <
 	tr: {
 		className: 'HTMLTableRowElement',
 		contentModel: HTMLElementConfigContentModelEnum.permittedDescendants,
-		permittedDescendants: ['td', 'th'],
+		permittedDescendants: ['td', 'th', 'script', 'style', 'template'],
 		permittedParents: ['tbody', 'tfoot', 'thead'],
 		addPermittedParent: 'tbody',
 		moveForbiddenDescendant: { exclude: ['caption', 'colgroup', 'thead', 'tfoot', 'tbody', 'tr'] }

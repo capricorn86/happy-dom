@@ -1941,6 +1941,30 @@ describe('HTMLParser', () => {
 			);
 		});
 
+		for (const html of [
+			'<table><tbody><template><tr><td>x</td></tr></template></tbody></table>',
+			'<table><template></template><colgroup><template><col></template></colgroup></table>',
+			'<table><thead><tr><template><td></td></template></tr></thead><tfoot><template></template></tfoot></table>',
+			'<table><style></style><tbody><style>td{}</style><tr><script></script></tr></tbody></table>',
+			'<div><template><tr><td>x</td></tr></template></div>'
+		]) {
+			it(`Keeps <template>, <script> and <style> elements and their table content in place in "${html}"`, () => {
+				const result = new HTMLParser(window).parse(html);
+
+				expect(new HTMLSerializer().serializeToString(result)).toBe(html);
+			});
+		}
+
+		it('Closes <colgroup> when it contains a <style> or <script> element', () => {
+			const result = new HTMLParser(window).parse(
+				'<table><colgroup><style></style><colgroup><script></script></table>'
+			);
+
+			expect(new HTMLSerializer().serializeToString(result)).toBe(
+				'<table><colgroup></colgroup><style></style><colgroup></colgroup><script></script></table>'
+			);
+		});
+
 		it('Closes invalid elements inside table if there is no parent to move them to', () => {
 			const result = new HTMLParser(window).parse(
 				`<div><tr><th>Test 1</th><td>Test 2</td><td>Test 3</td></tr></div>`,
