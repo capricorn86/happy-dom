@@ -453,5 +453,22 @@ describe('History', () => {
 				}
 			]);
 		});
+
+		it('Keeps forward history items.', () => {
+			browserFrame.window.history.pushState({ key: 'value1' }, '', '');
+			browserFrame.window.history.pushState({ key: 'value2' }, '', '');
+			browserFrame.window.history.back();
+
+			expect(browserFrame.window.history.state).toEqual({ key: 'value1' });
+
+			browserFrame.window.history.replaceState({ key: 'replaced' }, '', '');
+
+			expect(browserFrame.window.history.state).toEqual({ key: 'replaced' });
+			expect(browserFrame.window.history.length).toBe(3);
+
+			browserFrame.window.history.forward();
+
+			expect(browserFrame.window.history.state).toEqual({ key: 'value2' });
+		});
 	});
 });

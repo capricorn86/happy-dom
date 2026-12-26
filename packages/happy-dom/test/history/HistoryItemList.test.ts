@@ -198,6 +198,80 @@ describe('HistoryItemList', () => {
 				formData: null
 			});
 		});
+
+		it('Keeps history items after the current item', () => {
+			const history = new HistoryItemList();
+			history.push({
+				title: 'Example',
+				href: 'https://example.com',
+				state: null,
+				popState: false,
+				scrollRestoration: HistoryScrollRestorationEnum.auto,
+				method: 'GET',
+				formData: null
+			});
+			history.push({
+				title: 'Example 2',
+				href: 'https://example2.com',
+				state: null,
+				popState: false,
+				scrollRestoration: HistoryScrollRestorationEnum.manual,
+				method: 'POST',
+				formData: null
+			});
+
+			// Navigate back to the first pushed item.
+			history.currentItem = history.items[1];
+
+			history.replace({
+				title: 'Replaced',
+				href: 'https://replaced.com',
+				state: null,
+				popState: false,
+				scrollRestoration: HistoryScrollRestorationEnum.manual,
+				method: 'POST',
+				formData: null
+			});
+
+			expect(history.items).toEqual([
+				{
+					title: '',
+					href: 'about:blank',
+					state: null,
+					popState: false,
+					scrollRestoration: HistoryScrollRestorationEnum.auto,
+					method: 'GET',
+					formData: null
+				},
+				{
+					title: 'Replaced',
+					href: 'https://replaced.com',
+					state: null,
+					popState: false,
+					scrollRestoration: HistoryScrollRestorationEnum.manual,
+					method: 'POST',
+					formData: null
+				},
+				{
+					title: 'Example 2',
+					href: 'https://example2.com',
+					state: null,
+					popState: false,
+					scrollRestoration: HistoryScrollRestorationEnum.manual,
+					method: 'POST',
+					formData: null
+				}
+			]);
+			expect(history.currentItem).toEqual({
+				title: 'Replaced',
+				href: 'https://replaced.com',
+				state: null,
+				popState: false,
+				scrollRestoration: HistoryScrollRestorationEnum.manual,
+				method: 'POST',
+				formData: null
+			});
+		});
 	});
 
 	describe('clear()', () => {
