@@ -2448,6 +2448,50 @@ describe('BrowserWindow', () => {
 		});
 	});
 
+	describe('alert()', () => {
+		it('Returns undefined, as a user agent that cannot show simple dialogs does.', () => {
+			expect(window.alert('Message')).toBeUndefined();
+			expect(window.alert()).toBeUndefined();
+		});
+
+		it('Can be called detached from the window.', () => {
+			const { alert } = window;
+			expect(alert('Message')).toBeUndefined();
+		});
+	});
+
+	describe('confirm()', () => {
+		it('Returns false, as a user agent that cannot show simple dialogs does.', () => {
+			expect(window.confirm('Delete?')).toBe(false);
+			expect(window.confirm()).toBe(false);
+		});
+
+		it('Can be called detached from the window.', () => {
+			const { confirm } = window;
+			expect(confirm('Delete?')).toBe(false);
+		});
+
+		it('Can be replaced by a spy.', () => {
+			const spy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+			expect(window.confirm('Delete?')).toBe(true);
+			expect(spy).toHaveBeenCalledWith('Delete?');
+			spy.mockRestore();
+			expect(window.confirm('Delete?')).toBe(false);
+		});
+	});
+
+	describe('prompt()', () => {
+		it('Returns null, as a user agent that cannot show simple dialogs does.', () => {
+			expect(window.prompt('Name?', 'Default')).toBe(null);
+			expect(window.prompt()).toBe(null);
+		});
+
+		it('Can be called detached from the window.', () => {
+			const { prompt } = window;
+			expect(prompt('Name?')).toBe(null);
+		});
+	});
+
 	describe('open()', () => {
 		it('Opens a new window without URL.', () => {
 			const newWindow = <Window>window.open();

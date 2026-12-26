@@ -2361,6 +2361,45 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	}
 
 	/**
+	 * Displays a dialog with a message.
+	 *
+	 * Happy DOM has no user to show a dialog to, so it does what the HTML specification says a user agent that cannot show simple dialogs does: returns without waiting.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#dom-alert
+	 * @param [_message] Message.
+	 */
+	public alert(_message?: unknown): void {
+		// Cannot show simple dialogs.
+	}
+
+	/**
+	 * Displays a dialog with a message, asking the user to confirm or cancel.
+	 *
+	 * Happy DOM has no user to show a dialog to, so it does what the HTML specification says a user agent that cannot show simple dialogs does: returns false, as if the dialog was cancelled.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#dom-confirm
+	 * @param [_message] Message.
+	 * @returns False.
+	 */
+	public confirm(_message?: unknown): boolean {
+		return false;
+	}
+
+	/**
+	 * Displays a dialog with a message, asking the user to enter text.
+	 *
+	 * Happy DOM has no user to show a dialog to, so it does what the HTML specification says a user agent that cannot show simple dialogs does: returns null, as if the dialog was cancelled.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#dom-prompt
+	 * @param [_message] Message.
+	 * @param [_defaultValue] Default value.
+	 * @returns Null.
+	 */
+	public prompt(_message?: unknown, _defaultValue?: unknown): string | null {
+		return null;
+	}
+
+	/**
 	 * Loads a specified resource into a new or existing browsing context (that is, a tab, a window, or an iframe) under a specified name.
 	 *
 	 * @param [url] URL.
