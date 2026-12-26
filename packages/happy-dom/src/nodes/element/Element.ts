@@ -32,7 +32,9 @@ import type IScrollToOptions from '../../window/IScrollToOptions.js';
 import { AttributeUtility } from '../../utilities/AttributeUtility.js';
 import DOMExceptionNameEnum from '../../exception/DOMExceptionNameEnum.js';
 import ElementEventAttributeUtility from './ElementEventAttributeUtility.js';
+import NodeUtility from '../node/NodeUtility.js';
 import type Animation from '../../animation/Animation.js';
+import type HTMLSlotElement from '../html-slot-element/HTMLSlotElement.js';
 import type {
 	IKeyframe,
 	IKeyframeEffectOptions,
@@ -526,6 +528,15 @@ export default class Element
 	 */
 	public get slot(): string {
 		return this.getAttributeNS(null, 'slot') || '';
+	}
+
+	/**
+	 * Returns the slot the element is assigned to.
+	 *
+	 * @returns Assigned slot.
+	 */
+	public get assignedSlot(): HTMLSlotElement | null {
+		return NodeUtility.getAssignedSlot(this, true);
 	}
 
 	/**

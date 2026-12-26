@@ -8,6 +8,7 @@ import type DocumentType from '../document-type/DocumentType.js';
 import type Attr from '../attr/Attr.js';
 import type ProcessingInstruction from '../processing-instruction/ProcessingInstruction.js';
 import type ShadowRoot from '../shadow-root/ShadowRoot.js';
+import type HTMLSlotElement from '../html-slot-element/HTMLSlotElement.js';
 
 /**
  * Node utility.
@@ -194,6 +195,61 @@ export default class NodeUtility {
 		}
 
 		return node.nextSibling;
+	}
+
+	/**
+	 * Returns the slot that a node is assigned to.
+	 *
+	 * @see https://dom.spec.whatwg.org/#concept-slotable-assigning
+	 * @param node Node.
+	 * @param [open] "true" to return null when the slot is inside a closed shadow root.
+	 * @returns Assigned slot or null if the node is not assigned to a slot.
+	 */
+	public static getAssignedSlot(node: Node, open = false): HTMLSlotElement | null {
+		const shadowRoot =
+			(<Element | null>node[PropertySymbol.parentNode])?.[PropertySymbol.shadowRoot] ?? null;
+
+		if (!shadowRoot) {
+			return null;
+		}
+
+		if (open && shadowRoot[PropertySymbol.mode] !== 'open') {
+			return null;
+		}
+
+		if (shadowRoot[PropertySymbol.slotAssignment] === 'manual') {
+			return node[PropertySymbol.assignedToSlot];
+		}
+
+		const nodeType = node[PropertySymbol.nodeType];
+
+		if (nodeType !== NodeTypeEnum.elementNode && nodeType !== NodeTypeEnum.textNode) {
+			return null;
+		}
+
+		const slotName = nodeType === NodeTypeEnum.elementNode ? (<Element>node).slot : '';
+		const stack: Node[] = shadowRoot[PropertySymbol.nodeArray].slice().reverse();
+
+		while (stack.length) {
+			const child = <Node>stack.pop();
+
+			if (child[PropertySymbol.nodeType] === NodeTypeEnum.elementNode) {
+				const element = <Element>child;
+
+				if (
+					element[PropertySymbol.tagName] === 'SLOT' &&
+					(element.getAttribute('name') || '') === slotName
+				) {
+					return <HTMLSlotElement>element;
+				}
+
+				for (let i = element[PropertySymbol.nodeArray].length - 1; i >= 0; i--) {
+					stack.push(element[PropertySymbol.nodeArray][i]);
+				}
+			}
+		}
+
+		return null;
 	}
 
 	/**

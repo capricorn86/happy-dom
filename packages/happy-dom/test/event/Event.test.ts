@@ -328,6 +328,77 @@ describe('Event', () => {
 			expect((<EventTarget[]>(<unknown>composedPath))[2] === customELement.shadowRoot).toBe(true);
 		});
 
+		it('Includes the assigned slot and shadow root when the target is slotted and composed is set to "true".', () => {
+			const host = document.createElement('div');
+			const shadowRoot = host.attachShadow({ mode: 'open' });
+
+			shadowRoot.innerHTML = '<slot></slot>';
+
+			const input = document.createElement('input');
+			host.appendChild(input);
+			document.body.appendChild(host);
+
+			const slot = shadowRoot.querySelector('slot');
+			let composedPath: EventTarget[] | null = null;
+
+			input.addEventListener('change', (event: Event) => {
+				composedPath = event.composedPath();
+			});
+
+			input.dispatchEvent(
+				new Event('change', {
+					bubbles: true,
+					composed: true
+				})
+			);
+
+			expect(composedPath).toEqual([
+				input,
+				slot,
+				shadowRoot,
+				host,
+				document.body,
+				document.documentElement,
+				document,
+				window
+			]);
+		});
+
+		it('Includes the shadow host for a non-composed event when the target is slotted.', () => {
+			const host = document.createElement('div');
+			const shadowRoot = host.attachShadow({ mode: 'open' });
+
+			shadowRoot.innerHTML = '<slot></slot>';
+
+			const input = document.createElement('input');
+			host.appendChild(input);
+			document.body.appendChild(host);
+
+			const slot = shadowRoot.querySelector('slot');
+			let composedPath: EventTarget[] | null = null;
+
+			input.addEventListener('change', (event: Event) => {
+				composedPath = event.composedPath();
+			});
+
+			input.dispatchEvent(
+				new Event('change', {
+					bubbles: true
+				})
+			);
+
+			expect(composedPath).toEqual([
+				input,
+				slot,
+				shadowRoot,
+				host,
+				document.body,
+				document.documentElement,
+				document,
+				window
+			]);
+		});
+
 		it('Returns correct composed for HTMLAnchorElement event target and composed is set to "true".', () => {
 			const anchor = document.createElement('a');
 			anchor.setAttribute('href', 'https://example.com');

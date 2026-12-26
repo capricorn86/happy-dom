@@ -5,6 +5,7 @@ import type HTMLTextAreaElement from '../html-text-area-element/HTMLTextAreaElem
 import NodeTypeEnum from '../node/NodeTypeEnum.js';
 import NodeUtility from '../node/NodeUtility.js';
 import type HTMLStyleElement from '../html-style-element/HTMLStyleElement.js';
+import type HTMLSlotElement from '../html-slot-element/HTMLSlotElement.js';
 
 /**
  * Text node.
@@ -22,6 +23,15 @@ export default class Text extends CharacterData {
 	 */
 	public get nodeName(): string {
 		return '#text';
+	}
+
+	/**
+	 * Returns the slot the text node is assigned to.
+	 *
+	 * @returns Assigned slot.
+	 */
+	public get assignedSlot(): HTMLSlotElement | null {
+		return NodeUtility.getAssignedSlot(this, true);
 	}
 
 	/**
