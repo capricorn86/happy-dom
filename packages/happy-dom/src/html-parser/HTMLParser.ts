@@ -559,6 +559,8 @@ export default class HTMLParser {
 				}
 			} else if (
 				!this.isTemplateDocumentFragment &&
+				// Table parts such as <tr> and <td> can be direct children of a <template> element.
+				parentLowerTagName !== 'template' &&
 				config?.permittedParents &&
 				!config.permittedParents.includes(parentLowerTagName!)
 			) {
