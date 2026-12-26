@@ -7,6 +7,7 @@ import type EventTarget from './EventTarget.js';
 import NodeTypeEnum from '../nodes/node/NodeTypeEnum.js';
 import EventPhaseEnum from './EventPhaseEnum.js';
 import type Document from '../nodes/document/Document.js';
+import NodeUtility from '../nodes/node/NodeUtility.js';
 
 /**
  * Event.
@@ -154,18 +155,30 @@ export default class Event {
 		let eventTarget: Node | ShadowRoot | BrowserWindow | null = <Node | ShadowRoot>(
 			this[PropertySymbol.target]
 		);
+		let targetRoot: Node | null = <Node>(<unknown>this[PropertySymbol.target]);
+
+		while (targetRoot?.[PropertySymbol.parentNode]) {
+			targetRoot = targetRoot[PropertySymbol.parentNode];
+		}
 
 		while (eventTarget) {
 			composedPath.push(eventTarget);
 
-			if ((<Node>(<unknown>eventTarget)).parentNode) {
+			const assignedSlot = NodeUtility.getAssignedSlot(<Node>(<unknown>eventTarget));
+
+			if (assignedSlot) {
+				eventTarget = assignedSlot;
+			} else if ((<Node>(<unknown>eventTarget)).parentNode) {
 				eventTarget = (<Node>(<unknown>eventTarget)).parentNode!;
 			} else if (
-				this[PropertySymbol.composed] &&
 				(<Node>eventTarget)[PropertySymbol.nodeType] === NodeTypeEnum.documentFragmentNode &&
 				(<ShadowRoot>eventTarget).host
 			) {
-				eventTarget = (<ShadowRoot>eventTarget).host;
+				if (this[PropertySymbol.composed] || targetRoot !== eventTarget) {
+					eventTarget = (<ShadowRoot>eventTarget).host;
+				} else {
+					break;
+				}
 			} else if (
 				(<Node>eventTarget)[PropertySymbol.nodeType] === NodeTypeEnum.documentNode &&
 				// The "load" event is a special case. It should not bubble up to the window.

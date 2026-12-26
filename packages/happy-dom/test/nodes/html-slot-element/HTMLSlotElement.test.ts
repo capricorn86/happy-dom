@@ -309,7 +309,76 @@ describe('HTMLSlotElement', () => {
 		});
 	});
 
+	describe('get assignedSlot()', () => {
+		it('Returns the slot the element is assigned to.', () => {
+			const input = document.createElement('input');
+			customElementWithSlot.appendChild(input);
+			const slot = customElementWithSlot.shadowRoot?.querySelector('slot');
+
+			expect(input.assignedSlot).toBe(slot);
+		});
+
+		it('Returns null when the element is not assigned to a slot.', () => {
+			const input = document.createElement('input');
+			document.body.appendChild(input);
+
+			expect(input.assignedSlot).toBe(null);
+		});
+
+		it('Returns the slot the text node is assigned to.', () => {
+			const text = document.createTextNode('test');
+			customElementWithSlot.appendChild(text);
+			const slot = customElementWithSlot.shadowRoot?.querySelector('slot');
+
+			expect(text.assignedSlot).toBe(slot);
+		});
+
+		it('Returns the matching named slot.', () => {
+			const input = document.createElement('input');
+			input.setAttribute('slot', 'slot1');
+			customElementWithNamedSlots.appendChild(input);
+			const slot = customElementWithNamedSlots.shadowRoot?.querySelector('slot[name="slot1"]');
+
+			expect(input.assignedSlot).toBe(slot);
+		});
+
+		it('Returns null when the slot is inside a closed shadow root.', () => {
+			const host = document.createElement('div');
+			const shadowRoot = host.attachShadow({ mode: 'closed' });
+
+			shadowRoot.innerHTML = '<slot></slot>';
+
+			const input = document.createElement('input');
+			host.appendChild(input);
+			document.body.appendChild(host);
+
+			expect(input.assignedSlot).toBe(null);
+		});
+	});
+
 	describe('dispatchEvent()', () => {
+		it('Dispatches the event through the assigned slot and shadow root.', () => {
+			const host = document.createElement('div');
+			const shadowRoot = host.attachShadow({ mode: 'open' });
+
+			shadowRoot.innerHTML = '<slot></slot>';
+
+			const input = document.createElement('input');
+			host.appendChild(input);
+			document.body.appendChild(host);
+
+			const slot = shadowRoot.querySelector('slot');
+			const fired: string[] = [];
+
+			slot.addEventListener('change', () => fired.push('slot'));
+			shadowRoot.addEventListener('change', () => fired.push('shadow-root'));
+			host.addEventListener('change', () => fired.push('host'));
+
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+
+			expect(fired).toEqual(['slot', 'shadow-root', 'host']);
+		});
+
 		it('Doesn\'t dispatch "slotchange" event when setting "name" attribute if assigned nodes isn\'t changed.', () => {
 			const slot = <HTMLSlotElement>(
 				customElementWithNamedSlots.shadowRoot?.querySelector('slot[name="slot1"]')
