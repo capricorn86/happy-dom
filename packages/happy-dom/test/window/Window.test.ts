@@ -399,5 +399,27 @@ describe('Window', () => {
 
 			expect(included).toEqual(expected);
 		});
+
+		it('Exposes implementation own property descriptors on window-extended class prototypes.', () => {
+			const bodyDescriptor = Object.getOwnPropertyDescriptor(window.Document.prototype, 'body');
+			expect(typeof bodyDescriptor?.get).toBe('function');
+			expect(bodyDescriptor?.get?.call(document)).toBe(document.body);
+			expect(Object.getOwnPropertyDescriptor(window.Document.prototype, 'constructor')?.value).toBe(
+				window.Document
+			);
+			expect(
+				Object.getOwnPropertyDescriptor(window.HTMLDocument.prototype, 'body')
+			).toBeUndefined();
+			expect(
+				typeof Object.getOwnPropertyDescriptor(window.DocumentFragment.prototype, 'children')?.get
+			).toBe('function');
+			expect(
+				typeof Object.getOwnPropertyDescriptor(window.EventTarget.prototype, 'addEventListener')
+					?.value
+			).toBe('function');
+			expect(typeof Object.getOwnPropertyDescriptor(window.Response.prototype, 'body')?.get).toBe(
+				'function'
+			);
+		});
 	});
 });
