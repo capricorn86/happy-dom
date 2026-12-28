@@ -512,6 +512,12 @@ describe('Document', () => {
 		it('Returns <body> element.', () => {
 			expect(document.body === document.children[0].children[1]).toBe(true);
 		});
+
+		it('Defines body getter as an own property on window.Document.prototype.', () => {
+			const descriptor = Object.getOwnPropertyDescriptor(window.Document.prototype, 'body');
+			expect(typeof descriptor?.get).toBe('function');
+			expect(descriptor?.get?.call(document)).toBe(document.body);
+		});
 	});
 
 	describe('get head()', () => {
