@@ -1,0 +1,13 @@
+{
+	"name": "Happy DOM Code Reference",
+	"plugin": ["typedoc-plugin-markdown"],
+	"tsconfig": "./tsconfig.json",
+	"entryPoints": ["./src"],
+	"entryPointStrategy": "expand",
+	"excludePrivate": false,
+	"excludePrivateClassFields": false,
+	"readme": "none",
+	"out": "./docs/generated",
+	"cleanOutputDir": true,
+	"sourceLinkTemplate": "https://github.com/capricorn86/happy-dom/blob/{gitRevision}/{path}#L{line}"
+}
