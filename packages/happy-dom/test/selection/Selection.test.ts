@@ -568,7 +568,55 @@ describe('Selection', () => {
 			expect(selection.containsNode(node)).toBe(false);
 		});
 
-		it('Returns "true" if the selection range partially contains a node.', () => {
+		it('Returns "true" only for the partially contained node when the selection is within the first node.', () => {
+			document.body.innerHTML = '<p>first</p><p>second</p><p>third</p>';
+
+			const [first, second, third] = Array.from(document.body.children);
+
+			selection.setBaseAndExtent(first.firstChild!, 0, first.firstChild!, 2);
+
+			expect(selection.containsNode(first, true)).toBe(true);
+			expect(selection.containsNode(second, true)).toBe(false);
+			expect(selection.containsNode(third, true)).toBe(false);
+		});
+
+		it('Returns "true" only for the partially contained node when the selection is within the last node.', () => {
+			document.body.innerHTML = '<p>first</p><p>second</p><p>third</p>';
+
+			const [first, second, third] = Array.from(document.body.children);
+
+			selection.setBaseAndExtent(third.firstChild!, 0, third.firstChild!, 2);
+
+			expect(selection.containsNode(first, true)).toBe(false);
+			expect(selection.containsNode(second, true)).toBe(false);
+			expect(selection.containsNode(third, true)).toBe(true);
+		});
+
+		it('Returns "true" only for the partially contained node when the selection is collapsed within it.', () => {
+			document.body.innerHTML = '<p>first</p><p>second</p><p>third</p>';
+
+			const [first, second, third] = Array.from(document.body.children);
+
+			selection.collapse(second.firstChild!, 1);
+
+			expect(selection.containsNode(first, true)).toBe(false);
+			expect(selection.containsNode(second, true)).toBe(true);
+			expect(selection.containsNode(third, true)).toBe(false);
+		});
+
+		it('Returns "true" for all partially contained nodes when the selection is backwards.', () => {
+			document.body.innerHTML = '<p>first</p><p>second</p><p>third</p>';
+
+			const [first, second, third] = Array.from(document.body.children);
+
+			selection.setBaseAndExtent(second.firstChild!, 2, first.firstChild!, 1);
+
+			expect(selection.containsNode(first, true)).toBe(true);
+			expect(selection.containsNode(second, true)).toBe(true);
+			expect(selection.containsNode(third, true)).toBe(false);
+		});
+
+		it('Returns "false" if the selection range does not intersect a node and partial containment is allowed.', () => {
 			const range = document.createRange();
 			const start = document.createTextNode('start');
 			const end = document.createTextNode('end');
@@ -583,7 +631,7 @@ describe('Selection', () => {
 
 			selection.addRange(range);
 
-			expect(selection.containsNode(node, true)).toBe(true);
+			expect(selection.containsNode(node, true)).toBe(false);
 		});
 	});
 

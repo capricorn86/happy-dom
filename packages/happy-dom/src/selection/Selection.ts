@@ -349,27 +349,29 @@ export default class Selection {
 	 * @see https://w3c.github.io/selection-api/#dom-selection-containsnode
 	 * @param node Node.
 	 * @param [allowPartialContainment] Set to "true" to allow partial containment.
-	 * @returns Always returns "true" for now.
+	 * @returns "true" if the node is part of the selection.
 	 */
 	public containsNode(node: Node, allowPartialContainment = false): boolean {
 		if (!this.#range || node[PropertySymbol.ownerDocument] !== this.#ownerDocument) {
 			return false;
 		}
 
-		const startIsBeforeNode =
-			RangeUtility.compareBoundaryPointsPosition(this.#range[PropertySymbol.start], {
-				node,
-				offset: 0
-			}) === -1;
-		const endIsAfterNode =
-			RangeUtility.compareBoundaryPointsPosition(this.#range[PropertySymbol.end], {
-				node,
-				offset: NodeUtility.getNodeLength(node)
-			}) === 1;
+		const start = this.#range[PropertySymbol.start];
+		const end = this.#range[PropertySymbol.end];
+		const nodeStart = { node, offset: 0 };
+		const nodeEnd = { node, offset: NodeUtility.getNodeLength(node) };
 
-		return allowPartialContainment
-			? startIsBeforeNode || endIsAfterNode
-			: startIsBeforeNode && endIsAfterNode;
+		if (allowPartialContainment) {
+			return (
+				RangeUtility.compareBoundaryPointsPosition(start, nodeEnd) !== 1 &&
+				RangeUtility.compareBoundaryPointsPosition(end, nodeStart) !== -1
+			);
+		}
+
+		return (
+			RangeUtility.compareBoundaryPointsPosition(start, nodeStart) === -1 &&
+			RangeUtility.compareBoundaryPointsPosition(end, nodeEnd) === 1
+		);
 	}
 
 	/**
