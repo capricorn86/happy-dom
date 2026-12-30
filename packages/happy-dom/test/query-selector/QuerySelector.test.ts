@@ -2498,5 +2498,86 @@ describe('QuerySelector', () => {
 			expect(shadowSpan?.matches(':host .shadow-span')).toBe(true);
 			expect(shadowSpan?.matches(':host([my-attr=value]) .shadow-span')).toBe(true);
 		});
+
+		it('Updates the cached result for ":has()" when the class of a descendant changes for #2499', () => {
+			const div = document.createElement('div');
+			div.innerHTML = '<section><span></span></section>';
+			document.body.appendChild(div);
+			const span = div.querySelector('span')!;
+
+			expect(div.matches('div:has(.selected)')).toBe(false);
+			expect(div.matches('div:not(:has(.selected))')).toBe(true);
+			expect(div.matches('div:is(:has(.selected))')).toBe(false);
+
+			span.classList.add('selected');
+
+			expect(div.matches('div:has(.selected)')).toBe(true);
+			expect(div.matches('div:not(:has(.selected))')).toBe(false);
+			expect(div.matches('div:is(:has(.selected))')).toBe(true);
+
+			span.classList.remove('selected');
+
+			expect(div.matches('div:has(.selected)')).toBe(false);
+			expect(div.matches('div:not(:has(.selected))')).toBe(true);
+			expect(div.matches('div:is(:has(.selected))')).toBe(false);
+		});
+
+		it('Updates the cached result for ":has()" when a descendant is added or removed for #2499', () => {
+			const div = document.createElement('div');
+			div.innerHTML = '<section></section>';
+			document.body.appendChild(div);
+			const span = document.createElement('span');
+
+			expect(div.matches(':has(span)')).toBe(false);
+
+			div.children[0].appendChild(span);
+
+			expect(div.matches(':has(span)')).toBe(true);
+
+			span.remove();
+
+			expect(div.matches(':has(span)')).toBe(false);
+		});
+
+		it('Updates the cached result for ":has()" with a child combinator when a child changes for #2499', () => {
+			const div = document.createElement('div');
+			div.innerHTML = '<span></span>';
+			document.body.appendChild(div);
+
+			expect(div.matches(':has(> .selected)')).toBe(false);
+
+			div.children[0].className = 'selected';
+
+			expect(div.matches(':has(> .selected)')).toBe(true);
+		});
+
+		it('Updates the cached result for ":has()" with an adjacent sibling combinator when the next sibling changes for #2499', () => {
+			document.body.innerHTML = '<div></div><span></span>';
+			const div = document.body.children[0];
+			const span = document.body.children[1];
+
+			expect(div.matches(':has(+ .selected)')).toBe(false);
+
+			span.className = 'selected';
+
+			expect(div.matches(':has(+ .selected)')).toBe(true);
+
+			document.body.insertBefore(document.createElement('b'), span);
+
+			expect(div.matches(':has(+ .selected)')).toBe(false);
+		});
+	});
+
+	describe('querySelector()', () => {
+		it('Updates the cached result for ":has()" when a descendant is removed for #2499', () => {
+			document.body.innerHTML = '<div><section><span></span></section></div>';
+			const div = document.body.children[0];
+
+			expect(document.querySelector('body > div:has(span)')).toBe(div);
+
+			document.querySelector('span')!.remove();
+
+			expect(document.querySelector('body > div:has(span)')).toBe(null);
+		});
 	});
 });

@@ -133,5 +133,29 @@ describe('CSSComputedStyle', () => {
 
 			expect(propertyManager.get('width')).toBe(null);
 		});
+
+		it('Updates the cached style for a ":has()" rule when a descendant changes for #2499', () => {
+			const style = document.createElement('style');
+			style.textContent = '.box:has(.selected) { color: red; }';
+			document.head.appendChild(style);
+			document.body.innerHTML = '<div class="box"><section><span></span></section><p></p></div>';
+			const box = document.body.children[0];
+			const span = box.querySelector('span')!;
+			const paragraph = box.querySelector('p')!;
+
+			expect(window.getComputedStyle(box).color).toBe('');
+			expect(window.getComputedStyle(paragraph).color).toBe('');
+
+			span.className = 'selected';
+
+			// The paragraph inherits the color, and is read first to not depend on the style of the box being updated.
+			expect(window.getComputedStyle(paragraph).color).toBe('red');
+			expect(window.getComputedStyle(box).color).toBe('red');
+
+			span.remove();
+
+			expect(window.getComputedStyle(paragraph).color).toBe('');
+			expect(window.getComputedStyle(box).color).toBe('');
+		});
 	});
 });
