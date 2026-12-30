@@ -462,7 +462,7 @@ export default class QuerySelector {
 			return null;
 		}
 
-		const result = selectorItem.match(scope, element, ignoreErrors);
+		const result = selectorItem.match(scope, element, cachedItem, ignoreErrors);
 
 		if (result) {
 			if (selectorItems.length === 1) {
@@ -616,7 +616,7 @@ export default class QuerySelector {
 
 			this.affectsCache(child, cachedItem);
 
-			if (selectorItem.match(scope, child)) {
+			if (selectorItem.match(scope, child, cachedItem)) {
 				if (!nextSelectorItem) {
 					if (rootElement !== child) {
 						matched.push({
@@ -741,7 +741,7 @@ export default class QuerySelector {
 
 			this.affectsCache(child, cachedItem);
 
-			if (selectorItem.match(scope, child)) {
+			if (selectorItem.match(scope, child, cachedItem)) {
 				if (!nextSelectorItem) {
 					if (rootElement !== child) {
 						return { documentPosition: position, element: child };

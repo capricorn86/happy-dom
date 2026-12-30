@@ -24,6 +24,8 @@ import type CSSStyleSheet from '../../CSSStyleSheet.js';
 import CSSVariableFormatter from '../property-manager/utilities/CSSVariableFormatter.js';
 import type HTMLElement from '../../../nodes/html-element/HTMLElement.js';
 import type Node from '../../../nodes/node/Node.js';
+import type ICachedMatchesResult from '../../../nodes/node/ICachedMatchesResult.js';
+import type ISelectorMatch from '../../../query-selector/ISelectorMatch.js';
 
 const CSS_MEASUREMENT_REGEXP = /[0-9.]+(px|rem|em|vw|vh|%|vmin|vmax|cm|mm|in|pt|pc|Q)/g;
 
@@ -38,6 +40,7 @@ type IStyleAndElement = {
  */
 export default class CSSComputedStyle {
 	private element: Element;
+	private hasMatches: Set<ICachedMatchesResult> = new Set();
 
 	/**
 	 * Constructor.
@@ -77,6 +80,8 @@ export default class CSSComputedStyle {
 		if (cacheResult) {
 			return cacheResult;
 		}
+
+		this.hasMatches = new Set();
 
 		const settings = new WindowBrowserContext(this.element[PropertySymbol.window]).getSettings();
 
@@ -181,6 +186,10 @@ export default class CSSComputedStyle {
 				if (parentElement.element === this.element) {
 					return parentElement.propertyManager;
 				}
+				for (const match of parentElement.element![PropertySymbol.cache].computedStyle!
+					.hasMatches) {
+					this.hasMatches.add(match);
+				}
 				for (const name of Object.keys(parentElement.propertyManager.properties)) {
 					if ((<any>CSSComputedStyleInheritedProperties)[name]) {
 						inheritedPropertyManager.set(
@@ -276,7 +285,8 @@ export default class CSSComputedStyle {
 				}
 
 				const cachedResult = {
-					result: new WeakRef(propertyManager)
+					result: new WeakRef(propertyManager),
+					hasMatches: this.hasMatches
 				};
 				parentElement.element![PropertySymbol.cache].computedStyle = cachedResult;
 				parentElement.element![PropertySymbol.ownerDocument][
@@ -362,10 +372,11 @@ export default class CSSComputedStyle {
 				const selectorText: string = (<CSSStyleRule>rule).selectorText;
 				if (selectorText) {
 					for (const element of options.elements) {
-						const match = QuerySelector.matches(<Element>element.element, selectorText, {
-							ignoreErrors: true,
-							scope: options.scopeElement?.element
-						});
+						const match = this.matches(
+							<Element>element.element,
+							selectorText,
+							options.scopeElement?.element
+						);
 						if (match) {
 							element.cssTexts.push({
 								cssText: (<CSSStyleRule>rule)[PropertySymbol.cssText],
@@ -406,13 +417,10 @@ export default class CSSComputedStyle {
 					for (const element of options.scopeElements || options.elements) {
 						if (scope) {
 							if (rule[PropertySymbol.end]) {
-								const match = QuerySelector.matches(
+								const match = this.matches(
 									<Element>element.element,
 									rule[PropertySymbol.end],
-									{
-										ignoreErrors: true,
-										scope: scope.element
-									}
+									scope.element
 								);
 								if (match) {
 									break;
@@ -420,12 +428,9 @@ export default class CSSComputedStyle {
 							}
 							scopedElements.push(element);
 						} else {
-							const match = QuerySelector.matches(
+							const match = this.matches(
 								<Element>element.element,
-								rule[PropertySymbol.start] || ':root',
-								{
-									ignoreErrors: true
-								}
+								rule[PropertySymbol.start] || ':root'
 							);
 							if (match) {
 								scope = element;
@@ -446,6 +451,31 @@ export default class CSSComputedStyle {
 				// TODO: Add support for CSSContainerRule, which would require element sizes to be measured.
 			}
 		}
+	}
+
+	/**
+	 * Matches an element against a selector and keeps track of the ":has()" matches that the computed style depends on.
+	 *
+	 * @param element Element.
+	 * @param selector Selector.
+	 * @param [scope] Scope.
+	 * @returns Match or null if not matching.
+	 */
+	private matches(
+		element: Element,
+		selector: string,
+		scope?: Element | ShadowRoot | Document | null
+	): ISelectorMatch | null {
+		const match = QuerySelector.matches(element, selector, { ignoreErrors: true, scope });
+
+		if (selector.includes(':has(')) {
+			const cachedMatch = element[PropertySymbol.cache].matches.get(selector);
+			if (cachedMatch) {
+				this.hasMatches.add(cachedMatch);
+			}
+		}
+
+		return match;
 	}
 
 	/**
@@ -497,6 +527,15 @@ export default class CSSComputedStyle {
 		if (!node) {
 			return null;
 		}
-		return node[PropertySymbol.cache].computedStyle?.result?.deref() || null;
+		const computedStyle = node[PropertySymbol.cache].computedStyle;
+		if (!computedStyle?.result) {
+			return null;
+		}
+		for (const match of computedStyle.hasMatches) {
+			if (match.result === null) {
+				return null;
+			}
+		}
+		return computedStyle.result.deref() || null;
 	}
 }

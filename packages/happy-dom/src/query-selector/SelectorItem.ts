@@ -8,6 +8,7 @@ import type ISelectorPseudo from './ISelectorPseudo.js';
 import type DocumentFragment from '../nodes/document-fragment/DocumentFragment.js';
 import NodeTypeEnum from '../nodes/node/NodeTypeEnum.js';
 import type ShadowRoot from '../nodes/shadow-root/ShadowRoot.js';
+import type ICachedResult from '../nodes/node/ICachedResult.js';
 import type { TGlobalMatchFunction } from './TGlobalMatchFunction.js';
 
 /**
@@ -62,12 +63,14 @@ export default class SelectorItem {
 	 *
 	 * @param scope Scope.
 	 * @param element HTML element.
+	 * @param cachedItem Cached item, which is invalidated when an element read by ":has()" changes.
 	 * @param [ignoreErrors] Ignores errors.
 	 * @returns Result.
 	 */
 	public match(
 		scope: Element | DocumentFragment | null,
 		element: Element | ShadowRoot,
+		cachedItem: ICachedResult,
 		ignoreErrors?: boolean
 	): ISelectorMatch | null {
 		let priorityWeight = 0;
@@ -122,7 +125,7 @@ export default class SelectorItem {
 
 		// Pseudo match
 		if (this.pseudos) {
-			const result = this.matchPseudo(scope, element, ignoreErrors);
+			const result = this.matchPseudo(scope, element, cachedItem, ignoreErrors);
 			if (!result) {
 				return null;
 			}
@@ -137,12 +140,14 @@ export default class SelectorItem {
 	 *
 	 * @param scope Scope.
 	 * @param element Element.
+	 * @param cachedItem Cached item.
 	 * @param [ignoreErrors] Ignores errors.
 	 * @returns Result.
 	 */
 	private matchPseudo(
 		scope: Element | DocumentFragment | null,
 		element: Element,
+		cachedItem: ICachedResult,
 		ignoreErrors?: boolean
 	): ISelectorMatch | null {
 		const parent = <Element>element[PropertySymbol.parentNode];
@@ -202,6 +207,7 @@ export default class SelectorItem {
 				element,
 				parentChildren,
 				pseudo,
+				cachedItem,
 				ignoreErrors
 			);
 
@@ -222,6 +228,7 @@ export default class SelectorItem {
 	 * @param element Element.
 	 * @param parentChildren Parent children.
 	 * @param pseudo Pseudo.
+	 * @param cachedItem Cached item.
 	 * @param [ignoreErrors] Ignores errors.
 	 */
 	private matchPseudoItem(
@@ -229,6 +236,7 @@ export default class SelectorItem {
 		element: Element,
 		parentChildren: Element[],
 		pseudo: ISelectorPseudo,
+		cachedItem: ICachedResult,
 		ignoreErrors?: boolean
 	): ISelectorMatch | null {
 		const root = this.getRootElement(scope);
@@ -298,20 +306,23 @@ export default class SelectorItem {
 					: null;
 			case 'not':
 				for (const selectorItem of pseudo.selectorItems!) {
-					if (selectorItem.match(scope, element)) {
+					if (selectorItem.match(scope, element, cachedItem)) {
 						return null;
 					}
 				}
 				return { priorityWeight: 10 };
 			case 'nth-child':
 				let nthChildIndex = -1;
-				if (pseudo.selectorItems?.[0] && !pseudo.selectorItems[0].match(scope, element)) {
+				if (
+					pseudo.selectorItems?.[0] &&
+					!pseudo.selectorItems[0].match(scope, element, cachedItem)
+				) {
 					return null;
 				}
 				for (let i = 0, max = parentChildren.length; i < max; i++) {
 					if (
 						!pseudo.selectorItems?.[0] ||
-						pseudo.selectorItems![0].match(scope, parentChildren[i])
+						pseudo.selectorItems![0].match(scope, parentChildren[i], cachedItem)
 					) {
 						nthChildIndex++;
 					}
@@ -337,13 +348,16 @@ export default class SelectorItem {
 				return null;
 			case 'nth-last-child':
 				let nthLastChildIndex = -1;
-				if (pseudo.selectorItems?.[0] && !pseudo.selectorItems[0].match(scope, element)) {
+				if (
+					pseudo.selectorItems?.[0] &&
+					!pseudo.selectorItems[0].match(scope, element, cachedItem)
+				) {
 					return null;
 				}
 				for (let i = parentChildren.length - 1; i >= 0; i--) {
 					if (
 						!pseudo.selectorItems?.[0] ||
-						pseudo.selectorItems![0].match(scope, parentChildren[i])
+						pseudo.selectorItems![0].match(scope, parentChildren[i], cachedItem)
 					) {
 						nthLastChildIndex++;
 					}
@@ -379,7 +393,7 @@ export default class SelectorItem {
 					return null;
 				}
 				for (const selectorItem of pseudo.selectorItems) {
-					const match = selectorItem.match(scope, element);
+					const match = selectorItem.match(scope, element, cachedItem);
 					if (match && priorityWeightForIs < match.priorityWeight) {
 						priorityWeightForIs = match.priorityWeight;
 					}
@@ -390,21 +404,25 @@ export default class SelectorItem {
 					return null;
 				}
 				for (const selectorItem of pseudo.selectorItems) {
-					if (selectorItem.match(scope, element)) {
+					if (selectorItem.match(scope, element, cachedItem)) {
 						return { priorityWeight: 0 };
 					}
 				}
 				return null;
 			case 'has':
 				let priorityWeightForHas = 0;
+				element[PropertySymbol.affectsCache].push(cachedItem);
 				if (pseudo.arguments && pseudo.selectorItems) {
 					if (pseudo.arguments[0] === '+') {
+						// A new next sibling can be inserted by changing the parent.
+						element[PropertySymbol.parentNode]?.[PropertySymbol.affectsCache].push(cachedItem);
 						const nextSibling = element.nextElementSibling;
 						if (!nextSibling) {
 							return null;
 						}
+						nextSibling[PropertySymbol.affectsCache].push(cachedItem);
 						for (const selectorItem of pseudo.selectorItems) {
-							const match = selectorItem.match(scope, nextSibling);
+							const match = selectorItem.match(scope, nextSibling, cachedItem);
 							if (match && priorityWeightForHas < match.priorityWeight) {
 								priorityWeightForHas = match.priorityWeight;
 							}
@@ -412,7 +430,8 @@ export default class SelectorItem {
 					} else if (pseudo.arguments[0] === '>') {
 						for (const selectorItem of pseudo.selectorItems) {
 							for (const child of element[PropertySymbol.elementArray]) {
-								const match = selectorItem.match(scope, child);
+								child[PropertySymbol.affectsCache].push(cachedItem);
+								const match = selectorItem.match(scope, child, cachedItem);
 								if (match && priorityWeightForHas < match.priorityWeight) {
 									priorityWeightForHas = match.priorityWeight;
 									break;
@@ -421,7 +440,13 @@ export default class SelectorItem {
 						}
 					} else {
 						for (const selectorItem of pseudo.selectorItems) {
-							const match = this.matchChildOfElement(scope, selectorItem, element, ignoreErrors);
+							const match = this.matchChildOfElement(
+								scope,
+								selectorItem,
+								element,
+								cachedItem,
+								ignoreErrors
+							);
 							if (match && priorityWeightForHas < match.priorityWeight) {
 								priorityWeightForHas = match.priorityWeight;
 							}
@@ -507,6 +532,7 @@ export default class SelectorItem {
 	 * @param scope Scope.
 	 * @param selectorItem Selector item.
 	 * @param element Element.
+	 * @param cachedItem Cached item.
 	 * @param [ignoreErrors] Ignores errors.
 	 * @returns Result.
 	 */
@@ -514,14 +540,22 @@ export default class SelectorItem {
 		scope: Element | DocumentFragment | null,
 		selectorItem: SelectorItem,
 		element: Element,
+		cachedItem: ICachedResult,
 		ignoreErrors?: boolean
 	): { priorityWeight: number } | null {
 		for (const child of element[PropertySymbol.elementArray]) {
-			const match = selectorItem.match(scope, child, ignoreErrors);
+			child[PropertySymbol.affectsCache].push(cachedItem);
+			const match = selectorItem.match(scope, child, cachedItem, ignoreErrors);
 			if (match) {
 				return match;
 			}
-			const childMatch = this.matchChildOfElement(scope, selectorItem, child, ignoreErrors);
+			const childMatch = this.matchChildOfElement(
+				scope,
+				selectorItem,
+				child,
+				cachedItem,
+				ignoreErrors
+			);
 			if (childMatch) {
 				return childMatch;
 			}
