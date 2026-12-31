@@ -26,19 +26,15 @@ export default class WindowPostMessageUtility {
 		message: unknown,
 		targetOrigin: string
 	): void {
-		const sourceFrame = new WindowBrowserContext(sourceWindow).getBrowserFrame();
-		const targetFrame = new WindowBrowserContext(targetWindow).getBrowserFrame();
+		const sourceContext = new WindowBrowserContext(sourceWindow);
+		const targetContext = new WindowBrowserContext(targetWindow);
 
-		if (
-			targetWindow.closed ||
-			sourceWindow.closed ||
-			!sourceFrame ||
-			!targetFrame ||
-			sourceFrame.window !== sourceWindow ||
-			targetFrame.window !== targetWindow
-		) {
+		if (sourceContext.isClosed() || targetContext.isClosed()) {
 			return;
 		}
+
+		const sourceFrame = sourceContext.getBrowserFrame()!;
+		const targetFrame = targetContext.getBrowserFrame()!;
 
 		// Capture the source origin before the source frame can navigate.
 		const sourceOrigin = BrowserFrameURL.getOrigin(sourceFrame);
@@ -69,7 +65,7 @@ export default class WindowPostMessageUtility {
 		targetWindow.setTimeout(() => {
 			// An opaque target origin from the URL is unique and never matches.
 			if (
-				targetWindow.closed ||
+				targetContext.isClosed() ||
 				(parsedTargetOrigin !== null &&
 					(parsedTargetOrigin === 'null' ||
 						BrowserFrameURL.getOrigin(targetFrame) !== parsedTargetOrigin))

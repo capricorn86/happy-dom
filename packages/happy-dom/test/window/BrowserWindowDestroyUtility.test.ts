@@ -42,7 +42,6 @@ describe('BrowserWindowDestroyUtility', () => {
 			window.eval(`
 				Object.defineProperty(window, 'location', { get: () => ({}) });
 				Object.defineProperty(window, 'history', { get: () => ({}) });
-				Object.defineProperty(window, 'closed', { value: false, writable: true });
 				for (let prototype = window; prototype; prototype = Object.getPrototypeOf(prototype)) {
 					for (const symbol of Object.getOwnPropertySymbols(prototype)) {
 						if (symbol.description === 'destroy') {

@@ -12,7 +12,7 @@ export default class BrowserWindowDestroyUtility {
 	/**
 	 * Destroys a window.
 	 *
-	 * The window is made inactive before anything else (it may already be inactive if the frame has a new window), so that references to it (e.g. its Location or History) can't act on the frame, even if the cleanup fails because of properties modified by scripts.
+	 * The window is closed before anything else (it may already be closed if the frame has a new window), so that references to it (e.g. its Location or History) can't act on the frame, even if the cleanup fails because of properties modified by scripts.
 	 *
 	 * @param window Window.
 	 */
@@ -23,8 +23,6 @@ export default class BrowserWindowDestroyUtility {
 		if (!browserFrame) {
 			return;
 		}
-
-		Reflect.defineProperty(window, 'closed', { value: true });
 
 		try {
 			this.cleanup(window);

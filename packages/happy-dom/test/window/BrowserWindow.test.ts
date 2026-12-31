@@ -305,6 +305,30 @@ describe('BrowserWindow', () => {
 		});
 	});
 
+	describe('get closed()', () => {
+		it('Returns false for an open window.', () => {
+			expect(window.closed).toBe(false);
+		});
+
+		it('Returns true after the frame has navigated to a new document.', async () => {
+			await browserFrame.goto('about:blank');
+			expect(window.closed).toBe(true);
+			expect(browserFrame.window.closed).toBe(false);
+		});
+
+		it('Returns true while the frame is being closed, before the window has been destroyed.', async () => {
+			BrowserFrameFactory.createChildFrame(browserFrame);
+
+			const promise = browserPage.close();
+
+			expect(window.closed).toBe(true);
+			expect(window.open('about:blank')).toBe(null);
+			expect(browser.defaultContext.pages.length).toBe(0);
+
+			await promise;
+		});
+	});
+
 	describe('get document()', () => {
 		it('Returns the document.', () => {
 			expect(window.document).toBeInstanceOf(Document);

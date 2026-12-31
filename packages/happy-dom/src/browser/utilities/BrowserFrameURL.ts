@@ -132,7 +132,7 @@ export default class BrowserFrameURL {
 	 * @returns URL, or null if the window has been closed or replaced by a navigation.
 	 */
 	public static getWindowURL(frame: IBrowserFrame, window: BrowserWindow): URL | null {
-		if (window.closed || frame.window !== window) {
+		if (frame.window !== window || new WindowBrowserContext(window).isClosed()) {
 			return null;
 		}
 		return new URL(frame[PropertySymbol.history].currentItem.url);
@@ -182,7 +182,7 @@ export default class BrowserFrameURL {
 	 * @returns Serialized origin, or null if the window has been closed or replaced by a navigation.
 	 */
 	public static getWindowOrigin(frame: IBrowserFrame, window: BrowserWindow): string | null {
-		if (window.closed || frame.window !== window) {
+		if (frame.window !== window || new WindowBrowserContext(window).isClosed()) {
 			return null;
 		}
 		return this.getSerializedOrigin(frame);

@@ -1,5 +1,6 @@
 import HTMLElement from '../html-element/HTMLElement.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
+import WindowBrowserContext from '../../window/WindowBrowserContext.js';
 import BrowserFrameTargetUtility from '../../browser/utilities/BrowserFrameTargetUtility.js';
 import DOMTokenList from '../../dom/DOMTokenList.js';
 import HTMLHyperlinkElementUtility from '../html-hyperlink-element/HTMLHyperlinkElementUtility.js';
@@ -431,7 +432,7 @@ export default class HTMLAreaElement extends HTMLElement implements IHTMLHyperli
 				}
 
 				this[PropertySymbol.window].open(href, target, features.join(','));
-				if (this[PropertySymbol.window].closed) {
+				if (new WindowBrowserContext(this[PropertySymbol.window]).isClosed()) {
 					event.stopImmediatePropagation();
 				}
 			}

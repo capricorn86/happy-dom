@@ -773,7 +773,6 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	public readonly crypto: typeof webcrypto = webcrypto;
 	public readonly TextEncoder: typeof TextEncoder = TextEncoder;
 	public readonly TextDecoder: typeof TextDecoder = TextDecoder;
-	public readonly closed: boolean = false;
 	public console: IConsole;
 
 	// Node.js Globals (populated by VMGlobalPropertyScript)
@@ -1986,6 +1985,16 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	}
 
 	/**
+	 * Returns true if the window is closed.
+	 *
+	 * @see https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-window-closed
+	 * @returns True if closed.
+	 */
+	public get closed(): boolean {
+		return this.#isClosed();
+	}
+
+	/**
 	 * Returns name.
 	 *
 	 * The name is stored in the document state of the current history item, so that it follows the frame between documents and is restored when traversing history.
@@ -1994,7 +2003,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Name.
 	 */
 	public get name(): string {
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return '';
 		}
 		return this.#browserFrame[PropertySymbol.history].currentItem.documentState.name;
@@ -2006,7 +2015,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param name Name.
 	 */
 	public set name(name: string) {
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return;
 		}
 		this.#browserFrame[PropertySymbol.history].currentItem.documentState.name = String(name);
@@ -2018,7 +2027,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Top.
 	 */
 	public get top(): BrowserWindow {
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return this;
 		}
 		return this.#browserFrame.page.mainFrame[PropertySymbol.windowAccess].getWindow(this);
@@ -2033,7 +2042,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 		if (this[PropertySymbol.parent]) {
 			return this[PropertySymbol.parent];
 		}
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return this;
 		}
 		return this.#browserFrame.parentFrame?.[PropertySymbol.windowAccess].getWindow(this) || this;
@@ -2073,7 +2082,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Length.
 	 */
 	public get length(): number {
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return 0;
 		}
 		return this.#browserFrame.childFrames.length;
@@ -2162,7 +2171,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 */
 	public get opener(): BrowserWindow | null {
 		if (
-			!this.#isActive() ||
+			this.#isClosed() ||
 			this.#browserFrame.page.mainFrame !== this.#browserFrame ||
 			!this.#browserFrame.page[PropertySymbol.openerReferrer]
 		) {
@@ -2523,7 +2532,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Window.
 	 */
 	public open(url?: string, target?: string, features?: string): BrowserWindow | null {
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return null;
 		}
 		return WindowPageOpenUtility.openPage(this.#browserFrame, {
@@ -2539,7 +2548,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @see https://developer.mozilla.org/en-US/docs/Web/API/Window/close
 	 */
 	public close(): void {
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return;
 		}
 		// Users can only close the main frame of a page (not child frames such as iframes).
@@ -2586,7 +2595,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Timeout ID.
 	 */
 	public setTimeout(callback: Function, delay = 0, ...args: unknown[]): NodeJS.Timeout {
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return <NodeJS.Timeout>{};
 		}
 
@@ -2727,7 +2736,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Interval ID.
 	 */
 	public setInterval(callback: Function, delay = 0, ...args: unknown[]): NodeJS.Timeout {
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return <NodeJS.Timeout>{};
 		}
 		const settings = this.#browserFrame.page.context.browser.settings;
@@ -2792,7 +2801,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns ID.
 	 */
 	public requestAnimationFrame(callback: (timestamp: number) => void): NodeJS.Immediate {
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return <NodeJS.Immediate>{};
 		}
 		const settings = this.#browserFrame.page.context.browser.settings;
@@ -2867,7 +2876,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param callback Function to be executed.
 	 */
 	public queueMicrotask(callback: Function): void {
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return;
 		}
 		let isAborted = false;
@@ -2908,7 +2917,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @returns Promise.
 	 */
 	public async fetch(url: TRequestInfo, init?: IRequestInit): Promise<Response> {
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return Promise.reject(
 				new this.DOMException(
 					"Failed to execute 'fetch' on 'Window': The window is closed.",
@@ -2990,7 +2999,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param height Height.
 	 */
 	public resizeTo(width: number, height: number): void {
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return;
 		}
 
@@ -3013,7 +3022,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	 * @param height Height.
 	 */
 	public resizeBy(width: number, height: number): void {
-		if (!this.#isActive()) {
+		if (this.#isClosed()) {
 			return;
 		}
 
@@ -3121,14 +3130,14 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 	}
 
 	/**
-	 * Returns true if the window is the active window of its frame.
+	 * Returns true if the window is closed.
 	 *
-	 * "closed" is not used for this check, as it can be modified by scripts.
+	 * Internal logic should use this method instead of "closed", as "closed" can be overridden by scripts.
 	 *
-	 * @returns True if active.
+	 * @returns True if closed.
 	 */
-	#isActive(): boolean {
-		return this.#browserFrame.window === this;
+	#isClosed(): boolean {
+		return new WindowBrowserContext(this).isClosed();
 	}
 
 	/**

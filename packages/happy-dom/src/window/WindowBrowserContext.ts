@@ -84,6 +84,20 @@ export default class WindowBrowserContext {
 	}
 
 	/**
+	 * Returns true if the window is closed.
+	 *
+	 * A window is closed when it has been destroyed, when its frame has been closed or when the frame has a new window (e.g. after a navigation).
+	 *
+	 * Internal logic should use this method instead of "window.closed", as "window.closed" can be overridden by scripts.
+	 *
+	 * @returns True if closed.
+	 */
+	public isClosed(): boolean {
+		const browserFrame = this.getBrowserFrame();
+		return !browserFrame || browserFrame.closed;
+	}
+
+	/**
 	 * Returns a unique ID of the window.
 	 *
 	 * @returns Window ID.

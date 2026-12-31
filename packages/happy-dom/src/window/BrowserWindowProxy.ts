@@ -85,7 +85,7 @@ class BrowserWindowProxy {
 					case 'length':
 						return this.#targetFrame.closed ? 0 : this.#targetFrame.childFrames.length;
 					case 'closed':
-						return this.#targetFrame.window.closed;
+						return new WindowBrowserContext(this.#targetFrame.window).isClosed();
 					case 'blur':
 						return blur;
 					case 'focus':
@@ -394,14 +394,8 @@ class BrowserWindowProxy {
 	 * @returns Source frame.
 	 */
 	#getSourceFrame(): IBrowserFrame | null {
-		const sourceWindow = this.#sourceWindow;
-		if (sourceWindow.closed) {
-			return null;
-		}
-		const sourceFrame = new WindowBrowserContext(sourceWindow).getBrowserFrame();
-		return sourceFrame && !sourceFrame.closed && sourceFrame.window === sourceWindow
-			? sourceFrame
-			: null;
+		const sourceContext = new WindowBrowserContext(this.#sourceWindow);
+		return sourceContext.isClosed() ? null : sourceContext.getBrowserFrame();
 	}
 
 	/**

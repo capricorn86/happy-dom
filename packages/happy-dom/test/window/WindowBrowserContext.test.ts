@@ -2,6 +2,7 @@ import Browser from '../../src/browser/Browser.js';
 import WindowBrowserContext from '../../src/window/WindowBrowserContext.js';
 import type BrowserWindow from '../../src/window/BrowserWindow.js';
 import BrowserWindowDestroyUtility from '../../src/window/BrowserWindowDestroyUtility.js';
+import BrowserFrameFactory from '../../src/browser/utilities/BrowserFrameFactory.js';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 
 describe('WindowBrowserContext', () => {
@@ -57,6 +58,57 @@ describe('WindowBrowserContext', () => {
 			const window = createWindow();
 			await browser.defaultContext.pages[0].close();
 			expect(new WindowBrowserContext(window).getBrowserFrame()).toBe(null);
+		});
+	});
+
+	describe('isClosed()', () => {
+		it('Returns false for an open window.', () => {
+			const window = createWindow();
+			expect(new WindowBrowserContext(window).isClosed()).toBe(false);
+		});
+
+		it("Returns true for a window that has been replaced by a navigation, even if it hasn't been destroyed.", async () => {
+			const window = createWindow();
+			const frame = browser.defaultContext.pages[0].mainFrame;
+
+			vi.spyOn(BrowserWindowDestroyUtility, 'destroyWindow').mockImplementation(() => {});
+			await frame.goto('about:blank');
+
+			expect(new WindowBrowserContext(window).isClosed()).toBe(true);
+			expect(new WindowBrowserContext(frame.window).isClosed()).toBe(false);
+		});
+
+		it('Returns true while the frame of the window is being closed, before the window has been destroyed.', async () => {
+			const window = createWindow();
+			const page = browser.defaultContext.pages[0];
+			BrowserFrameFactory.createChildFrame(page.mainFrame);
+
+			const promise = page.close();
+
+			expect(page.mainFrame.window).toBe(window);
+			expect(new WindowBrowserContext(window).isClosed()).toBe(true);
+
+			await promise;
+		});
+
+		it('Returns true after the window has been destroyed.', () => {
+			const window = createWindow();
+			BrowserWindowDestroyUtility.destroyWindow(window);
+			expect(new WindowBrowserContext(window).isClosed()).toBe(true);
+		});
+
+		it('Ignores the "closed" property when it has been overridden by a script.', async () => {
+			const window = createWindow();
+			window.eval(`Object.defineProperty(window, 'closed', { value: true, writable: true });`);
+
+			expect(window.closed).toBe(true);
+			expect(new WindowBrowserContext(window).isClosed()).toBe(false);
+
+			window.eval(`window.closed = false;`);
+			await browser.defaultContext.pages[0].close();
+
+			expect(window.closed).toBe(false);
+			expect(new WindowBrowserContext(window).isClosed()).toBe(true);
 		});
 	});
 

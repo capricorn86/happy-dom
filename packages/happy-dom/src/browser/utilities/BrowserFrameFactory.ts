@@ -3,6 +3,7 @@ import * as PropertySymbol from '../../PropertySymbol.js';
 import type IBrowserPage from '../types/IBrowserPage.js';
 import BrowserFrameURL from './BrowserFrameURL.js';
 import BrowserWindowDestroyUtility from '../../window/BrowserWindowDestroyUtility.js';
+import WindowBrowserContext from '../../window/WindowBrowserContext.js';
 
 /**
  * Browser frame factory.
@@ -149,7 +150,7 @@ export default class BrowserFrameFactory {
 	private static defineChildWindowIndex(frame: IBrowserFrame, index: number): void {
 		const window = frame.window;
 
-		if (!window || window.closed) {
+		if (!window || new WindowBrowserContext(window).isClosed()) {
 			return;
 		}
 
@@ -171,7 +172,7 @@ export default class BrowserFrameFactory {
 	 * @param index Index.
 	 */
 	private static deleteChildWindowIndex(frame: IBrowserFrame, index: number): void {
-		if (frame.window && !frame.window.closed) {
+		if (frame.window && !new WindowBrowserContext(frame.window).isClosed()) {
 			Reflect.deleteProperty(frame.window, String(index));
 		}
 	}

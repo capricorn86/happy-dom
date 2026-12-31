@@ -1,5 +1,6 @@
 import HTMLElement from '../html-element/HTMLElement.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
+import WindowBrowserContext from '../../window/WindowBrowserContext.js';
 import BrowserFrameTargetUtility from '../../browser/utilities/BrowserFrameTargetUtility.js';
 import DOMTokenList from '../../dom/DOMTokenList.js';
 import type Event from '../../event/Event.js';
@@ -434,7 +435,7 @@ export default class HTMLAnchorElement extends HTMLElement implements IHTMLHyper
 
 				this[PropertySymbol.window].open(href, target, features.join(','));
 
-				if (this[PropertySymbol.window].closed) {
+				if (new WindowBrowserContext(this[PropertySymbol.window]).isClosed()) {
 					event.stopImmediatePropagation();
 				}
 			}
