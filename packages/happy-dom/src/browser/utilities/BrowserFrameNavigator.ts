@@ -193,7 +193,11 @@ export default class BrowserFrameNavigator {
 
 		history.currentItem = toItem;
 
-		return this.navigate({ fromItem, toItem, isTraversal: true, goToOptions });
+		if (this.isSameDocument(fromItem, toItem)) {
+			return this.navigateHistory(fromItem, toItem);
+		}
+
+		return this.navigate({ fromItem, toItem, goToOptions });
 	}
 
 	/**
@@ -333,22 +337,18 @@ export default class BrowserFrameNavigator {
 	 * @param options Options.
 	 * @param options.fromItem History item navigated from.
 	 * @param options.toItem History item navigated to.
-	 * @param [options.isTraversal] Whether the navigation traverses existing history items.
 	 * @param [options.goToOptions] Go to options.
 	 * @returns Response.
 	 */
 	private async navigate(options: {
 		fromItem: IHistoryItem;
 		toItem: IHistoryItem;
-		isTraversal?: boolean;
 		goToOptions?: IGoToOptions;
 	}): Promise<Response | null> {
-		const { fromItem, toItem, isTraversal, goToOptions } = options;
+		const { fromItem, toItem, goToOptions } = options;
 
 		if (this.isSameDocument(fromItem, toItem)) {
-			return isTraversal
-				? this.navigateHistory(fromItem, toItem)
-				: this.navigateHash(fromItem, toItem);
+			return this.navigateHash(fromItem, toItem);
 		}
 
 		if (!BrowserFrameValidator.validateFrameNavigation(this.#frame)) {
