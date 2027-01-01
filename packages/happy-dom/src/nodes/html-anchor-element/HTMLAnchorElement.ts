@@ -1,5 +1,7 @@
 import HTMLElement from '../html-element/HTMLElement.js';
 import * as PropertySymbol from '../../PropertySymbol.js';
+import WindowBrowserContext from '../../window/WindowBrowserContext.js';
+import BrowserFrameTargetUtility from '../../browser/utilities/BrowserFrameTargetUtility.js';
 import DOMTokenList from '../../dom/DOMTokenList.js';
 import type Event from '../../event/Event.js';
 import EventPhaseEnum from '../../event/EventPhaseEnum.js';
@@ -416,19 +418,24 @@ export default class HTMLAnchorElement extends HTMLElement implements IHTMLHyper
 			const href = this.href;
 
 			if (href) {
+				const target = this.target || '_self';
+				const { noopener, noreferrer } = BrowserFrameTargetUtility.getLinkFeatures(
+					this.relList,
+					target
+				);
 				const features = [];
 
-				if (this.relList.contains('noreferrer')) {
+				if (noreferrer) {
 					features.push('noreferrer');
 				}
 
-				if (this.relList.contains('noopener')) {
+				if (noopener) {
 					features.push('noopener');
 				}
 
-				this[PropertySymbol.window].open(href, this.target || '_self', features.join(','));
+				this[PropertySymbol.window].open(href, target, features.join(','));
 
-				if (this[PropertySymbol.window].closed) {
+				if (new WindowBrowserContext(this[PropertySymbol.window]).isClosed()) {
 					event.stopImmediatePropagation();
 				}
 			}

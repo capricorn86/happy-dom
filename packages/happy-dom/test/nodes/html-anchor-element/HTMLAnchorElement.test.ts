@@ -40,14 +40,14 @@ describe('HTMLAnchorElement', () => {
 			it(`Returns the "${property}" attribute.`, () => {
 				const element = document.createElement('a');
 				element.setAttribute(property, 'test');
-				expect(element[property]).toBe('test');
+				expect((<any>element)[property]).toBe('test');
 			});
 		});
 
 		describe(`set ${property}()`, () => {
 			it(`Sets the attribute "${property}".`, () => {
 				const element = document.createElement('a');
-				element[property] = 'test';
+				(<any>element)[property] = 'test';
 				expect(element.getAttribute(property)).toBe('test');
 			});
 		});
@@ -499,6 +499,28 @@ describe('HTMLAnchorElement', () => {
 			expect(newWindow.closed).toBe(true);
 		});
 
+		it(`Doesn't navigate the main frame to a "data:" URL when a "click" event is dispatched on an element.`, async () => {
+			const browser = new Browser();
+			const page = browser.newPage();
+			page.mainFrame.url = 'https://www.example.com/';
+			const window = page.mainFrame.window;
+
+			const element = <HTMLAnchorElement>window.document.createElement('a');
+			element.href = 'data:text/html,<body>Data</body>';
+			window.document.body.appendChild(element);
+			element.dispatchEvent(new MouseEvent('click'));
+
+			await browser.waitUntilComplete();
+
+			expect(page.mainFrame.window).toBe(window);
+			expect(page.mainFrame.url).toBe('https://www.example.com/');
+			expect(page.virtualConsolePrinter.readAsString()).toContain(
+				'Not allowed to navigate top frame to data URL: data:text/html,<body>Data</body>'
+			);
+
+			await browser.close();
+		});
+
 		it('Navigates the browser when a "click" event is dispatched on an element, even if the element is not connected to DOM.', async () => {
 			const browser = new Browser();
 			const page = browser.newPage();
@@ -522,6 +544,33 @@ describe('HTMLAnchorElement', () => {
 			await browser.waitUntilComplete();
 
 			expect(newWindow.document.body.innerHTML).toBe('Test');
+		});
+
+		it(`Opens target "_blank" without an opener.`, () => {
+			const browser = new Browser();
+			const window = browser.newPage().mainFrame.window;
+			const open = vi.spyOn(window, 'open').mockReturnValue(null);
+			const element = <HTMLAnchorElement>window.document.createElement('a');
+			element.href = 'https://www.example.com';
+			element.target = '_blank';
+
+			element.dispatchEvent(new MouseEvent('click'));
+
+			expect(open).toHaveBeenCalledWith('https://www.example.com/', '_blank', 'noopener');
+		});
+
+		it(`Opens target "_blank" with an opener when "rel" contains "opener".`, () => {
+			const browser = new Browser();
+			const window = browser.newPage().mainFrame.window;
+			const open = vi.spyOn(window, 'open').mockReturnValue(null);
+			const element = <HTMLAnchorElement>window.document.createElement('a');
+			element.href = 'https://www.example.com';
+			element.target = '_blank';
+			element.rel = 'opener';
+
+			element.dispatchEvent(new MouseEvent('click'));
+
+			expect(open).toHaveBeenCalledWith('https://www.example.com/', '_blank', '');
 		});
 
 		it('Handles "noopener" and "noreferrer" set in the "rel" attribute.', async () => {
@@ -576,7 +625,7 @@ describe('HTMLAnchorElement', () => {
 			expect(window.location.href).toBe('about:blank');
 		});
 
-		it(`Doesn't navigate, but changes the location of a new window when a "click" event is dispatched inside the main frame of a detached browser when the Happy DOM setting "navigation.disableFallbackToSetURL" is set to "false" and "navigation.disableChildPageNavigation" is set to "true".`, () => {
+		it(`Doesn't navigate or change the location of a new window when a "click" event is dispatched inside the main frame of a detached browser when the Happy DOM setting "navigation.disableFallbackToSetURL" is set to "false" and "navigation.disableChildPageNavigation" is set to "true".`, () => {
 			const window = new Window({
 				settings: {
 					navigation: {
@@ -598,7 +647,7 @@ describe('HTMLAnchorElement', () => {
 			newWindow.document.body.appendChild(element);
 			element.dispatchEvent(new PointerEvent('click'));
 			expect(newWindow.closed).toBe(false);
-			expect(newWindow.location.href).toBe('https://www.example.com/');
+			expect(newWindow.location.href).toBe('about:blank');
 		});
 
 		it('Changes the location when a "click" event is dispatched inside the main frame of a detached browser when the Happy DOM setting "navigation.disableFallbackToSetURL" is set to "false".', () => {
@@ -625,7 +674,7 @@ describe('HTMLAnchorElement', () => {
 		it('Opens a window when a "click" event is dispatched on an element with target set to "_blank" inside the main frame of a detached browser.', () => {
 			let request: Request | null = null;
 
-			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
 				request = <Request>this.request;
 				return Promise.resolve(<Response>{
 					text: () => Promise.resolve('Test')
@@ -643,7 +692,7 @@ describe('HTMLAnchorElement', () => {
 		it('Navigates the browser when a "click" event is dispatched on an element inside a non-main frame of a detached browser.', () => {
 			let request: Request | null = null;
 
-			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (): Promise<Response> {
+			vi.spyOn(Fetch.prototype, 'send').mockImplementation(function (this: any): Promise<Response> {
 				request = <Request>this.request;
 				return Promise.resolve(<Response>{
 					text: () => Promise.resolve('Test')
@@ -657,7 +706,7 @@ describe('HTMLAnchorElement', () => {
 			newWindow.document.body.appendChild(element);
 			element.dispatchEvent(new PointerEvent('click'));
 			expect((<Request>(<unknown>request)).url).toBe('https://www.example.com/');
-			expect(newWindow.closed).toBe(true);
+			expect(newWindow.closed).toBe(false);
 		});
 	});
 });

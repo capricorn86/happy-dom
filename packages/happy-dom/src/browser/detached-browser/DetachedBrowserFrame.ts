@@ -11,8 +11,8 @@ import BrowserFrameNavigator from '../utilities/BrowserFrameNavigator.js';
 import type BrowserWindow from '../../window/BrowserWindow.js';
 import type IReloadOptions from '../types/IReloadOptions.js';
 import type Document from '../../nodes/document/Document.js';
-import type CrossOriginBrowserWindow from '../../window/CrossOriginBrowserWindow.js';
 import HistoryItemList from '../../history/HistoryItemList.js';
+import BrowserFrameWindowAccess from '../utilities/BrowserFrameWindowAccess.js';
 
 /**
  * Browser frame used when constructing a Window instance without a browser.
@@ -27,10 +27,12 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 	public readonly closed: boolean = false;
 	public [PropertySymbol.asyncTaskManager]: AsyncTaskManager = new AsyncTaskManager(this);
 	public [PropertySymbol.listeners]: { navigation: Array<() => void> } = { navigation: [] };
-	public [PropertySymbol.openerFrame]: IBrowserFrame | null = null;
-	public [PropertySymbol.openerWindow]: BrowserWindow | CrossOriginBrowserWindow | null = null;
-	public [PropertySymbol.popup] = false;
 	public [PropertySymbol.history] = new HistoryItemList();
+	public [PropertySymbol.navigator]: BrowserFrameNavigator;
+	public [PropertySymbol.windowAccess]: BrowserFrameWindowAccess = new BrowserFrameWindowAccess(
+		this
+	);
+	public [PropertySymbol.openedPages]: DetachedBrowserPage[] = [];
 
 	/**
 	 * Constructor.
@@ -40,6 +42,10 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 	 */
 	constructor(page: DetachedBrowserPage) {
 		this.page = page;
+		this[PropertySymbol.navigator] = new BrowserFrameNavigator({
+			windowClass: page.context.browser.windowClass,
+			frame: this
+		});
 
 		if (page.context.browser.contexts[0]?.pages[0]?.mainFrame) {
 			this.window = new this.page.context.browser.windowClass(this);
@@ -87,11 +93,11 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 		if (!this.window) {
 			throw new Error('The frame has been destroyed, the "window" property is not set.');
 		}
-		return this.window.location.href;
+		return BrowserFrameURL.getWindowURL(this, this.window)?.href || 'about:blank';
 	}
 
 	/**
-	 * Sets the content.
+	 * Sets the URL, which includes updating the current history item.
 	 *
 	 * @param url URL.
 	 */
@@ -99,10 +105,17 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 		if (!this.window) {
 			throw new Error('The frame has been destroyed, the "window" property is not set.');
 		}
-		this.window[PropertySymbol.location][PropertySymbol.setURL](
-			this,
-			BrowserFrameURL.getRelativeURL(this, url).href
-		);
+
+		const relativeURL = BrowserFrameURL.getRelativeURL(this, url);
+		const relativeURLHref = relativeURL.href;
+
+		this.window[PropertySymbol.location][PropertySymbol.setURL](this.window, relativeURLHref);
+		this[PropertySymbol.history].currentItem.url = relativeURLHref;
+		// The window is not reloaded, so the entry is moved to a document state of its own.
+		this[PropertySymbol.history].currentItem.documentState = {
+			...this[PropertySymbol.history].currentItem.documentState,
+			url: relativeURLHref
+		};
 	}
 
 	/**
@@ -185,12 +198,7 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 	 * @returns Response.
 	 */
 	public goto(url: string, options?: IGoToOptions): Promise<Response | null> {
-		return BrowserFrameNavigator.navigate({
-			windowClass: this.page.context.browser.windowClass,
-			frame: this,
-			url: url,
-			goToOptions: options
-		});
+		return this[PropertySymbol.navigator].goto({ url, goToOptions: options });
 	}
 
 	/**
@@ -199,11 +207,7 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 	 * @param [options] Options.
 	 */
 	public goBack(options?: IGoToOptions): Promise<Response | null> {
-		return BrowserFrameNavigator.navigateBack({
-			windowClass: this.page.context.browser.windowClass,
-			frame: this,
-			goToOptions: options
-		});
+		return this[PropertySymbol.navigator].goBack(options);
 	}
 
 	/**
@@ -212,11 +216,7 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 	 * @param [options] Options.
 	 */
 	public goForward(options?: IGoToOptions): Promise<Response | null> {
-		return BrowserFrameNavigator.navigateForward({
-			windowClass: this.page.context.browser.windowClass,
-			frame: this,
-			goToOptions: options
-		});
+		return this[PropertySymbol.navigator].goForward(options);
 	}
 
 	/**
@@ -226,12 +226,7 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 	 * @param [options] Options.
 	 */
 	public goSteps(steps?: number, options?: IGoToOptions): Promise<Response | null> {
-		return BrowserFrameNavigator.navigateSteps({
-			windowClass: this.page.context.browser.windowClass,
-			frame: this,
-			steps: steps,
-			goToOptions: options
-		});
+		return this[PropertySymbol.navigator].goSteps(steps, options);
 	}
 
 	/**
@@ -241,10 +236,6 @@ export default class DetachedBrowserFrame implements IBrowserFrame {
 	 * @returns Response.
 	 */
 	public reload(options?: IReloadOptions): Promise<Response | null> {
-		return BrowserFrameNavigator.reload({
-			windowClass: this.page.context.browser.windowClass,
-			frame: this,
-			goToOptions: options
-		});
+		return this[PropertySymbol.navigator].reload(options);
 	}
 }

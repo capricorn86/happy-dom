@@ -116,25 +116,16 @@ describe('GlobalRegistrator', () => {
 
 	describe('unregister()', () => {
 		it('Restores properties and getters after unregistering', () => {
+			const originalPropertyNames = Object.getOwnPropertyNames(global);
+			const expected = GETTERS.filter((name) => originalPropertyNames.includes(name));
+
 			GlobalRegistrator.register();
 			GlobalRegistrator.unregister();
 
-			const included: string[] = [];
 			const propertyNames = Object.getOwnPropertyNames(global);
+			const included = GETTERS.filter((name) => propertyNames.includes(name));
 
-			for (const name of GETTERS) {
-				if (propertyNames.includes(name)) {
-					included.push(name);
-				}
-			}
-
-			// In Node.js v21 and later, the navigator property is available.
-			if (!included.includes('navigator')) {
-				included.push('navigator');
-			}
-
-			assert.strictEqual(included.length, 1);
-			assert.strictEqual(included[0], 'navigator');
+			assert.deepStrictEqual(included, expected);
 		});
 
 		it('Restores setTimeout after unregistering', () => {

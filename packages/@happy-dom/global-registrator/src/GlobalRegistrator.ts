@@ -59,6 +59,12 @@ export default class GlobalRegistrator {
 					if (windowPropertyDescriptor.value === window) {
 						(<any>window)[key] = globalThis;
 						windowPropertyDescriptor.value = globalThis;
+					} else if (windowPropertyDescriptor.get) {
+						const get = windowPropertyDescriptor.get;
+						windowPropertyDescriptor.get = () => {
+							const value = get();
+							return value === window ? globalThis : value;
+						};
 					}
 
 					Object.defineProperty(globalThis, key, {

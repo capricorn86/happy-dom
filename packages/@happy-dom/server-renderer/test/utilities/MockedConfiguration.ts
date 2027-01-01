@@ -80,7 +80,9 @@ export default <IServerRendererConfiguration>{
 		viewport: {
 			width: 1920,
 			height: 1080,
-			devicePixelRatio: 2
+			devicePixelRatio: 2,
+			screenX: 100,
+			screenY: 200
 		}
 	},
 	outputDirectory: './output/render',

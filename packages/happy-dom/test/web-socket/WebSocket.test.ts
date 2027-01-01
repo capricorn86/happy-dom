@@ -123,6 +123,16 @@ describe('WebSocket', () => {
 			expect(socket.url).toBe('ws://echo.websocket.org/chat/room1');
 		});
 
+		it('Uses the document origin when the internal window location is overwritten.', () => {
+			(<any>window)[PropertySymbol.location] =
+				(<any>window)[PropertySymbol.location] > <any>new URL('https://victim.example/');
+
+			const socket = new window.WebSocket('ws://echo.websocket.org/chat');
+			const ws = <any>socket[PropertySymbol.webSocket];
+
+			expect(ws.internalInit.options.headers.origin).toBe('https://localhost:8080');
+		});
+
 		it('Removes fragment from URL.', async () => {
 			const socket = new window.WebSocket('ws://echo.websocket.org/chat#section');
 			const ws = <any>socket[PropertySymbol.webSocket];

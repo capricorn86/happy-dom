@@ -63,7 +63,9 @@ export default <IBrowserSettings>{
 	viewport: {
 		width: 1024,
 		height: 768,
-		devicePixelRatio: 1
+		devicePixelRatio: 1,
+		screenX: 0,
+		screenY: 0
 	},
 	canvasAdapter: null
 };

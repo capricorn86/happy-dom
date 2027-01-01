@@ -1,5 +1,6 @@
 import type AsyncTaskManager from '../../async-task-manager/AsyncTaskManager.js';
 import type * as PropertySymbol from '../../PropertySymbol.js';
+import type BrowserFrameNavigator from '../utilities/BrowserFrameNavigator.js';
 import type BrowserWindow from '../../window/BrowserWindow.js';
 import type Document from '../../nodes/document/Document.js';
 import type IBrowserPage from './IBrowserPage.js';
@@ -7,8 +8,8 @@ import type Response from '../../fetch/Response.js';
 import type IGoToOptions from './IGoToOptions.js';
 import type { Script } from 'vm';
 import type IReloadOptions from './IReloadOptions.js';
-import type CrossOriginBrowserWindow from '../../window/CrossOriginBrowserWindow.js';
 import type HistoryItemList from '../../history/HistoryItemList.js';
+import type BrowserFrameWindowAccess from '../utilities/BrowserFrameWindowAccess.js';
 
 /**
  * Browser frame.
@@ -23,11 +24,11 @@ export default interface IBrowserFrame {
 	content: string;
 	url: string;
 	[PropertySymbol.history]: HistoryItemList;
+	[PropertySymbol.navigator]: BrowserFrameNavigator;
 	[PropertySymbol.asyncTaskManager]: AsyncTaskManager;
 	[PropertySymbol.listeners]: { navigation: Array<() => void> };
-	[PropertySymbol.openerFrame]: IBrowserFrame | null;
-	[PropertySymbol.openerWindow]: BrowserWindow | CrossOriginBrowserWindow | null;
-	[PropertySymbol.popup]: boolean;
+	[PropertySymbol.windowAccess]: BrowserFrameWindowAccess;
+	[PropertySymbol.openedPages]: IBrowserPage[];
 
 	/**
 	 * Returns a promise that is resolved when all resources has been loaded, fetch has completed, and all async tasks such as timers are complete.
@@ -108,5 +109,5 @@ export default interface IBrowserFrame {
 	 *
 	 * @param [options] Options.
 	 */
-	reload(options: IReloadOptions): Promise<Response | null>;
+	reload(options?: IReloadOptions): Promise<Response | null>;
 }

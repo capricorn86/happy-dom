@@ -6,6 +6,7 @@ import WindowBrowserContext from '../window/WindowBrowserContext.js';
 import WebSocketReadyStateEnum from './WebSocketReadyStateEnum.js';
 import Blob from '../file/Blob.js';
 import WS from 'ws';
+import BrowserFrameURL from '../browser/utilities/BrowserFrameURL.js';
 
 // https://tools.ietf.org/html/rfc7230#section-3.2.6
 const SECURE_PROTOCOL_REGEXP = /^[!#$%&'*+\-.^_`|~\dA-Za-z]+$/;
@@ -230,13 +231,18 @@ export default class WebSocket extends EventTarget {
 	 */
 	#connect(url: URL, protocols: string[]): void {
 		const window = this[PropertySymbol.window];
-		const browserContext = new WindowBrowserContext(window).getBrowserContext();
+		const windowBrowserContext = new WindowBrowserContext(window);
+		const browserFrame = windowBrowserContext.getBrowserFrame();
+		const browserContext = windowBrowserContext.getBrowserContext();
 
-		if (!browserContext) {
+		if (!browserContext || !browserFrame) {
 			return;
 		}
 
-		const originURL = new URL(window.location.href);
+		const origin = BrowserFrameURL.getWindowOrigin(browserFrame, window);
+		if (origin === null) {
+			return;
+		}
 		const cookieURL = new URL(url.href);
 		cookieURL.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
 		const cookies = browserContext.cookieContainer.getCookies(cookieURL, false);
@@ -247,7 +253,7 @@ export default class WebSocket extends EventTarget {
 			headers: {
 				'user-agent': window.navigator.userAgent,
 				cookie: CookieStringUtility.cookiesToString(cookies),
-				origin: originURL.origin
+				origin
 			},
 			rejectUnauthorized: !browserContext.browser.settings.fetch.disableStrictSSL
 		});
