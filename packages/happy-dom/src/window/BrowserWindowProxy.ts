@@ -413,9 +413,9 @@ class BrowserWindowProxy {
 	#createBlockedOriginException(): DOMException {
 		const sourceWindow = this.#sourceWindow;
 		const sourceFrame = this.#getSourceFrame();
-		const sourceURL = sourceFrame && BrowserFrameURL.getWindowURL(sourceFrame, sourceWindow);
+		const sourceOrigin = sourceFrame && BrowserFrameURL.getWindowOrigin(sourceFrame, sourceWindow);
 		return new sourceWindow.DOMException(
-			`Blocked a frame with origin "${sourceURL?.href || 'null'}" from accessing a cross-origin frame.`,
+			`Blocked a frame with origin "${sourceOrigin || 'null'}" from accessing a cross-origin frame.`,
 			DOMExceptionNameEnum.securityError
 		);
 	}

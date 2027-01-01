@@ -145,7 +145,7 @@ A script may hold a reference to a window of another origin (e.g. `parent`, `ope
 
 - Never pass internal browser context, or the actual window of another frame, as an argument to a method that a script can override. Methods keyed by a symbol (e.g. `[PropertySymbol.*]`) are overridable, as a script can get hold of the symbol by using `Object.getOwnPropertySymbols()`. Pass the window instead and resolve the frame with `new WindowBrowserContext(window).getBrowserFrame()`.
 - Store internal browser context in private fields (`#field`), WeakMaps or static utility classes.
-- Return windows of other frames through `[PropertySymbol.windowAccess].getWindow()`. It returns the window for same-origin access and a `BrowserWindowProxy` for cross-origin access. Check the origin at the time of access, as a frame may navigate to another origin.
+- Return windows of other frames through `[PropertySymbol.windowAccess].getWindow()`. It returns the window itself for self-access and a `BrowserWindowProxy` for any other frame, checking the origin at the time of access as a frame may navigate to another origin.
 - Logic that involves multiple frames or pages (e.g. finding a target frame by name) should rely on internal state, not on values that a script can override.
 
 Note that a Node.js VM context is not a security sandbox (see [SECURITY.md](./SECURITY.md)), so this is defence in depth.

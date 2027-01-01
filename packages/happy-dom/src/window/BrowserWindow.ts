@@ -2558,7 +2558,7 @@ export default class BrowserWindow extends EventTarget implements INodeJSGlobal 
 		const isOpenedByScript =
 			this.#browserFrame.page.mainFrame === this.#browserFrame &&
 			!!this.#browserFrame.page[PropertySymbol.openerFrame];
-		if (this.#browserFrame.page.mainFrame === this.#browserFrame && isOpenedByScript) {
+		if (isOpenedByScript) {
 			BrowserWindowDestroyUtility.destroyWindow(this);
 			this.#browserFrame.page.close();
 		} else if (!isOpenedByScript) {

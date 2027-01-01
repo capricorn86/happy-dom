@@ -731,7 +731,7 @@ describe('HTMLIFrameElement', () => {
 
 			expect(() => element.contentWindow?.location.href).toThrow(
 				new DOMException(
-					`Blocked a frame with origin "${documentOrigin}/" from accessing a cross-origin frame.`,
+					`Blocked a frame with origin "${documentOrigin}" from accessing a cross-origin frame.`,
 					DOMExceptionNameEnum.securityError
 				)
 			);

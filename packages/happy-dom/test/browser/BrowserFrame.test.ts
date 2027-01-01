@@ -618,7 +618,7 @@ Task #1
 				for (const ancestor of [frame.window.parent, frame.window.top]) {
 					expect(() => ancestor.location.href).toThrow(
 						new DOMException(
-							'Blocked a frame with origin "https://child.example/" from accessing a cross-origin frame.',
+							'Blocked a frame with origin "https://child.example" from accessing a cross-origin frame.',
 							DOMExceptionNameEnum.securityError
 						)
 					);
