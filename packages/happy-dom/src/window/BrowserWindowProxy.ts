@@ -327,7 +327,7 @@ class BrowserWindowProxy {
 			return;
 		}
 
-		if (this.#isTopFrameDataURL(targetFrame, url)) {
+		if (this.#isTopFrameDataURL(sourceFrame, targetFrame, url)) {
 			sourceFrame.window.console.error('Not allowed to navigate top frame to data URL: ' + url);
 			return;
 		}
@@ -358,7 +358,7 @@ class BrowserWindowProxy {
 			return;
 		}
 
-		if (this.#isTopFrameDataURL(targetFrame, url)) {
+		if (this.#isTopFrameDataURL(sourceFrame, targetFrame, url)) {
 			sourceFrame.window.console.error('Not allowed to navigate top frame to data URL: ' + url);
 			return;
 		}
@@ -379,13 +379,14 @@ class BrowserWindowProxy {
 	/**
 	 * Checks if the top frame is a data URL.
 	 *
-	 * @param browserFrame The browser frame to check.
+	 * @param sourceFrame The frame initiating the navigation.
+	 * @param targetFrame The target browser frame.
 	 * @param url The URL to check.
 	 */
-	#isTopFrameDataURL(browserFrame: IBrowserFrame, url: string): boolean {
+	#isTopFrameDataURL(sourceFrame: IBrowserFrame, targetFrame: IBrowserFrame, url: string): boolean {
 		return (
-			browserFrame.page.mainFrame === browserFrame &&
-			BrowserFrameURL.getRelativeURL(browserFrame, url).protocol === 'data:'
+			targetFrame.page.mainFrame === targetFrame &&
+			BrowserFrameURL.getRelativeURL(sourceFrame, url).protocol === 'data:'
 		);
 	}
 

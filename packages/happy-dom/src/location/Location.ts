@@ -327,7 +327,6 @@ export default class Location {
 	 * Navigates the frame.
 	 *
 	 * @param url URL.
-	 * @param [historyHandling] History handling.
 	 */
 	#goto(url: string): void {
 		const browserFrame = this.#getActiveBrowserFrame();
@@ -352,7 +351,6 @@ export default class Location {
 	 * Replaces the current URL of the frame with the provided one.
 	 *
 	 * @param url URL.
-	 * @param [historyHandling] History handling.
 	 */
 	#replace(url: string): void {
 		const browserFrame = this.#getActiveBrowserFrame();

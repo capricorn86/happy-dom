@@ -65,7 +65,7 @@ export default class BrowserFrameNavigator {
 		sourceFrame?: IBrowserFrame;
 	}): Promise<Response | null> {
 		const frame = this.#frame;
-		const targetURL = BrowserFrameURL.getRelativeURL(frame, options.url);
+		const targetURL = BrowserFrameURL.getRelativeURL(options.sourceFrame || frame, options.url);
 
 		// Script navigation to the current URL of a same-origin frame replaces the current entry.
 		// @see https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
@@ -123,7 +123,7 @@ export default class BrowserFrameNavigator {
 			return null;
 		}
 
-		const targetURL = BrowserFrameURL.getRelativeURL(frame, options.url);
+		const targetURL = BrowserFrameURL.getRelativeURL(options.sourceFrame || frame, options.url);
 		if (targetURL.protocol === 'javascript:') {
 			return this.navigateJavaScript(targetURL, options.sourceFrame);
 		}
@@ -237,7 +237,7 @@ export default class BrowserFrameNavigator {
 	}): IHistoryItem {
 		const frame = this.#frame;
 		const { formData, method, goToOptions } = options;
-		const targetURL = BrowserFrameURL.getRelativeURL(frame, options.url);
+		const targetURL = BrowserFrameURL.getRelativeURL(options.sourceFrame || frame, options.url);
 		const currentItem = frame[PropertySymbol.history].currentItem;
 
 		// Fragment navigation shares the document state of the current item.
