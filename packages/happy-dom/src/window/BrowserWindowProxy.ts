@@ -97,7 +97,7 @@ class BrowserWindowProxy {
 			},
 			set: (_target, property, value) => {
 				if (property === 'location' && !this.#isSameOrigin()) {
-					this.#navigate(String(value));
+					this.#goto(String(value));
 					return true;
 				}
 				this.#validateSameOrigin();
