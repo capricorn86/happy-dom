@@ -1171,33 +1171,41 @@ describe('DOMMatrixReadOnly', () => {
 		});
 
 		it('Throws an error when trying to use a relative length', () => {
-			expect(() => {
-				new window.DOMMatrixReadOnly('perspective(10%)');
-			}).toThrow("Failed to construct 'DOMMatrixReadOnly': Lengths must be absolute, not relative");
-
-			expect(() => {
-				new window.DOMMatrixReadOnly('perspective(10vw)');
-			}).toThrow("Failed to construct 'DOMMatrixReadOnly': Lengths must be absolute, not relative");
-
-			expect(() => {
-				new window.DOMMatrixReadOnly('perspective(10vh)');
-			}).toThrow("Failed to construct 'DOMMatrixReadOnly': Lengths must be absolute, not relative");
-
-			expect(() => {
-				new window.DOMMatrixReadOnly('perspective(10vmin)');
-			}).toThrow("Failed to construct 'DOMMatrixReadOnly': Lengths must be absolute, not relative");
-
-			expect(() => {
-				new window.DOMMatrixReadOnly('perspective(10vmax)');
-			}).toThrow("Failed to construct 'DOMMatrixReadOnly': Lengths must be absolute, not relative");
-
-			expect(() => {
-				new window.DOMMatrixReadOnly('perspective(10em)');
-			}).toThrow("Failed to construct 'DOMMatrixReadOnly': Lengths must be absolute, not relative");
-
-			expect(() => {
-				new window.DOMMatrixReadOnly('perspective(10rem)');
-			}).toThrow("Failed to construct 'DOMMatrixReadOnly': Lengths must be absolute, not relative");
+			for (const unit of [
+				'%',
+				'vw',
+				'vh',
+				'vi',
+				'vb',
+				'vmin',
+				'vmax',
+				'svw',
+				'svh',
+				'svi',
+				'svb',
+				'svmin',
+				'svmax',
+				'lvw',
+				'lvh',
+				'lvi',
+				'lvb',
+				'lvmin',
+				'lvmax',
+				'dvw',
+				'dvh',
+				'dvi',
+				'dvb',
+				'dvmin',
+				'dvmax',
+				'em',
+				'rem'
+			]) {
+				expect(() => {
+					new window.DOMMatrixReadOnly(`perspective(10${unit})`);
+				}).toThrow(
+					"Failed to construct 'DOMMatrixReadOnly': Lengths must be absolute, not relative"
+				);
+			}
 		});
 	});
 
