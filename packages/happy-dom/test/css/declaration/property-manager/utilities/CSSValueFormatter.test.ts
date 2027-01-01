@@ -16,6 +16,40 @@ for (const value of CSSColor.values) {
 }
 
 describe('CSSValueFormatter', () => {
+	describe('getLength()', () => {
+		for (const unit of [
+			'vw',
+			'vh',
+			'vi',
+			'vb',
+			'vmin',
+			'vmax',
+			'svw',
+			'svh',
+			'svi',
+			'svb',
+			'svmin',
+			'svmax',
+			'lvw',
+			'lvh',
+			'lvi',
+			'lvb',
+			'lvmin',
+			'lvmax',
+			'dvw',
+			'dvh',
+			'dvi',
+			'dvb',
+			'dvmin',
+			'dvmax'
+		]) {
+			it(`Parses viewport length unit "${unit}".`, () => {
+				expect(CSSValueFormatter.getLength(`100${unit}`)).toBe(`100${unit}`);
+				expect(CSSValueFormatter.getLength(`-50.5${unit}`)).toBe(`-50.5${unit}`);
+			});
+		}
+	});
+
 	describe('getColor()', () => {
 		it('Selects named colors from Webref correctly.', () => {
 			expect(NAMED_COLORS).toContain('red');

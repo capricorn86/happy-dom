@@ -25,7 +25,8 @@ import CSSVariableFormatter from '../property-manager/utilities/CSSVariableForma
 import type HTMLElement from '../../../nodes/html-element/HTMLElement.js';
 import type Node from '../../../nodes/node/Node.js';
 
-const CSS_MEASUREMENT_REGEXP = /[0-9.]+(px|rem|em|vw|vh|%|vmin|vmax|cm|mm|in|pt|pc|Q)/g;
+const CSS_MEASUREMENT_REGEXP =
+	/[0-9.]+(px|rem|em|svmin|svmax|lvmin|lvmax|dvmin|dvmax|svw|svh|svi|svb|lvw|lvh|lvi|lvb|dvw|dvh|dvi|dvb|vmin|vmax|vw|vh|vi|vb|%|cm|mm|in|pt|pc|Q)/g;
 
 type IStyleAndElement = {
 	element: Element | ShadowRoot | Document | null;

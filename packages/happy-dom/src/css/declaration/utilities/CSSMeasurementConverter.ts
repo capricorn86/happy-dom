@@ -37,19 +37,41 @@ export default class CSSMeasurementConverter {
 			case 'em':
 				return this.round(value * parseFloat(<string>options.parentFontSize));
 			case 'vw':
+			case 'vi':
+			case 'svw':
+			case 'svi':
+			case 'lvw':
+			case 'lvi':
+			case 'dvw':
+			case 'dvi':
 				return this.round((value * options.window.innerWidth) / 100);
 			case 'vh':
+			case 'vb':
+			case 'svh':
+			case 'svb':
+			case 'lvh':
+			case 'lvb':
+			case 'dvh':
+			case 'dvb':
 				return this.round((value * options.window.innerHeight) / 100);
 			case '%':
 				return options.parentSize !== undefined && options.parentSize !== null
 					? this.round((value * parseFloat(<string>options.parentSize)) / 100)
 					: null;
 			case 'vmin':
+			case 'svmin':
+			case 'lvmin':
+			case 'dvmin':
 				return this.round(
 					(value * Math.min(options.window.innerWidth, options.window.innerHeight)) / 100
 				);
 			case 'vmax':
-				return (value * Math.max(options.window.innerWidth, options.window.innerHeight)) / 100;
+			case 'svmax':
+			case 'lvmax':
+			case 'dvmax':
+				return this.round(
+					(value * Math.max(options.window.innerWidth, options.window.innerHeight)) / 100
+				);
 			case 'cm':
 				return this.round(value * 37.7812);
 			case 'mm':

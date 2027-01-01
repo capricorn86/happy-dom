@@ -1555,8 +1555,28 @@ describe('BrowserWindow', () => {
 		for (const measurement of [
 			{ value: '100vw', result: '1024px' },
 			{ value: '100vh', result: '768px' },
+			{ value: '100vi', result: '1024px' },
+			{ value: '100vb', result: '768px' },
 			{ value: '100vmin', result: '768px' },
 			{ value: '100vmax', result: '1024px' },
+			{ value: '100svw', result: '1024px' },
+			{ value: '100svh', result: '768px' },
+			{ value: '100svi', result: '1024px' },
+			{ value: '100svb', result: '768px' },
+			{ value: '100svmin', result: '768px' },
+			{ value: '100svmax', result: '1024px' },
+			{ value: '100lvw', result: '1024px' },
+			{ value: '100lvh', result: '768px' },
+			{ value: '100lvi', result: '1024px' },
+			{ value: '100lvb', result: '768px' },
+			{ value: '100lvmin', result: '768px' },
+			{ value: '100lvmax', result: '1024px' },
+			{ value: '100dvw', result: '1024px' },
+			{ value: '100dvh', result: '768px' },
+			{ value: '100dvi', result: '1024px' },
+			{ value: '100dvb', result: '768px' },
+			{ value: '100dvmin', result: '768px' },
+			{ value: '100dvmax', result: '1024px' },
 			{ value: '1cm', result: '37.7812px' },
 			{ value: '1mm', result: '3.7781px' },
 			{ value: '1in', result: '96px' },
@@ -1568,9 +1588,27 @@ describe('BrowserWindow', () => {
 				const element = document.createElement('div');
 				element.style.width = measurement.value;
 				document.body.appendChild(element);
+				expect(element.style.width).toBe(measurement.value);
 				expect(window.getComputedStyle(element).width).toBe(measurement.result);
 			});
 		}
+
+		it('Computes viewport units declared in a <style> element.', () => {
+			document.body.innerHTML = `
+				<style>
+					.a { height: 100dvh; }
+					.b { height: 100svh; }
+					.c { height: 100lvh; }
+				</style>
+				<div class="a"></div>
+				<div class="b"></div>
+				<div class="c"></div>
+			`;
+
+			expect(window.getComputedStyle(document.querySelector('.a')!).height).toBe('768px');
+			expect(window.getComputedStyle(document.querySelector('.b')!).height).toBe('768px');
+			expect(window.getComputedStyle(document.querySelector('.c')!).height).toBe('768px');
+		});
 	});
 
 	describe('eval()', () => {

@@ -1577,9 +1577,29 @@ export default class DOMMatrixReadOnly {
 			case 'em':
 			case 'vw':
 			case 'vh':
+			case 'vi':
+			case 'vb':
+			case 'svw':
+			case 'svh':
+			case 'svi':
+			case 'svb':
+			case 'lvw':
+			case 'lvh':
+			case 'lvi':
+			case 'lvb':
+			case 'dvw':
+			case 'dvh':
+			case 'dvi':
+			case 'dvb':
 			case '%':
 			case 'vmin':
 			case 'vmax':
+			case 'svmin':
+			case 'svmax':
+			case 'lvmin':
+			case 'lvmax':
+			case 'dvmin':
+			case 'dvmax':
 				throw new SyntaxError(
 					`Failed to construct '${this.name}': Lengths must be absolute, not relative`
 				);
