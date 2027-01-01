@@ -118,7 +118,7 @@ export default class Location {
 	 * Override set href.
 	 */
 	public set href(url: string) {
-		this.#navigate(url);
+		this.#goto(url);
 	}
 
 	/**
@@ -229,7 +229,7 @@ export default class Location {
 	 * @param url URL.
 	 */
 	public replace(url: string | URL): void {
-		this.#navigate(String(url), 'replace');
+		this.#replace(String(url));
 	}
 
 	/**
@@ -326,31 +326,63 @@ export default class Location {
 	/**
 	 * Navigates the frame.
 	 *
-	 * The frame is also the source frame of the navigation, as a Location can only be accessed directly from the same origin (cross-origin access goes through BrowserWindowProxy).
-	 *
 	 * @param url URL.
 	 * @param [historyHandling] History handling.
 	 */
-	#navigate(url: string, historyHandling: 'auto' | 'replace' = 'auto'): void {
+	#goto(url: string): void {
 		const browserFrame = this.#getActiveBrowserFrame();
 
 		if (!browserFrame) {
 			return;
 		}
 
-		if (
-			browserFrame.page.mainFrame === browserFrame &&
-			BrowserFrameURL.getRelativeURL(browserFrame, url).protocol === 'data:'
-		) {
+		if (this.#isTopFrameDataURL(browserFrame, url)) {
 			browserFrame.page.console.error('Not allowed to navigate top frame to data URL: ' + url);
 			return;
 		}
 
-		const navigator = browserFrame[PropertySymbol.navigator];
-		const navigation =
-			historyHandling === 'replace'
-				? navigator.replace({ url, sourceFrame: browserFrame })
-				: navigator.goto({ url, sourceFrame: browserFrame });
-		navigation.catch((error) => browserFrame.page.console.error(error));
+		// The frame is also the source frame of the navigation, as a Location can only be accessed directly from the same origin (cross-origin access goes through BrowserWindowProxy).
+
+		browserFrame[PropertySymbol.navigator]
+			.goto({ url, sourceFrame: browserFrame })
+			.catch((error) => browserFrame.page.console.error(error));
+	}
+
+	/**
+	 * Replaces the current URL of the frame with the provided one.
+	 *
+	 * @param url URL.
+	 * @param [historyHandling] History handling.
+	 */
+	#replace(url: string): void {
+		const browserFrame = this.#getActiveBrowserFrame();
+
+		if (!browserFrame) {
+			return;
+		}
+
+		if (this.#isTopFrameDataURL(browserFrame, url)) {
+			browserFrame.page.console.error('Not allowed to navigate top frame to data URL: ' + url);
+			return;
+		}
+
+		// The frame is also the source frame of the navigation, as a Location can only be accessed directly from the same origin (cross-origin access goes through BrowserWindowProxy).
+
+		browserFrame[PropertySymbol.navigator]
+			.replace({ url, sourceFrame: browserFrame })
+			.catch((error) => browserFrame.page.console.error(error));
+	}
+
+	/**
+	 * Checks if the top frame is a data URL.
+	 *
+	 * @param browserFrame The browser frame to check.
+	 * @param url The URL to check.
+	 */
+	#isTopFrameDataURL(browserFrame: IBrowserFrame, url: string): boolean {
+		return (
+			browserFrame.page.mainFrame === browserFrame &&
+			BrowserFrameURL.getRelativeURL(browserFrame, url).protocol === 'data:'
+		);
 	}
 }

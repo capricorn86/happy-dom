@@ -475,6 +475,7 @@ export default class BrowserFrameNavigator {
 			if (this.redirectHistoryItem(historyItem, response.url)) {
 				// References to the provisional document's window must not expose the redirected document.
 				const redirectedWindow = frame.window;
+				const childFrames = frame.childFrames.slice();
 				window = new windowClass(frame, { url: response.url });
 				(<BrowserWindow>frame.window) = window;
 				window.document[PropertySymbol.referrer] = referrer;
@@ -486,6 +487,20 @@ export default class BrowserFrameNavigator {
 				BrowserWindowDestroyUtility.destroyWindow(redirectedWindow);
 				readyStateManager = window[PropertySymbol.readyStateManager];
 				taskID = readyStateManager.startTask();
+				if (childFrames.length) {
+					try {
+						await Promise.all(
+							childFrames.map((childFrame) => BrowserFrameFactory.destroyFrame(childFrame))
+						);
+					} catch (error) {
+						finalize();
+						throw error;
+					}
+					if (frame.closed || frame.window !== window) {
+						finalize();
+						return null;
+					}
+				}
 			} else {
 				window[PropertySymbol.location][PropertySymbol.setURL](window, response.url);
 			}

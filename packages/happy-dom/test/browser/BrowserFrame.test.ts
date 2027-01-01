@@ -558,6 +558,39 @@ Task #1
 				await browser.close();
 			});
 
+			it('Destroys child frames added to the provisional document when a redirect changes the origin.', async () => {
+				const browser = new Browser();
+				const page = browser.newPage();
+				page.mainFrame.url = 'https://parent.example/';
+				const frame = BrowserFrameFactory.createChildFrame(page.mainFrame);
+				let resolveFetch!: (response: Response) => void;
+
+				vi.spyOn(Fetch.prototype, 'send').mockImplementation(
+					() =>
+						new Promise((resolve) => {
+							resolveFetch = resolve;
+						})
+				);
+
+				const navigation = frame.goto('https://parent.example/redirect');
+				const childFrame = BrowserFrameFactory.createChildFrame(frame);
+
+				const response = new page.mainFrame.window.Response('<html><body>Redirected</body></html>');
+				Object.defineProperties(response, {
+					url: { value: 'https://other.example/' },
+					redirected: { value: true }
+				});
+				resolveFetch(response);
+
+				await navigation;
+
+				expect(childFrame.closed).toBe(true);
+				expect(frame.childFrames.length).toBe(0);
+				expect(frame.window.length).toBe(0);
+
+				await browser.close();
+			});
+
 			it('Allows the ancestors when a redirect changes the origin to the origin of the ancestors.', async () => {
 				const browser = new Browser();
 				const page = browser.newPage();

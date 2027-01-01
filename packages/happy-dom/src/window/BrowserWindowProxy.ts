@@ -268,7 +268,7 @@ class BrowserWindowProxy {
 	 * @returns Location.
 	 */
 	#createCrossOriginLocation(): Location {
-		const replace = (url: string | URL): void => this.#navigate(String(url));
+		const replace = (url: string | URL): void => this.#replace(String(url));
 		return <Location>new Proxy(Object.create(null), {
 			get: (_target, property) => {
 				if (property === 'replace') {
@@ -288,7 +288,7 @@ class BrowserWindowProxy {
 				if (property !== 'href') {
 					throw this.#createBlockedOriginException();
 				}
-				this.#navigate(String(value));
+				this.#goto(String(value));
 				return true;
 			},
 			has: () => {
@@ -315,13 +315,11 @@ class BrowserWindowProxy {
 	}
 
 	/**
-	 * Navigates the target frame on behalf of the source window.
-	 *
-	 * The URL is resolved relative to the source window, as it is the caller that initiates the navigation.
+	 * Navigates the target frame.
 	 *
 	 * @param url URL.
 	 */
-	#navigate(url: string): void {
+	#goto(url: string): void {
 		const sourceFrame = this.#getSourceFrame();
 		const targetFrame = this.#targetFrame;
 
@@ -329,9 +327,7 @@ class BrowserWindowProxy {
 			return;
 		}
 
-		const targetURL = BrowserFrameURL.getRelativeURL(sourceFrame, url);
-
-		if (targetFrame.page.mainFrame === targetFrame && targetURL.protocol === 'data:') {
+		if (this.#isTopFrameDataURL(targetFrame, url)) {
 			sourceFrame.window.console.error('Not allowed to navigate top frame to data URL: ' + url);
 			return;
 		}
@@ -339,7 +335,7 @@ class BrowserWindowProxy {
 		targetFrame[PropertySymbol.navigator]
 			.goto({
 				sourceFrame: sourceFrame,
-				url: targetURL.href,
+				url,
 				goToOptions: {
 					referrer: BrowserFrameURL.getSerializedOrigin(sourceFrame)
 				}
@@ -347,6 +343,50 @@ class BrowserWindowProxy {
 			.catch((error) => {
 				sourceFrame.page.console.error(error);
 			});
+	}
+
+	/**
+	 * Replaces the current URL of the target frame with the provided one.
+	 *
+	 * @param url URL.
+	 */
+	#replace(url: string): void {
+		const sourceFrame = this.#getSourceFrame();
+		const targetFrame = this.#targetFrame;
+
+		if (!sourceFrame || targetFrame.closed) {
+			return;
+		}
+
+		if (this.#isTopFrameDataURL(targetFrame, url)) {
+			sourceFrame.window.console.error('Not allowed to navigate top frame to data URL: ' + url);
+			return;
+		}
+
+		targetFrame[PropertySymbol.navigator]
+			.replace({
+				sourceFrame: sourceFrame,
+				url,
+				goToOptions: {
+					referrer: BrowserFrameURL.getSerializedOrigin(sourceFrame)
+				}
+			})
+			.catch((error) => {
+				sourceFrame.page.console.error(error);
+			});
+	}
+
+	/**
+	 * Checks if the top frame is a data URL.
+	 *
+	 * @param browserFrame The browser frame to check.
+	 * @param url The URL to check.
+	 */
+	#isTopFrameDataURL(browserFrame: IBrowserFrame, url: string): boolean {
+		return (
+			browserFrame.page.mainFrame === browserFrame &&
+			BrowserFrameURL.getRelativeURL(browserFrame, url).protocol === 'data:'
+		);
 	}
 
 	/**

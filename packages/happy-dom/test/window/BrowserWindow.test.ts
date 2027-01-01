@@ -3062,11 +3062,13 @@ describe('BrowserWindow', () => {
 			const popup = <BrowserWindow>page.mainFrame.window.open('https://other.example/');
 			const popupFrame = browser.defaultContext.pages[1].mainFrame;
 			await browser.waitUntilComplete();
+			const historyLength = popupFrame.window.history.length;
 
 			popup.location.replace('https://third.example/');
 			await browser.waitUntilComplete();
 
 			expect(popupFrame.url).toBe('https://third.example/');
+			expect(popupFrame.window.history.length).toBe(historyLength);
 
 			await browser.close();
 		});
