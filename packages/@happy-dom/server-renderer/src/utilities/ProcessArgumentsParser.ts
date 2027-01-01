@@ -257,6 +257,18 @@ export default class ProcessArgumentsParser {
 						throw new Error(`Invalid value for ${arg.split('=')[0]}`);
 					}
 					config.browser.viewport.devicePixelRatio = value;
+				} else if (arg.startsWith('--browser.viewport.screenX=')) {
+					const value = Number(arg.split('=')[1]);
+					if (isNaN(value)) {
+						throw new Error(`Invalid value for ${arg.split('=')[0]}`);
+					}
+					config.browser.viewport.screenX = value;
+				} else if (arg.startsWith('--browser.viewport.screenY=')) {
+					const value = Number(arg.split('=')[1]);
+					if (isNaN(value)) {
+						throw new Error(`Invalid value for ${arg.split('=')[0]}`);
+					}
+					config.browser.viewport.screenY = value;
 				} else if (arg === '--cache.disable') {
 					config.cache.disable = true;
 				} else if (arg.startsWith('--cache.directory=') || arg.startsWith('-cd=')) {

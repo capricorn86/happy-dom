@@ -125,6 +125,8 @@ export default [
 		'Sets the device pixel ratio.',
 		'1'
 	],
+	['--browser.viewport.screenX=<number>', '', 'number', 'Sets the viewport screen X.', '0'],
+	['--browser.viewport.screenY=<number>', '', 'number', 'Sets the viewport screen Y.', '0'],
 	[
 		'--browser.enableJavaScriptEvaluation',
 		'--javaScript, --javascript, -j',
