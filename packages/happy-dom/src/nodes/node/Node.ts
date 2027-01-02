@@ -1096,6 +1096,8 @@ export default class Node extends EventTarget {
 			this[PropertySymbol.ownerDocument][PropertySymbol.activeElement] = null;
 		}
 
+		this[PropertySymbol.clearCache]();
+
 		// eslint-disable-next-line
 		if ((<any>this)[PropertySymbol.shadowRoot]) {
 			// eslint-disable-next-line
