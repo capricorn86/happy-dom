@@ -114,10 +114,7 @@ export default class QuerySelector {
 
 		if (cachedResult) {
 			if (cachedResult.result !== null) {
-				const result = cachedResult.result.deref();
-				if (result) {
-					return result;
-				}
+				return cachedResult.result;
 			}
 			cache.delete(selector);
 		}
@@ -135,7 +132,7 @@ export default class QuerySelector {
 		const matchesMap: Map<string, Element> = new Map();
 		const matchedPositions: string[] = [];
 		const cachedItem = {
-			result: new WeakRef(nodeList)
+			result: nodeList
 		};
 		node[PropertySymbol.cache].querySelectorAll.set(selector, cachedItem);
 
@@ -252,13 +249,7 @@ export default class QuerySelector {
 
 		if (cachedResult) {
 			if (cachedResult.result !== null) {
-				if (!cachedResult.result.element) {
-					return null;
-				}
-				const result = cachedResult.result.element.deref();
-				if (result) {
-					return result;
-				}
+				return cachedResult.result.element;
 			}
 			node[PropertySymbol.cache].querySelector.delete(selector);
 		}
@@ -308,7 +299,7 @@ export default class QuerySelector {
 
 		const element = bestMatch?.element || null;
 
-		cachedItem.result = { element: element ? new WeakRef(element) : null };
+		cachedItem.result = { element };
 
 		return element;
 	}

@@ -6,6 +6,7 @@ import QuerySelectorNthChildHTML from './data/QuerySelectorNthChildHTML.js';
 import type HTMLInputElement from '../../src/nodes/html-input-element/HTMLInputElement.js';
 import { beforeEach, describe, it, expect } from 'vitest';
 import QuerySelector from '../../src/query-selector/QuerySelector.js';
+import * as PropertySymbol from '../../src/PropertySymbol.js';
 
 describe('QuerySelector', () => {
 	let window: Window;
@@ -2497,6 +2498,76 @@ describe('QuerySelector', () => {
 
 			expect(shadowSpan?.matches(':host .shadow-span')).toBe(true);
 			expect(shadowSpan?.matches(':host([my-attr=value]) .shadow-span')).toBe(true);
+		});
+	});
+
+	describe('cache retention', () => {
+		it('Does not wrap cached querySelector() results in WeakRef and clears them when an ancestor is disconnected.', () => {
+			const outer = document.createElement('div');
+			const inner = document.createElement('div');
+			const target = document.createElement('span');
+			target.className = 'target';
+			inner.appendChild(target);
+			outer.appendChild(inner);
+			document.body.appendChild(outer);
+
+			expect(inner.querySelector('.target')).toBe(target);
+			const cachedItem = inner[PropertySymbol.cache].querySelector.get('.target');
+			expect(cachedItem?.result?.element).toBe(target);
+			expect(cachedItem?.result?.element).not.toBeInstanceOf(WeakRef);
+
+			expect(inner.querySelector('.target')).toBe(target);
+
+			outer.remove();
+			expect(cachedItem?.result).toBe(null);
+			expect(inner[PropertySymbol.cache].querySelector.size).toBe(0);
+			expect(inner.querySelector('.target')).toBe(target);
+		});
+
+		it('Does not wrap cached querySelectorAll() results in WeakRef and clears them when an ancestor is disconnected.', () => {
+			const outer = document.createElement('div');
+			const inner = document.createElement('div');
+			const target = document.createElement('span');
+			target.className = 'target';
+			inner.appendChild(target);
+			outer.appendChild(inner);
+			document.body.appendChild(outer);
+
+			const results = inner.querySelectorAll('.target');
+			expect(results.length).toBe(1);
+			expect(results[0]).toBe(target);
+
+			const cachedItem = inner[PropertySymbol.cache].querySelectorAll.get('.target');
+			expect(cachedItem?.result).toBe(results);
+			expect(cachedItem?.result).not.toBeInstanceOf(WeakRef);
+
+			expect(inner.querySelectorAll('.target')).toBe(results);
+
+			outer.remove();
+			expect(cachedItem?.result).toBe(null);
+			expect(inner[PropertySymbol.cache].querySelectorAll.size).toBe(0);
+			const refreshed = inner.querySelectorAll('.target');
+			expect(refreshed.length).toBe(1);
+			expect(refreshed[0]).toBe(target);
+		});
+
+		it('Clears cached shadow root query results when the host ancestor is disconnected.', () => {
+			const outer = document.createElement('div');
+			const host = document.createElement('div');
+			const shadowRoot = host.attachShadow({ mode: 'open' });
+			const target = document.createElement('span');
+			target.className = 'target';
+			shadowRoot.appendChild(target);
+			outer.appendChild(host);
+			document.body.appendChild(outer);
+
+			expect(shadowRoot.querySelector('.target')).toBe(target);
+			const cachedItem = shadowRoot[PropertySymbol.cache].querySelector.get('.target');
+			expect(cachedItem?.result?.element).toBe(target);
+
+			outer.remove();
+			expect(cachedItem?.result).toBe(null);
+			expect(shadowRoot[PropertySymbol.cache].querySelector.size).toBe(0);
 		});
 	});
 });
