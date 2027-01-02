@@ -1,6 +1,10 @@
-const GET_SIMPLE_VARIABLE_REGEXP = /^var\(\s*(--[a-zA-Z0-9-_]+)\s*\)$/;
-const GET_FALLBACK_VARIABLE_REGEXP = /^var\(\s*(--[a-zA-Z0-9-_]+),\s*(.+)\)$/;
-const RESOLVE_REGEXP = /var\(\s*(--[a-zA-Z0-9-_]+),?|(\()|(\))/;
+// Custom property names are CSS ident sequences, which may contain escapes (e.g. "\@", "\/", "\31 ") and non-ASCII characters (https://www.w3.org/TR/css-syntax-3/#consume-name).
+const CUSTOM_PROPERTY_NAME = String.raw`--(?:[a-zA-Z0-9_-]|\\[0-9a-fA-F]{1,6}(?:\s(?=[a-zA-Z0-9_-]|[^\x00-\x7F]|\\))?|\\[^\r\n\f]|[^\x00-\x7F])+`;
+const GET_SIMPLE_VARIABLE_REGEXP = new RegExp(String.raw`^var\(\s*(${CUSTOM_PROPERTY_NAME})\s*\)$`);
+const GET_FALLBACK_VARIABLE_REGEXP = new RegExp(
+	String.raw`^var\(\s*(${CUSTOM_PROPERTY_NAME})\s*,\s*(.+)\)$`
+);
+const RESOLVE_REGEXP = new RegExp(String.raw`var\(\s*(${CUSTOM_PROPERTY_NAME})\s*,?|(\()|(\))`);
 
 /**
  * CSS variable formatter.

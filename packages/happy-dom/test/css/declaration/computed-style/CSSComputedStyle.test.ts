@@ -124,6 +124,33 @@ describe('CSSComputedStyle', () => {
 			expect(propertyManager.get('margin-bottom')?.value).toBe('8px');
 		});
 
+		it('Resolves variables with escaped and non-ASCII custom property names.', () => {
+			document.body.appendChild(element);
+			element.setAttribute(
+				'style',
+				`--colors-\\@scope\\/b\\/static-black: rgb(0, 0, 0); --색상: red; color: var(--색상); background-color: var(--colors-\\@scope\\/b\\/static-black);`
+			);
+
+			const computedStyle = new CSSComputedStyle(element);
+			const propertyManager = computedStyle.getComputedStyle();
+
+			expect(propertyManager.get('color')?.value).toBe('red');
+			expect(propertyManager.get('background-color')?.value).toBe('rgb(0, 0, 0)');
+		});
+
+		it('Resolves fallbacks for variables with escaped and non-ASCII custom property names.', () => {
+			document.body.appendChild(element);
+			element.setAttribute(
+				'style',
+				`background-color: var(--colors-\\@scope\\/b\\/static-black, var(--색상, red));`
+			);
+
+			const computedStyle = new CSSComputedStyle(element);
+			const propertyManager = computedStyle.getComputedStyle();
+
+			expect(propertyManager.get('background-color')?.value).toBe('red');
+		});
+
 		it('Ignores invalid CSS variable fallback value.', () => {
 			document.body.appendChild(element);
 			element.setAttribute('style', `width: var(--my-width, invalid);`);

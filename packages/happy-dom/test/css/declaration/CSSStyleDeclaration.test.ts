@@ -3041,6 +3041,59 @@ describe('CSSStyleDeclaration', () => {
 		});
 	});
 
+	describe('CSS variables', () => {
+		it('Keeps a var() value with a simple custom property name.', () => {
+			element.style.backgroundColor = 'var(--a-b)';
+
+			expect(element.getAttribute('style')).toBe('background-color: var(--a-b);');
+		});
+
+		it('Keeps a var() value with an escaped custom property name.', () => {
+			const value = 'var(--colors-\\@scope\\/b\\/static-black)';
+
+			element.style.backgroundColor = value;
+
+			expect(element.getAttribute('style')).toBe(`background-color: ${value};`);
+			expect(element.style.backgroundColor).toBe(value);
+		});
+
+		it('Keeps a var() value with an escaped custom property name and a fallback value.', () => {
+			const value = 'var(--colors-\\@scope\\/b\\/static-black, red)';
+
+			element.style.backgroundColor = value;
+
+			expect(element.getAttribute('style')).toBe(`background-color: ${value};`);
+			expect(element.style.backgroundColor).toBe(value);
+		});
+
+		it('Keeps a var() value with a non-ASCII custom property name.', () => {
+			const value = 'var(--색상)';
+
+			element.style.color = value;
+
+			expect(element.getAttribute('style')).toBe(`color: ${value};`);
+			expect(element.style.color).toBe(value);
+		});
+
+		it('Keeps a var() value with an escaped hexadecimal custom property name.', () => {
+			const value = 'var(--\\31 0, red)';
+
+			element.style.backgroundColor = value;
+
+			expect(element.getAttribute('style')).toBe(`background-color: ${value};`);
+			expect(element.style.backgroundColor).toBe(value);
+		});
+
+		it('Preserves nested var() fallbacks with escaped and non-ASCII custom property names.', () => {
+			const value = 'var(--colors-\\@scope\\/b\\/static-black, var(--색상, red))';
+
+			element.style.backgroundColor = value;
+
+			expect(element.getAttribute('style')).toBe(`background-color: ${value};`);
+			expect(element.style.backgroundColor).toBe(value);
+		});
+	});
+
 	describe('setProperty()', () => {
 		it('Sets a CSS property when using element.', () => {
 			const declaration = new CSSStyleDeclaration(PropertySymbol.illegalConstructor, window, {
